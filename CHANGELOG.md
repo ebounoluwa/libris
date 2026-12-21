@@ -12,6 +12,23 @@ correspondante ; ce document présente l'impact par version.
 
 ### Ajouté
 
+- **[API]** Connexion : `POST /api/v1/auth/login` renvoie un access token et l'utilisateur
+  public, et pose le refresh token dans un cookie `httpOnly` (`REFRESH_COOKIE_NAME`,
+  `Path=/api/v1/auth`, `SameSite=Lax`, `Secure` en production) ; erreurs
+  `INVALID_CREDENTIALS` (`401`) et `EMAIL_NOT_VERIFIED` (`403`).
+- **[API]** Profil courant : `GET /api/v1/auth/me`, protégé par le middleware
+  `authenticate`, renvoie la projection publique de l'utilisateur connecté.
+- **[API]** Rafraîchissement : `POST /api/v1/auth/refresh` lit le cookie refresh, vérifie
+  signature, type, utilisateur et `tokenVersion`, puis fait tourner la session.
+- **[API]** Déconnexion : `POST /api/v1/auth/logout` accepte un access token ou un cookie
+  refresh valide, incrémente `User.tokenVersion` pour révoquer tous les jetons et efface
+  le cookie (`204`).
+- **[Sécurité]** Middlewares `authenticate` (Bearer access token, vérification
+  `tokenVersion`) et `authorize(...roles)` (`403 FORBIDDEN`), primitives cookie/JWT et
+  règle `assertEmailVerified`.
+- **[Seed]** Script `npm run db:seed` (`prisma/seed.js`) idempotent créant le premier
+  compte `ADMIN` vérifié à partir de `ADMIN_EMAIL`, `ADMIN_PASSWORD` et `ADMIN_NAME`
+  (défaut `Administrateur`).
 - **[API]** Vérification de l'adresse email : `POST /api/v1/auth/verify-email` valide le
   code OTP `EMAIL_VERIFICATION`, consomme le code et marque l'utilisateur vérifié
   (`emailVerified: true`) ; erreurs `INVALID_OTP` (`400`), `OTP_EXPIRED` (`400`) et
@@ -28,6 +45,9 @@ correspondante ; ce document présente l'impact par version.
 ### Modifié
 
 - **[API]** La projection publique `User` inclut désormais le champ `emailVerified`.
+- **[Docs]** Documentation auth complétée (connexion, profil courant, rafraîchissement,
+  déconnexion, cookies/JWT, erreurs, seed), conventions API, validation, implémentation
+  des erreurs, tests, index et README actualisés.
 - **[Sécurité]** Mise à jour des dépendances transitives (`glob`, `minimatch`, `effect`)
   via les overrides npm pour corriger les vulnérabilités signalées par Dependabot et
   `npm audit`.

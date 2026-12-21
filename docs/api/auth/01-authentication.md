@@ -11,13 +11,23 @@ l'utilisateur créé, sans mot de passe. Un code OTP `EMAIL_VERIFICATION` est en
 email ; l'adresse est ensuite vérifiée avec `POST /verify-email`. Tant que le compte
 n'est pas vérifié, `POST /resend-otp` permet de demander un nouveau code.
 
-| Endpoint                         | Accès  | Rôle                                               |
-| -------------------------------- | ------ | -------------------------------------------------- |
-| `POST /api/v1/auth/register`     | Public | Créer un compte et envoyer le code de vérification |
-| `POST /api/v1/auth/verify-email` | Public | Vérifier l'adresse email avec le code OTP          |
-| `POST /api/v1/auth/resend-otp`   | Public | Renvoyer un code de vérification                   |
+Une fois l'email vérifié, `POST /login` ouvre une session : l'access token est renvoyé
+dans le corps de la réponse et le refresh token est stocké dans un cookie `httpOnly`.
+`GET /me` expose le profil courant, `POST /refresh` fait tourner la session et
+`POST /logout` révoque toutes les sessions de l'utilisateur.
 
-Les trois routes sont protégées par le même rate limiter par IP
+| Endpoint                         | Accès                  | Rôle                                               |
+| -------------------------------- | ---------------------- | -------------------------------------------------- |
+| `POST /api/v1/auth/register`     | Public                 | Créer un compte et envoyer le code de vérification |
+| `POST /api/v1/auth/verify-email` | Public                 | Vérifier l'adresse email avec le code OTP          |
+| `POST /api/v1/auth/resend-otp`   | Public                 | Renvoyer un code de vérification                   |
+| `POST /api/v1/auth/login`        | Public                 | Ouvrir une session (access token + cookie refresh) |
+| `GET /api/v1/auth/me`            | Authentifié            | Renvoyer le profil courant                         |
+| `POST /api/v1/auth/refresh`      | Cookie refresh         | Rafraîchir la session et faire tourner les jetons  |
+| `POST /api/v1/auth/logout`       | Access token ou cookie | Révoquer les sessions et effacer le cookie refresh |
+
+Les routes publiques d'authentification (`register`, `verify-email`, `resend-otp`,
+`login`, `refresh`) partagent le même rate limiter par IP
 (`RATE_LIMIT_AUTH_MAX` requêtes par `RATE_LIMIT_WINDOW_MINUTES` minutes ; voir
 [conventions](../../api/conventions.md)). Un dépassement renvoie `429 TOO_MANY_REQUESTS`.
 
@@ -246,7 +256,216 @@ vérifié ou non.
 
 ---
 
-## 1.4 Traitement interne
+## 1.4 Connexion
+
+**POST** `/api/v1/auth/login`
+
+Ouvre une session pour un compte vérifié : renvoie un access token et pose le refresh
+token dans un cookie `httpOnly`.
+
+### Requête
+
+```json
+{
+  "email": "ada@example.com",
+  "password": "motdepasse-solide"
+}
+```
+
+| Champ    | Type   | Requis | Validation                                 |
+| -------- | ------ | ------ | ------------------------------------------ |
+| email    | string | ✅     | email valide, normalisé (trim + minuscule) |
+| password | string | ✅     | chaîne non vide (non nettoyée)             |
+
+### Réponse
+
+**✅ 200 OK**
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Connexion réussie.",
+  "data": {
+    "accessToken": "<jwt>",
+    "user": {
+      "id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "name": "Ada Lovelace",
+      "email": "ada@example.com",
+      "role": "LIBRARIAN",
+      "emailVerified": true,
+      "createdAt": "2026-12-06T12:00:00.000Z",
+      "updatedAt": "2026-12-06T12:00:00.000Z"
+    }
+  }
+}
+```
+
+Le rafraîchissement est transmis uniquement par le cookie `httpOnly`
+(`REFRESH_COOKIE_NAME`, défaut `refreshToken`) :
+
+```http
+Set-Cookie: refreshToken=<jwt>; HttpOnly; Path=/api/v1/auth; SameSite=Lax; Max-Age=604800
+```
+
+Le cookie est `Secure` en production, et `Max-Age` est aligné sur
+`JWT_REFRESH_EXPIRES_IN`.
+
+### Règles métier
+
+1. Email inconnu ou mot de passe incorrect → même erreur `INVALID_CREDENTIALS` (`401`)
+   et même message (anti-énumération). Le mot de passe est vérifié avec argon2.
+2. Compte dont l'email n'est pas vérifié → `EMAIL_NOT_VERIFIED` (`403`).
+3. Émission d'une paire access + refresh (`{ userId, tokenVersion, type }`) avec les
+   secrets et durées configurés.
+4. Seul l'access token est renvoyé dans le corps ; le refresh token reste dans le cookie.
+
+**❌ Erreurs**
+
+| Code HTTP | Code                  | Description                                                 |
+| --------- | --------------------- | ----------------------------------------------------------- |
+| 400       | `VALIDATION_ERROR`    | Corps invalide (email manquant/invalide, mot de passe vide) |
+| 401       | `INVALID_CREDENTIALS` | Email inconnu ou mot de passe incorrect                     |
+| 403       | `EMAIL_NOT_VERIFIED`  | Connexion refusée avant vérification de l'email             |
+| 429       | `TOO_MANY_REQUESTS`   | Rate limiting dépassé                                       |
+
+---
+
+## 1.5 Profil courant
+
+**GET** `/api/v1/auth/me`
+
+Renvoie la projection publique de l'utilisateur authentifié.
+
+### Requête
+
+```http
+Authorization: Bearer <accessToken>
+```
+
+### Réponse
+
+**✅ 200 OK**
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Profil récupéré avec succès.",
+  "data": {
+    "id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+    "name": "Ada Lovelace",
+    "email": "ada@example.com",
+    "role": "LIBRARIAN",
+    "emailVerified": true,
+    "createdAt": "2026-12-06T12:00:00.000Z",
+    "updatedAt": "2026-12-06T12:00:00.000Z"
+  }
+}
+```
+
+`data` est l'utilisateur public (`USER_PUBLIC_VIEW`, sans `passwordHash` ni
+`tokenVersion`).
+
+### Règles
+
+- Le token doit être un access token valide signé avec `JWT_ACCESS_SECRET`.
+- L'utilisateur doit exister et `tokenVersion` doit correspondre à celle du token.
+- Toute absence, expiration, signature invalide ou session révoquée → `UNAUTHORIZED`
+  (`401`).
+
+**❌ Erreurs**
+
+| Code HTTP | Code           | Description                                                  |
+| --------- | -------------- | ------------------------------------------------------------ |
+| 401       | `UNAUTHORIZED` | Token absent, invalide, expiré, mal typé ou session révoquée |
+
+---
+
+## 1.6 Rafraîchir la session
+
+**POST** `/api/v1/auth/refresh`
+
+Lit le cookie refresh, vérifie la session puis émet une nouvelle paire de jetons.
+
+### Requête
+
+```http
+Cookie: refreshToken=<jwt>
+```
+
+### Réponse
+
+**✅ 200 OK** (même forme que `/login`, avec un nouveau cookie `Set-Cookie`)
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Session rafraîchie avec succès.",
+  "data": {
+    "accessToken": "<jwt>",
+    "user": {
+      "id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "name": "Ada Lovelace",
+      "email": "ada@example.com",
+      "role": "LIBRARIAN",
+      "emailVerified": true
+    }
+  }
+}
+```
+
+### Règles métier
+
+1. Cookie absent → `UNAUTHORIZED` (`401`).
+2. Signature vérifiée avec `JWT_REFRESH_SECRET` et `type === 'refresh'` → sinon
+   `UNAUTHORIZED` (`401`).
+3. Utilisateur introuvable ou `tokenVersion` différente → `UNAUTHORIZED` (`401`)
+   (session révoquée).
+4. Rotation : une nouvelle paire access + refresh est émise et le cookie est reposé.
+
+**❌ Erreurs**
+
+| Code HTTP | Code                | Description                                         |
+| --------- | ------------------- | --------------------------------------------------- |
+| 401       | `UNAUTHORIZED`      | Cookie absent, invalide, expiré ou session révoquée |
+| 429       | `TOO_MANY_REQUESTS` | Rate limiting dépassé                               |
+
+---
+
+## 1.7 Déconnexion
+
+**POST** `/api/v1/auth/logout`
+
+Révoque toutes les sessions de l'utilisateur et efface le cookie refresh.
+
+### Requête
+
+Authentifié par un access token valide (`Authorization: Bearer <accessToken>`) **ou**
+par un cookie refresh valide (`Cookie: refreshToken=<jwt>`).
+
+### Réponse
+
+**✅ 204 No Content** (sans corps). Le cookie refresh est effacé (`Max-Age=0`).
+
+### Règles métier
+
+1. L'utilisateur est résolu depuis l'access token s'il est valide, sinon depuis le
+   cookie refresh valide ; sans jeton valide → `UNAUTHORIZED` (`401`).
+2. `User.tokenVersion` est incrémenté : tous les access et refresh tokens déjà émis
+   deviennent invalides.
+3. Le cookie refresh est effacé avec le même chemin (`/api/v1/auth`).
+
+**❌ Erreurs**
+
+| Code HTTP | Code           | Description                                        |
+| --------- | -------------- | -------------------------------------------------- |
+| 401       | `UNAUTHORIZED` | Aucun access token valide ni cookie refresh valide |
+
+---
+
+## 1.8 Traitement interne
 
 ### Inscription
 
@@ -290,6 +509,54 @@ route → rate limiter → validator → controller → service → helper → r
 2. Sinon il invalide les anciens codes `EMAIL_VERIFICATION` puis génère, hache et persiste
    un nouveau code.
 3. Le **notifier** n'envoie rien pour `null` ; l'échec d'envoi est journalisé par le mailer.
+
+### Connexion
+
+```text
+route → rate limiter → validator → controller → service → helper → rule/utilisateur → utils JWT
+```
+
+1. Le **validator** normalise l'email et exige un mot de passe non vide.
+2. Le **helper** charge l'utilisateur par email (projection `USER_AUTH_VIEW`), vérifie le
+   mot de passe argon2 avec la même erreur que l'email soit inconnu ou non, puis applique
+   la règle `assertEmailVerified` (`403 EMAIL_NOT_VERIFIED`).
+3. Le **helper** émet la paire access + refresh (`utils.generateAuthTokens`) et retire
+   `passwordHash`/`tokenVersion` de l'utilisateur renvoyé.
+4. Le **controller** pose le cookie refresh `httpOnly` et renvoie l'access token.
+
+### Profil courant
+
+```text
+route → middleware authenticate → controller → service → repository → Prisma
+```
+
+1. `authenticate` extrait le Bearer, vérifie signature, type `access`, charge
+   l'utilisateur et compare `tokenVersion`, puis attache `req.user`.
+2. Le **service** charge la projection publique (`USER_PUBLIC_VIEW`) ou lève
+   `UNAUTHORIZED`.
+
+### Rafraîchissement
+
+```text
+route → rate limiter → controller → service → helper → repository → utils JWT
+```
+
+1. Le **controller** lit le cookie `REFRESH_COOKIE_NAME`.
+2. Le **helper** vérifie signature, type `refresh`, existence de l'utilisateur et
+   `tokenVersion`.
+3. Le **service** réémet une session fraîche et le **controller** repose le cookie.
+
+### Déconnexion
+
+```text
+route → controller → service → helper → repository → Prisma
+```
+
+1. Le **controller** extrait l'access token éventuel et le cookie refresh.
+2. Le **helper** retient le premier jeton valide (`access` ou `refresh`), sinon lève
+   `UNAUTHORIZED`.
+3. Le **service** incrémente `tokenVersion` via le repository ; le **controller** efface
+   le cookie et répond `204`.
 
 ---
 
