@@ -90,3 +90,146 @@ describe('helpers/auth.helper', () => {
         });
     });
 });
+
+describe('helpers/auth.helper — vérification d’email', () => {
+    const fixedNow = new Date('2026-12-21T12:00:00.000Z');
+    const buildOtpCode = (overrides = {}) => ({
+        id: 'otp-1',
+        codeHash: 'otp-hash',
+        attempts: 0,
+        consumedAt: null,
+        expiresAt: new Date('2026-12-21T12:10:00.000Z'),
+        ...overrides,
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
+        jest.restoreAllMocks();
+    });
+
+    it('valide le code et prépare la consommation du code et la vérification', async () => {
+        // Arrange
+        jest.useFakeTimers().setSystemTime(fixedNow);
+        const data = { email: 'alice@example.com', code: '001234' };
+        const user = { id: 'user-1', email: data.email, emailVerified: false };
+        const otpCode = buildOtpCode();
+        jest.spyOn(repositories, 'findUserByEmail').mockResolvedValue(user);
+        const findOtp = jest.spyOn(repositories, 'findLatestActiveOtpCode').mockResolvedValue(otpCode);
+        const verify = jest.spyOn(utils, 'verifyOtpCode').mockResolvedValue(true);
+        const increment = jest.spyOn(repositories, 'incrementOtpAttempts');
+
+        // Act
+        const result = await helpers.prepareEmailVerification(data);
+
+        // Assert
+        expect(findOtp).toHaveBeenCalledWith('user-1', 'EMAIL_VERIFICATION');
+        expect(verify).toHaveBeenCalledWith('001234', 'otp-hash');
+        expect(increment).not.toHaveBeenCalled();
+        expect(result).toEqual({ otpCodeId: 'otp-1', userId: 'user-1', consumedAt: fixedNow });
+    });
+
+    it('lève INVALID_OTP si l’email est inconnu sans chercher de code', async () => {
+        // Arrange
+        jest.spyOn(repositories, 'findUserByEmail').mockResolvedValue(null);
+        const findOtp = jest.spyOn(repositories, 'findLatestActiveOtpCode');
+
+        // Act
+        const promise = helpers.prepareEmailVerification({ email: 'unknown@example.com', code: '001234' });
+
+        // Assert
+        await expect(promise).rejects.toMatchObject({
+            statusCode: 400,
+            errorCode: errors.ERROR_CODES.INVALID_OTP,
+        });
+        expect(findOtp).not.toHaveBeenCalled();
+    });
+
+    it('lève INVALID_OTP si aucun code actif n’existe', async () => {
+        // Arrange
+        jest.spyOn(repositories, 'findUserByEmail').mockResolvedValue({ id: 'user-1' });
+        jest.spyOn(repositories, 'findLatestActiveOtpCode').mockResolvedValue(null);
+        const verify = jest.spyOn(utils, 'verifyOtpCode');
+
+        // Act
+        const promise = helpers.prepareEmailVerification({ email: 'alice@example.com', code: '001234' });
+
+        // Assert
+        await expect(promise).rejects.toMatchObject({ errorCode: errors.ERROR_CODES.INVALID_OTP });
+        expect(verify).not.toHaveBeenCalled();
+    });
+
+    it('lève OTP_MAX_ATTEMPTS_REACHED si le code n’a plus de tentative', async () => {
+        // Arrange
+        jest.spyOn(repositories, 'findUserByEmail').mockResolvedValue({ id: 'user-1' });
+        jest.spyOn(repositories, 'findLatestActiveOtpCode').mockResolvedValue(
+            buildOtpCode({ attempts: config.otp.maxAttempts }),
+        );
+        const verify = jest.spyOn(utils, 'verifyOtpCode');
+
+        // Act
+        const promise = helpers.prepareEmailVerification({ email: 'alice@example.com', code: '001234' });
+
+        // Assert
+        await expect(promise).rejects.toMatchObject({
+            statusCode: 429,
+            errorCode: errors.ERROR_CODES.OTP_MAX_ATTEMPTS_REACHED,
+        });
+        expect(verify).not.toHaveBeenCalled();
+    });
+
+    it('lève OTP_EXPIRED si le code est expiré sans vérifier le hash', async () => {
+        // Arrange
+        jest.useFakeTimers().setSystemTime(fixedNow);
+        jest.spyOn(repositories, 'findUserByEmail').mockResolvedValue({ id: 'user-1' });
+        jest.spyOn(repositories, 'findLatestActiveOtpCode').mockResolvedValue(
+            buildOtpCode({ expiresAt: new Date('2026-12-21T11:59:59.000Z') }),
+        );
+        const verify = jest.spyOn(utils, 'verifyOtpCode');
+
+        // Act
+        const promise = helpers.prepareEmailVerification({ email: 'alice@example.com', code: '001234' });
+
+        // Assert
+        await expect(promise).rejects.toMatchObject({
+            statusCode: 400,
+            errorCode: errors.ERROR_CODES.OTP_EXPIRED,
+        });
+        expect(verify).not.toHaveBeenCalled();
+    });
+
+    it('incrémente les tentatives et lève INVALID_OTP pour un mauvais code', async () => {
+        // Arrange
+        jest.useFakeTimers().setSystemTime(fixedNow);
+        jest.spyOn(repositories, 'findUserByEmail').mockResolvedValue({ id: 'user-1' });
+        jest.spyOn(repositories, 'findLatestActiveOtpCode').mockResolvedValue(buildOtpCode({ attempts: 1 }));
+        jest.spyOn(utils, 'verifyOtpCode').mockResolvedValue(false);
+        const increment = jest.spyOn(repositories, 'incrementOtpAttempts').mockResolvedValue(2);
+
+        // Act
+        const promise = helpers.prepareEmailVerification({ email: 'alice@example.com', code: '999999' });
+
+        // Assert
+        await expect(promise).rejects.toMatchObject({ errorCode: errors.ERROR_CODES.INVALID_OTP });
+        expect(increment).toHaveBeenCalledWith('otp-1');
+    });
+
+    it('incrémente les tentatives et lève OTP_MAX_ATTEMPTS_REACHED sur la dernière tentative', async () => {
+        // Arrange
+        jest.useFakeTimers().setSystemTime(fixedNow);
+        jest.spyOn(repositories, 'findUserByEmail').mockResolvedValue({ id: 'user-1' });
+        jest.spyOn(repositories, 'findLatestActiveOtpCode').mockResolvedValue(
+            buildOtpCode({ attempts: config.otp.maxAttempts - 1 }),
+        );
+        jest.spyOn(utils, 'verifyOtpCode').mockResolvedValue(false);
+        jest.spyOn(repositories, 'incrementOtpAttempts').mockResolvedValue(config.otp.maxAttempts);
+
+        // Act
+        const promise = helpers.prepareEmailVerification({ email: 'alice@example.com', code: '999999' });
+
+        // Assert
+        await expect(promise).rejects.toMatchObject({
+            statusCode: 429,
+            errorCode: errors.ERROR_CODES.OTP_MAX_ATTEMPTS_REACHED,
+        });
+    });
+});

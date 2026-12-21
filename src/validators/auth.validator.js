@@ -1,4 +1,5 @@
 const Joi = require('joi');
+const config = require('../config');
 
 /** Schéma Joi du corps d'inscription (name, email, password). */
 exports.authRegisterSchema = Joi.object({
@@ -23,4 +24,27 @@ exports.authRegisterSchema = Joi.object({
         'string.empty': 'Le mot de passe est requis.',
         'string.min': 'Le mot de passe doit contenir au moins 8 caractères.',
     }),
+});
+
+/** Schéma Joi du corps de vérification d'email (email, code). */
+exports.authVerifyEmailSchema = Joi.object({
+    email: Joi.string().trim().lowercase().email().required().messages({
+        'any.required': "L'email est requis.",
+        'string.base': "L'email doit être une chaîne de caractères.",
+        'string.empty': "L'email est requis.",
+        'string.email': "L'email doit être une adresse email valide.",
+    }),
+
+    code: Joi.string()
+        .trim()
+        .length(config.otp.codeLength)
+        .pattern(/^\d+$/)
+        .required()
+        .messages({
+            'any.required': 'Le code de vérification est requis.',
+            'string.base': 'Le code de vérification doit être une chaîne de caractères.',
+            'string.empty': 'Le code de vérification est requis.',
+            'string.length': `Le code de vérification doit contenir ${config.otp.codeLength} chiffres.`,
+            'string.pattern.base': `Le code de vérification doit contenir ${config.otp.codeLength} chiffres.`,
+        }),
 });

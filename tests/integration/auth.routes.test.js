@@ -9,6 +9,12 @@ const { deleteUsers } = require('../helpers/db.helper');
 const fakeProvider = require('../fakes/fake.provider');
 
 const register = (overrides = {}) => request(app).post('/api/v1/auth/register').send(buildRegisterPayload(overrides));
+const verifyEmail = (payload) => request(app).post('/api/v1/auth/verify-email').send(payload);
+
+const extractLastVerificationCode = () => {
+    const emailSent = fakeProvider.sent[fakeProvider.sent.length - 1];
+    return emailSent.html.match(/>(\d{6})<\/p>/)[1];
+};
 
 describe('API intégration (Neon dev)', () => {
     const createdIds = [];
@@ -144,6 +150,153 @@ describe('API intégration (Neon dev)', () => {
             success: false,
             statusCode: 500,
             data: null,
+        });
+    });
+
+    describe('POST /api/v1/auth/verify-email', () => {
+        it('vérifie l’email avec le code reçu et consomme le code (200)', async () => {
+            // Arrange
+            const email = uniqueEmail();
+            const registered = await register({ email });
+            createdIds.push(registered.body.data.id);
+            const code = extractLastVerificationCode();
+
+            // Act
+            const res = await verifyEmail({ email, code });
+
+            // Assert
+            expect(registered.body.data.emailVerified).toBe(false);
+            expect(res.status).toBe(200);
+            expect(res.body).toMatchObject({
+                success: true,
+                statusCode: 200,
+                message: 'Adresse email vérifiée avec succès.',
+                data: { id: registered.body.data.id, email, emailVerified: true },
+            });
+            expect(res.body.data).not.toHaveProperty('passwordHash');
+
+            const user = await prisma.user.findUnique({ where: { email } });
+            const otp = await prisma.otpCode.findFirst({ where: { userId: registered.body.data.id } });
+            expect(user.emailVerified).toBe(true);
+            expect(otp.consumedAt).not.toBeNull();
+        });
+
+        it('refuse un code incorrect et incrémente les tentatives (400)', async () => {
+            // Arrange
+            const email = uniqueEmail();
+            const registered = await register({ email });
+            createdIds.push(registered.body.data.id);
+            const code = extractLastVerificationCode();
+            const wrongCode = code === '000000' ? '111111' : '000000';
+
+            // Act
+            const res = await verifyEmail({ email, code: wrongCode });
+
+            // Assert
+            expect(res.status).toBe(400);
+            expect(res.body).toMatchObject({
+                success: false,
+                statusCode: 400,
+                message: 'Code de vérification invalide.',
+                data: null,
+            });
+
+            const user = await prisma.user.findUnique({ where: { email } });
+            const otp = await prisma.otpCode.findFirst({ where: { userId: registered.body.data.id } });
+            expect(user.emailVerified).toBe(false);
+            expect(otp.attempts).toBe(1);
+            expect(otp.consumedAt).toBeNull();
+        });
+
+        it('refuse un email inconnu (400)', async () => {
+            // Act
+            const res = await verifyEmail({ email: uniqueEmail(), code: '001234' });
+
+            // Assert
+            expect(res.status).toBe(400);
+            expect(res.body).toMatchObject({
+                success: false,
+                statusCode: 400,
+                message: 'Code de vérification invalide.',
+            });
+        });
+
+        it('refuse un code expiré (400)', async () => {
+            // Arrange
+            const email = uniqueEmail();
+            const registered = await register({ email });
+            createdIds.push(registered.body.data.id);
+            const code = extractLastVerificationCode();
+            await prisma.otpCode.updateMany({
+                where: { userId: registered.body.data.id },
+                data: { expiresAt: new Date(Date.now() - 1000) },
+            });
+
+            // Act
+            const res = await verifyEmail({ email, code });
+
+            // Assert
+            expect(res.status).toBe(400);
+            expect(res.body).toMatchObject({
+                success: false,
+                statusCode: 400,
+                message: 'Code de vérification expiré.',
+            });
+
+            const user = await prisma.user.findUnique({ where: { email } });
+            expect(user.emailVerified).toBe(false);
+        });
+
+        it('refuse après le nombre maximal de tentatives (429)', async () => {
+            // Arrange
+            const config = require('../../src/config');
+            const email = uniqueEmail();
+            const registered = await register({ email });
+            createdIds.push(registered.body.data.id);
+            await prisma.otpCode.updateMany({
+                where: { userId: registered.body.data.id },
+                data: { attempts: config.otp.maxAttempts - 1 },
+            });
+
+            // Act
+            const res = await verifyEmail({ email, code: '000000' });
+
+            // Assert
+            expect(res.status).toBe(429);
+            expect(res.body).toMatchObject({
+                success: false,
+                statusCode: 429,
+                message: 'Nombre maximal de tentatives de vérification atteint.',
+            });
+        });
+
+        it('refuse un code déjà consommé (400)', async () => {
+            // Arrange
+            const email = uniqueEmail();
+            const registered = await register({ email });
+            createdIds.push(registered.body.data.id);
+            const code = extractLastVerificationCode();
+            await verifyEmail({ email, code });
+
+            // Act
+            const res = await verifyEmail({ email, code });
+
+            // Assert
+            expect(res.status).toBe(400);
+            expect(res.body).toMatchObject({
+                success: false,
+                statusCode: 400,
+                message: 'Code de vérification invalide.',
+            });
+        });
+
+        it('refuse un payload invalide (400)', async () => {
+            // Act
+            const res = await verifyEmail({ email: 'pas-un-email', code: '12' });
+
+            // Assert
+            expect(res.status).toBe(400);
+            expect(res.body).toMatchObject({ success: false, statusCode: 400 });
         });
     });
 });
