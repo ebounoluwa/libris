@@ -9,7 +9,6 @@ let transporter = null;
  */
 const getTransporter = () => {
     if (!transporter) {
-        // Les options de connexion proviennent de la config validée au démarrage.
         transporter = nodemailer.createTransport({
             host: emailConfig.smtp.host,
             port: emailConfig.smtp.port,
@@ -29,8 +28,6 @@ const getTransporter = () => {
  */
 exports.sendMail = ({ from, ...mailOptions }) =>
     getTransporter().sendMail({
-        // Format RFC 5322 de l'expéditeur : "Nom" <adresse>.
         from: `"${from.name}" <${from.email}>`,
-        // Transmet to, subject et html sans les re-déclarer.
         ...mailOptions,
     });

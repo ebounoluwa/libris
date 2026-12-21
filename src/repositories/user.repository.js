@@ -5,9 +5,7 @@ const { prisma } = require('../../lib/prisma');
  */
 exports.findUserByEmail = (email, views) =>
     prisma.user.findUnique({
-        // L'email est unique et déjà normalisé (trim + minuscules) par Joi.
         where: { email },
-        // Limite les colonnes lues aux champs de la vue demandée.
         select: views,
     });
 
@@ -16,9 +14,7 @@ exports.findUserByEmail = (email, views) =>
  */
 exports.createUser = (data, views) =>
     prisma.user.create({
-        // Payload préparé par le helper (passwordHash jamais en clair).
         data,
-        // Ne renvoie pas passwordHash ni les autres champs hors vue.
         select: views,
     });
 
@@ -27,13 +23,12 @@ exports.createUser = (data, views) =>
  */
 exports.verifyUserEmailWithOtp = ({ otpCodeId, userId, consumedAt }, views) =>
     prisma.$transaction(async (transaction) => {
-        // Première écriture : le code est daté comme consommé.
         await transaction.otpCode.update({
             where: { id: otpCodeId },
             data: { consumedAt },
         });
 
-        // Deuxième écriture : le compte est marqué vérifié et renvoyé en vue publique.
+        // Les deux écritures réussissent ou sont annulées ensemble.
         return transaction.user.update({
             where: { id: userId },
             data: { emailVerified: true },
