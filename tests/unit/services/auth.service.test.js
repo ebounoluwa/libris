@@ -3,6 +3,7 @@ const notifications = require('../../../src/services/notifications');
 const helpers = require('../../../src/helpers');
 const repositories = require('../../../src/repositories');
 const views = require('../../../src/views');
+const errors = require('../../../src/errors');
 const { buildRegisterPayload, buildUser } = require('../../fixtures/users.fixture');
 
 describe('services/auth.service', () => {
@@ -144,5 +145,61 @@ describe('services/auth.service', () => {
         // Assert
         await expect(promise).rejects.toBe(error);
         expect(notify).not.toHaveBeenCalled();
+    });
+
+    it('orchestre la connexion puis l’émission de la session', async () => {
+        // Arrange
+        const data = { email: 'alice@example.com', password: 'secret123' };
+        const user = buildUser({ passwordHash: 'hash' });
+        const session = { accessToken: 'access-jwt', refreshToken: 'refresh-jwt', user };
+        const prepare = jest.spyOn(helpers, 'prepareLogin').mockResolvedValue(user);
+        const issue = jest.spyOn(helpers, 'issueSession').mockReturnValue(session);
+
+        // Act
+        const result = await services.loginUser(data);
+
+        // Assert
+        expect(prepare).toHaveBeenCalledWith(data);
+        expect(issue).toHaveBeenCalledWith(user);
+        expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(issue.mock.invocationCallOrder[0]);
+        expect(result).toBe(session);
+    });
+
+    it('propage l’erreur de connexion sans émettre de session', async () => {
+        // Arrange
+        const error = errors.invalidCredentialsError();
+        jest.spyOn(helpers, 'prepareLogin').mockRejectedValue(error);
+        const issue = jest.spyOn(helpers, 'issueSession');
+
+        // Act
+        const promise = services.loginUser({ email: 'unknown@example.com', password: 'secret123' });
+
+        // Assert
+        await expect(promise).rejects.toBe(error);
+        expect(issue).not.toHaveBeenCalled();
+    });
+
+    it('charge la projection publique de l’utilisateur courant', async () => {
+        // Arrange
+        const user = buildUser();
+        const find = jest.spyOn(repositories, 'findUserById').mockResolvedValue(user);
+
+        // Act
+        const result = await services.getCurrentUser(user.id);
+
+        // Assert
+        expect(find).toHaveBeenCalledWith(user.id, views.USER_PUBLIC_VIEW);
+        expect(result).toBe(user);
+    });
+
+    it('lève UNAUTHORIZED si l’utilisateur courant n’existe plus', async () => {
+        // Arrange
+        jest.spyOn(repositories, 'findUserById').mockResolvedValue(null);
+
+        // Act & Assert
+        await expect(services.getCurrentUser('user-1')).rejects.toMatchObject({
+            statusCode: 401,
+            errorCode: errors.ERROR_CODES.UNAUTHORIZED,
+        });
     });
 });

@@ -1,6 +1,7 @@
 const repositories = require('../repositories');
 const helpers = require('../helpers');
 const views = require('../views');
+const errors = require('../errors');
 const notifications = require('./notifications');
 
 /** Enchaîne l'inscription, la création du code de vérification puis son envoi par email. */
@@ -31,4 +32,22 @@ exports.resendOtp = async (data) => {
 
     // Le notifier ignore null (email inconnu ou compte déjà vérifié).
     await notifications.notifyEmailVerificationCode(verification);
+};
+
+/** Vérifie les identifiants puis émet une nouvelle session. */
+exports.loginUser = async (data) => {
+    const user = await helpers.prepareLogin(data);
+
+    return helpers.issueSession(user);
+};
+
+/** Charge la projection publique de l'utilisateur courant ou refuse la session. */
+exports.getCurrentUser = async (userId) => {
+    const user = await repositories.findUserById(userId, views.USER_PUBLIC_VIEW);
+
+    if (!user) {
+        throw errors.unauthorizedError();
+    }
+
+    return user;
 };
