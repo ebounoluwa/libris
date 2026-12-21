@@ -17,3 +17,20 @@ exports.createUser = (data, views) =>
         data,
         select: views,
     });
+
+/**
+ * Consomme un code OTP et marque l'email de l'utilisateur comme vérifié dans une transaction.
+ */
+exports.verifyUserEmailWithOtp = ({ otpCodeId, userId, consumedAt }, views) =>
+    prisma.$transaction(async (transaction) => {
+        await transaction.otpCode.update({
+            where: { id: otpCodeId },
+            data: { consumedAt },
+        });
+
+        return transaction.user.update({
+            where: { id: userId },
+            data: { emailVerified: true },
+            select: views,
+        });
+    });

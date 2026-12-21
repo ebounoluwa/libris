@@ -145,11 +145,11 @@ tests/
         └── user.repository.test.js
 ```
 
-Inventaire à la dernière vérification (17 décembre 2026) :
+Inventaire à la dernière vérification (21 décembre 2026) :
 
-- **24 suites unitaires**, 82 tests ;
-- **3 suites d'intégration**, 10 tests ;
-- **27 suites et 92 tests au total**.
+- **31 suites unitaires**, 134 tests ;
+- **3 suites d'intégration**, 22 tests ;
+- **34 suites et 156 tests au total**.
 
 ## 6. Environnement des tests
 
@@ -174,6 +174,8 @@ les variables qu'ils manipulent.
 - charge `.env.test` s'il existe, sans écraser les variables déjà définies ;
 - retombe sur `.env` sinon ;
 - échoue explicitement si `DATABASE_URL` manque ;
+- fixe un seuil élevé `RATE_LIMIT_AUTH_MAX` (1000) par défaut si absent, pour ne pas
+  bloquer les scénarios HTTP répétés ;
 - fixe le timeout Jest à 30 secondes.
 
 Le fichier `.env.test` est gitignoré ; `.env.test.example` sert de modèle et configure
@@ -224,14 +226,14 @@ son hash argon2 sans contacter de serveur SMTP ou Brevo.
 
 ## 10. Limites et points d'attention
 
-| Point                          | État actuel                                                       |
-| ------------------------------ | ----------------------------------------------------------------- |
-| CI                             | Aucun workflow CI configuré ; `test:ci` est prêt à être branché   |
-| Base d'intégration             | Base Neon partagée, nettoyage ciblé obligatoire                   |
-| Parallélisme                   | `--runInBand` pour les suites complètes et d'intégration          |
-| Tests unitaires                | Exécutables sans `.env.test`, mais initialisent la config via Joi |
-| Endpoint de vérification email | Non implémenté, donc non testé et non documenté                   |
-| Connexion / session JWT        | Non implémentées, donc non testées                                |
+| Point                           | État actuel                                                       |
+| ------------------------------- | ----------------------------------------------------------------- |
+| CI                              | Aucun workflow CI configuré ; `test:ci` est prêt à être branché   |
+| Base d'intégration              | Base Neon partagée, nettoyage ciblé obligatoire                   |
+| Parallélisme                    | `--runInBand` pour les suites complètes et d'intégration          |
+| Tests unitaires                 | Exécutables sans `.env.test`, mais initialisent la config via Joi |
+| Vérification email / renvoi OTP | Implémentés et couverts (unitaires + intégration)                 |
+| Connexion / session JWT         | Non implémentées, donc non testées                                |
 
 ## 11. Checklist de maintenance
 

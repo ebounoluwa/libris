@@ -29,4 +29,13 @@ describe('utils/otp.util', () => {
         expect(hash).not.toBe('001234');
         await expect(argon2.verify(hash, '001234')).resolves.toBe(true);
     });
+
+    it('vérifie un code OTP en clair contre son hash', async () => {
+        // Arrange
+        const hash = await utils.hashOtpCode('001234');
+
+        // Act & Assert
+        await expect(utils.verifyOtpCode('001234', hash)).resolves.toBe(true);
+        await expect(utils.verifyOtpCode('999999', hash)).resolves.toBe(false);
+    });
 });

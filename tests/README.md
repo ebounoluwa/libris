@@ -61,17 +61,17 @@ tests/
 
 ## Rôle des dossiers et fichiers
 
-| Élément                           | Rôle                                                                                      |
-| --------------------------------- | ----------------------------------------------------------------------------------------- |
-| `setup.unit.js`                   | Injecte un environnement factice minimal avant les imports ; ne charge pas `.env.test`.   |
-| `setup.integration.js`            | Charge `.env.test` s'il existe (sinon `.env`), vérifie `DATABASE_URL` et fixe le timeout. |
-| `fakes/`                          | Doubles de test, dont le provider email `fake` qui mémorise les messages dans `sent`.     |
-| `fixtures/`                       | Construit des données réutilisables (`uniqueEmail`, `buildRegisterPayload`, `buildUser`). |
-| `helpers/`                        | Utilitaires transverses : tokens JWT, faux `res`, nettoyage base.                         |
-| `unit/<couche>/`                  | Un fichier par unité de `src/<couche>/`, dépendances mockées.                             |
-| `integration/app.routes.test.js`  | Tests HTTP sur l'assemblage Express sans écriture en base.                                |
-| `integration/auth.routes.test.js` | Tests HTTP de bout en bout de l'inscription sur l'app réelle et Prisma.                   |
-| `integration/repositories/`       | Tests des repositories contre une vraie base PostgreSQL.                                  |
+| Élément                           | Rôle                                                                                                                                   |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup.unit.js`                   | Injecte un environnement factice minimal avant les imports ; ne charge pas `.env.test`.                                                |
+| `setup.integration.js`            | Charge `.env.test` s'il existe (sinon `.env`), vérifie `DATABASE_URL` et fixe le timeout.                                              |
+| `fakes/`                          | Doubles de test, dont le provider email `fake` qui mémorise les messages dans `sent`.                                                  |
+| `fixtures/`                       | Construit des données réutilisables (`uniqueEmail`, `buildRegisterPayload`, `buildUser`).                                              |
+| `helpers/`                        | Utilitaires transverses : tokens JWT, faux `res`, nettoyage base.                                                                      |
+| `unit/<couche>/`                  | Un fichier par unité de `src/<couche>/`, dépendances mockées.                                                                          |
+| `integration/app.routes.test.js`  | Tests HTTP sur l'assemblage Express sans écriture en base.                                                                             |
+| `integration/auth.routes.test.js` | Tests HTTP de bout en bout de l'inscription, de la vérification d'email, du renvoi OTP et du rate limiting sur l'app réelle et Prisma. |
+| `integration/repositories/`       | Tests des repositories contre une vraie base PostgreSQL.                                                                               |
 
 ## Projets Jest
 
@@ -160,6 +160,9 @@ eux-mêmes les variables concernées.
   `.env.test.example`.
 - `DATABASE_URL` est requis : le setup échoue avec un message explicite s'il manque.
 - `EMAIL_PROVIDER=fake` dans `.env.test.example` évite tout envoi réel.
+- `.env.test.example` positionne `RATE_LIMIT_AUTH_MAX=1000` ; `setup.integration.js`
+  applique aussi ce seuil par défaut si la variable est absente, pour que les scénarios
+  HTTP répétés ne soient pas bloqués par le rate limiter.
 - `NODE_ENV=test` est imposé par `cross-env` dans les scripts npm.
 - Configuration validée par Joi au démarrage : `DATABASE_URL`,
   `JWT_ACCESS_SECRET` et `JWT_REFRESH_SECRET` (≥ 32 caractères) sont requis, ainsi
@@ -199,12 +202,15 @@ eux-mêmes les variables concernées.
 
 ## Limites actuelles
 
+Les routes `verify-email` et `resend-otp` ainsi que le rate limiting des routes publiques
+sont couvertes dans `tests/integration/auth.routes.test.js` (et leurs unités sous
+`tests/unit/`).
+
 Ces tests ne sont pas présents car les fonctionnalités correspondantes n'existent
 pas encore dans le projet (ne pas inventer de routes) :
 
 - middleware d'authentification et routes protégées (401) ;
 - `change-password` et invalidation de token ;
 - `/api/health` (JSON) et `/api/users` ;
-- endpoint de vérification du code email ;
 - masquage des erreurs techniques en production (comportement non implémenté) ;
 - workflow CI (optionnel, absent du dépôt).
