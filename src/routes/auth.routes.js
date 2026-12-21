@@ -43,4 +43,10 @@ router.post(
 /** Déclare GET /auth/me pour l'utilisateur authentifié. */
 router.get('/me', middlewares.authenticate, controllers.getCurrentUser);
 
+/** Déclare POST /auth/refresh (cookie refresh) et le branche sur le contrôleur auth. */
+router.post('/refresh', middlewares.authOtpRateLimiter, controllers.refresh);
+
+/** Déclare POST /auth/logout (access token ou cookie refresh valide). */
+router.post('/logout', controllers.logout);
+
 module.exports = router;
