@@ -299,3 +299,245 @@ describe('helpers/auth.helper — renvoi du code de vérification', () => {
         expect(createCode).not.toHaveBeenCalled();
     });
 });
+
+describe('helpers/auth.helper — session et connexion', () => {
+    const authUser = () => ({
+        id: 'user-1',
+        name: 'Alice',
+        email: 'alice@example.com',
+        role: 'LIBRARIAN',
+        emailVerified: true,
+        createdAt: new Date('2026-12-21T12:00:00.000Z'),
+        updatedAt: new Date('2026-12-21T12:00:00.000Z'),
+        passwordHash: 'hash',
+        tokenVersion: 0,
+    });
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    it('extrait le jeton Bearer d’un en-tête Authorization', () => {
+        // Act & Assert
+        expect(helpers.extractBearerToken('Bearer abc.def.ghi')).toBe('abc.def.ghi');
+        expect(helpers.extractBearerToken('bearer abc')).toBe('abc');
+    });
+
+    it.each([undefined, null, '', 'Basic abc', 'Bearer', 'Bearer   '])(
+        'renvoie null pour un en-tête Authorization invalide (%p)',
+        (authorization) => {
+            // Act & Assert
+            expect(helpers.extractBearerToken(authorization)).toBeNull();
+        },
+    );
+
+    it('prépare la connexion d’un utilisateur vérifié', async () => {
+        // Arrange
+        const user = authUser();
+        const find = jest.spyOn(repositories, 'findUserByEmail').mockResolvedValue(user);
+        const verify = jest.spyOn(utils, 'verifyPassword').mockResolvedValue(true);
+
+        // Act
+        const result = await helpers.prepareLogin({ email: user.email, password: 'secret123' });
+
+        // Assert
+        expect(find).toHaveBeenCalledWith(user.email, views.USER_AUTH_VIEW);
+        expect(verify).toHaveBeenCalledWith('secret123', 'hash');
+        expect(result).toBe(user);
+    });
+
+    it('lève INVALID_CREDENTIALS pour un email inconnu', async () => {
+        // Arrange
+        jest.spyOn(repositories, 'findUserByEmail').mockResolvedValue(null);
+        const verify = jest.spyOn(utils, 'verifyPassword');
+
+        // Act
+        const promise = helpers.prepareLogin({ email: 'unknown@example.com', password: 'secret123' });
+
+        // Assert
+        await expect(promise).rejects.toMatchObject({
+            statusCode: 401,
+            errorCode: errors.ERROR_CODES.INVALID_CREDENTIALS,
+            message: 'Email ou mot de passe incorrect.',
+        });
+        expect(verify).not.toHaveBeenCalled();
+    });
+
+    it('lève INVALID_CREDENTIALS pour un mot de passe incorrect', async () => {
+        // Arrange
+        const user = authUser();
+        jest.spyOn(repositories, 'findUserByEmail').mockResolvedValue(user);
+        jest.spyOn(utils, 'verifyPassword').mockResolvedValue(false);
+
+        // Act
+        const promise = helpers.prepareLogin({ email: user.email, password: 'mauvais' });
+
+        // Assert
+        await expect(promise).rejects.toMatchObject({
+            statusCode: 401,
+            errorCode: errors.ERROR_CODES.INVALID_CREDENTIALS,
+            message: 'Email ou mot de passe incorrect.',
+        });
+    });
+
+    it('lève EMAIL_NOT_VERIFIED pour un compte non vérifié au mot de passe valide', async () => {
+        // Arrange
+        const user = authUser();
+        user.emailVerified = false;
+        jest.spyOn(repositories, 'findUserByEmail').mockResolvedValue(user);
+        jest.spyOn(utils, 'verifyPassword').mockResolvedValue(true);
+
+        // Act
+        const promise = helpers.prepareLogin({ email: user.email, password: 'secret123' });
+
+        // Assert
+        await expect(promise).rejects.toMatchObject({
+            statusCode: 403,
+            errorCode: errors.ERROR_CODES.EMAIL_NOT_VERIFIED,
+        });
+    });
+
+    it('émet une session sans exposer le hash ni la version de jetons', () => {
+        // Arrange
+        const user = authUser();
+        const tokens = { accessToken: 'access-jwt', refreshToken: 'refresh-jwt' };
+        const generate = jest.spyOn(utils, 'generateAuthTokens').mockReturnValue(tokens);
+
+        // Act
+        const session = helpers.issueSession(user);
+
+        // Assert
+        expect(generate).toHaveBeenCalledWith(user);
+        expect(session.accessToken).toBe('access-jwt');
+        expect(session.refreshToken).toBe('refresh-jwt');
+        expect(session.user).toMatchObject({ id: 'user-1', email: user.email, role: 'LIBRARIAN' });
+        expect(session.user).not.toHaveProperty('passwordHash');
+        expect(session.user).not.toHaveProperty('tokenVersion');
+    });
+
+    it('résout l’utilisateur depuis un access token valide', async () => {
+        // Arrange
+        const user = authUser();
+        jest.spyOn(utils, 'verifyAccessToken').mockReturnValue({ userId: user.id, tokenVersion: 0, type: 'access' });
+        const find = jest.spyOn(repositories, 'findUserById').mockResolvedValue(user);
+
+        // Act
+        const result = await helpers.resolveUserFromAccessToken('access-jwt');
+
+        // Assert
+        expect(find).toHaveBeenCalledWith(user.id, views.USER_AUTH_VIEW);
+        expect(result).toBe(user);
+    });
+
+    it('lève UNAUTHORIZED si l’access token est absent ou invalide', async () => {
+        // Arrange
+        jest.spyOn(utils, 'verifyAccessToken').mockImplementation(() => {
+            throw new Error('invalid');
+        });
+
+        // Act & Assert
+        await expect(helpers.resolveUserFromAccessToken(null)).rejects.toMatchObject({
+            statusCode: 401,
+            errorCode: errors.ERROR_CODES.UNAUTHORIZED,
+        });
+        await expect(helpers.resolveUserFromAccessToken('bad')).rejects.toMatchObject({
+            statusCode: 401,
+            errorCode: errors.ERROR_CODES.UNAUTHORIZED,
+        });
+    });
+
+    it('lève UNAUTHORIZED si la version de jetons ne correspond plus', async () => {
+        // Arrange
+        jest.spyOn(utils, 'verifyAccessToken').mockReturnValue({ userId: 'user-1', tokenVersion: 0, type: 'access' });
+        jest.spyOn(repositories, 'findUserById').mockResolvedValue({ ...authUser(), tokenVersion: 1 });
+
+        // Act & Assert
+        await expect(helpers.resolveUserFromAccessToken('access-jwt')).rejects.toMatchObject({
+            statusCode: 401,
+            errorCode: errors.ERROR_CODES.UNAUTHORIZED,
+        });
+    });
+
+    it('résout l’utilisateur depuis un refresh token valide', async () => {
+        // Arrange
+        const user = authUser();
+        jest.spyOn(utils, 'verifyRefreshToken').mockReturnValue({ userId: user.id, tokenVersion: 0, type: 'refresh' });
+        const find = jest.spyOn(repositories, 'findUserById').mockResolvedValue(user);
+
+        // Act
+        const result = await helpers.resolveUserFromRefreshToken('refresh-jwt');
+
+        // Assert
+        expect(find).toHaveBeenCalledWith(user.id, views.USER_AUTH_VIEW);
+        expect(result).toBe(user);
+    });
+
+    it('lève UNAUTHORIZED si l’utilisateur du refresh token est introuvable', async () => {
+        // Arrange
+        jest.spyOn(utils, 'verifyRefreshToken').mockReturnValue({ userId: 'user-1', tokenVersion: 0, type: 'refresh' });
+        jest.spyOn(repositories, 'findUserById').mockResolvedValue(null);
+
+        // Act & Assert
+        await expect(helpers.resolveUserFromRefreshToken('refresh-jwt')).rejects.toMatchObject({
+            statusCode: 401,
+            errorCode: errors.ERROR_CODES.UNAUTHORIZED,
+        });
+    });
+
+    it('résout l’utilisateur de déconnexion depuis un access token valide', async () => {
+        // Arrange
+        const user = authUser();
+        jest.spyOn(utils, 'verifyAccessToken').mockReturnValue({ userId: user.id, tokenVersion: 0, type: 'access' });
+        const verifyRefresh = jest.spyOn(utils, 'verifyRefreshToken');
+        jest.spyOn(repositories, 'findUserById').mockResolvedValue(user);
+
+        // Act
+        const result = await helpers.resolveLogoutUser({ accessToken: 'access-jwt', refreshToken: 'refresh-jwt' });
+
+        // Assert
+        expect(verifyRefresh).not.toHaveBeenCalled();
+        expect(result).toBe(user);
+    });
+
+    it('résout l’utilisateur de déconnexion depuis le cookie quand l’access token est invalide', async () => {
+        // Arrange
+        const user = authUser();
+        jest.spyOn(utils, 'verifyAccessToken').mockImplementation(() => {
+            throw new Error('invalid');
+        });
+        jest.spyOn(utils, 'verifyRefreshToken').mockReturnValue({ userId: user.id, tokenVersion: 0, type: 'refresh' });
+        jest.spyOn(repositories, 'findUserById').mockResolvedValue(user);
+
+        // Act
+        const result = await helpers.resolveLogoutUser({ accessToken: 'bad', refreshToken: 'refresh-jwt' });
+
+        // Assert
+        expect(result).toBe(user);
+    });
+
+    it('lève UNAUTHORIZED quand aucun jeton de déconnexion n’est valide', async () => {
+        // Arrange
+        jest.spyOn(utils, 'verifyAccessToken').mockImplementation(() => {
+            throw new Error('invalid');
+        });
+        jest.spyOn(utils, 'verifyRefreshToken').mockImplementation(() => {
+            throw new Error('invalid');
+        });
+
+        // Act & Assert
+        await expect(helpers.resolveLogoutUser({ accessToken: 'bad', refreshToken: 'bad' })).rejects.toMatchObject({
+            statusCode: 401,
+            errorCode: errors.ERROR_CODES.UNAUTHORIZED,
+        });
+    });
+
+    it('propage une erreur technique inattendue pendant la déconnexion', async () => {
+        // Arrange
+        const error = new Error('db down');
+        jest.spyOn(utils, 'verifyAccessToken').mockReturnValue({ userId: 'user-1', tokenVersion: 0, type: 'access' });
+        jest.spyOn(repositories, 'findUserById').mockRejectedValue(error);
+
+        // Act & Assert
+        await expect(helpers.resolveLogoutUser({ accessToken: 'access-jwt' })).rejects.toBe(error);
+    });
+});
