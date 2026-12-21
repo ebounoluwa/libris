@@ -22,6 +22,8 @@ correspondante ; ce document présente l'impact par version.
 
 ### Modifié
 
+- **[Interne]** Calcul d'expiration des codes OTP délégué à un utilitaire de dates générique
+  (`utils.addMinutes`), réutilisable par les autres domaines.
 - **[Docs]** Protocole IA ([docs/internal/ai-update-protocol.md](docs/internal/ai-update-protocol.md))
   aligné sur celui de `ma_caisse_backend` : workflow Git et intégration locale `develop → staging → main`
   soumise à confirmation, convention de commits, règles du changelog, SemVer et tags, checklist de

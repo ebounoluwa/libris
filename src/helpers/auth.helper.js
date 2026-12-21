@@ -21,7 +21,8 @@ exports.prepareRegistration = async ({ name, email, password }) => {
 exports.createEmailVerificationCode = async ({ user }) => {
     const code = utils.generateOtpCode(config.otp.codeLength);
     const codeHash = await utils.hashOtpCode(code);
-    const expiresAt = new Date(Date.now() + config.otp.ttlMinutes * 60 * 1000);
+    const expiresAt = utils.addMinutes(new Date(), config.otp.ttlMinutes);
+
     const payload = builders.buildOtpCodeCreatePayload({
         userId: user.id,
         codeHash,
@@ -31,5 +32,8 @@ exports.createEmailVerificationCode = async ({ user }) => {
 
     await repositories.createOtpCode(payload);
 
-    return { code, expiresInMinutes: config.otp.ttlMinutes };
+    return {
+        code,
+        expiresInMinutes: config.otp.ttlMinutes,
+    };
 };
