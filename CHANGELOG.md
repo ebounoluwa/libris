@@ -10,6 +10,8 @@ correspondante ; ce document présente l'impact par version.
 
 ## [Non publié]
 
+## [0.2.0] - 2026-12-21
+
 ### Ajouté
 
 - **[Email]** Intégration email indépendante du fournisseur : configuration `EMAIL_*` validée,
@@ -84,5 +86,6 @@ correspondante ; ce document présente l'impact par version.
   remplacés par la nouvelle organisation (`docs/api/conventions.md`,
   `docs/errors/reference-erreurs.md`).
 
-[non publié]: https://github.com/aristide-ghd/layered-backend-architecture/compare/v0.1.0...HEAD
+[non publié]: https://github.com/aristide-ghd/layered-backend-architecture/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/aristide-ghd/layered-backend-architecture/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/aristide-ghd/layered-backend-architecture/releases/tag/v0.1.0
