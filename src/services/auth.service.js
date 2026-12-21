@@ -7,6 +7,7 @@ const notifications = require('./notifications');
 exports.registerUser = async (data) => {
     const payload = await helpers.prepareRegistration(data);
     const user = await repositories.createUser(payload, views.USER_PUBLIC_VIEW);
+
     const { code, expiresInMinutes } = await helpers.createEmailVerificationCode({ user });
 
     await notifications.notifyEmailVerificationCode({ user, code, expiresInMinutes });

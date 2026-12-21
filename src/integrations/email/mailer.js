@@ -7,7 +7,10 @@ const providers = require('./providers');
 exports.createMailer = (provider) => async (to, subject, html) => {
     try {
         await provider.sendMail({
-            from: { name: emailConfig.senderName, email: emailConfig.from },
+            from: {
+                name: emailConfig.senderName,
+                email: emailConfig.from,
+            },
             to,
             subject,
             html,
@@ -16,6 +19,7 @@ exports.createMailer = (provider) => async (to, subject, html) => {
         return true;
     } catch (error) {
         console.error("Échec de l'envoi de l'email", error);
+
         return false;
     }
 };

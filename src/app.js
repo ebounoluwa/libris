@@ -25,15 +25,14 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // CORS
-const allowedOrigins = [
-    ...config.cors.allowedOrigins,
-    ...(config.cors.frontendUrl
-        ? config.cors.frontendUrl
-              .split(',')
-              .map((url) => url.trim())
-              .filter(Boolean)
-        : []),
-];
+const frontendOrigins = config.cors.frontendUrl
+    ? config.cors.frontendUrl
+          .split(',')
+          .map((url) => url.trim())
+          .filter(Boolean)
+    : [];
+
+const allowedOrigins = [...config.cors.allowedOrigins, ...frontendOrigins];
 
 app.use(
     cors({
@@ -42,6 +41,7 @@ app.use(
             if (!origin || allowedOrigins.includes(origin)) {
                 return callback(null, true);
             }
+
             return callback(errors.forbiddenError('Origine non autorisée par CORS.'));
         },
         credentials: true,
