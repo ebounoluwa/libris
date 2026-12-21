@@ -10,7 +10,7 @@ describe('utils/date.util', () => {
 
         // Assert
         expect(result.toISOString()).toBe('2026-12-17T12:10:00.000Z');
-        expect(date.toISOString()).toBe('2026-12-17T12:00:00.000Z');
         expect(result).not.toBe(date);
+        expect(date.toISOString()).toBe('2026-12-17T12:00:00.000Z');
     });
 });
