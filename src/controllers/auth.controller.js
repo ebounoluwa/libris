@@ -12,3 +12,15 @@ exports.registerUser = async (req, res) => {
         data: user,
     });
 };
+
+/** Adaptation HTTP de la vérification d'email : lit la requête, appelle le service, répond. */
+exports.verifyEmail = async (req, res) => {
+    const user = await services.verifyEmail(req.body);
+
+    return res.status(HTTP_STATUS.OK).json({
+        success: true,
+        statusCode: HTTP_STATUS.OK,
+        message: 'Adresse email vérifiée avec succès.',
+        data: user,
+    });
+};

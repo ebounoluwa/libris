@@ -79,4 +79,36 @@ describe('services/auth.service', () => {
         await expect(promise).rejects.toBe(error);
         expect(notify).not.toHaveBeenCalled();
     });
+
+    it('orchestre la préparation puis la validation de l’email', async () => {
+        // Arrange
+        const data = { email: 'alice@example.com', code: '001234' };
+        const payload = { otpCodeId: 'otp-1', userId: 'user-1', consumedAt: new Date() };
+        const user = buildUser({ emailVerified: true });
+        const prepare = jest.spyOn(helpers, 'prepareEmailVerification').mockResolvedValue(payload);
+        const verify = jest.spyOn(repositories, 'verifyUserEmailWithOtp').mockResolvedValue(user);
+
+        // Act
+        const result = await services.verifyEmail(data);
+
+        // Assert
+        expect(prepare).toHaveBeenCalledWith(data);
+        expect(verify).toHaveBeenCalledWith(payload, views.USER_PUBLIC_VIEW);
+        expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(verify.mock.invocationCallOrder[0]);
+        expect(result).toBe(user);
+    });
+
+    it('propage l’erreur de préparation sans vérifier l’email', async () => {
+        // Arrange
+        const error = new Error('invalid otp');
+        jest.spyOn(helpers, 'prepareEmailVerification').mockRejectedValue(error);
+        const verify = jest.spyOn(repositories, 'verifyUserEmailWithOtp');
+
+        // Act
+        const promise = services.verifyEmail({ email: 'alice@example.com', code: '000000' });
+
+        // Assert
+        await expect(promise).rejects.toBe(error);
+        expect(verify).not.toHaveBeenCalled();
+    });
 });

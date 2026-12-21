@@ -1,4 +1,4 @@
-const { authRegisterSchema } = require('../../../src/validators');
+const { authRegisterSchema, authVerifyEmailSchema } = require('../../../src/validators');
 
 describe('validators/auth.validator', () => {
     const validBody = {
@@ -48,6 +48,44 @@ describe('validators/auth.validator', () => {
     it('refuse un corps non-objet', () => {
         // Act
         const { error } = authRegisterSchema.validate(null);
+
+        // Assert
+        expect(error).toBeDefined();
+    });
+});
+
+describe('validators/auth.validator — vérification d’email', () => {
+    const validBody = { email: '  ADA@Example.COM ', code: ' 001234 ' };
+
+    it('accepte un corps valide et normalise email/code', () => {
+        // Act
+        const { error, value } = authVerifyEmailSchema.validate(validBody);
+
+        // Assert
+        expect(error).toBeUndefined();
+        expect(value).toEqual({ email: 'ada@example.com', code: '001234' });
+    });
+
+    it.each(['email', 'code'])('refuse un corps sans %s', (field) => {
+        // Arrange
+        const body = { ...validBody };
+        delete body[field];
+
+        // Act
+        const { error } = authVerifyEmailSchema.validate(body);
+
+        // Assert
+        expect(error).toBeDefined();
+    });
+
+    it.each([
+        ['un email invalide', { email: 'pas-un-email' }],
+        ['un code trop court', { code: '123' }],
+        ['un code trop long', { code: '1234567' }],
+        ['un code non numérique', { code: '12AB56' }],
+    ])('refuse %s', (_label, overrides) => {
+        // Act
+        const { error } = authVerifyEmailSchema.validate({ ...validBody, ...overrides });
 
         // Assert
         expect(error).toBeDefined();
