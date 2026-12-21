@@ -1,6 +1,7 @@
 const services = require('../../../src/services');
 const notifications = require('../../../src/services/notifications');
 const helpers = require('../../../src/helpers');
+const rules = require('../../../src/rules');
 const repositories = require('../../../src/repositories');
 const views = require('../../../src/views');
 const errors = require('../../../src/errors');
@@ -183,24 +184,27 @@ describe('services/auth.service', () => {
         // Arrange
         const user = buildUser();
         const find = jest.spyOn(repositories, 'findUserById').mockResolvedValue(user);
+        const assertUserExists = jest.spyOn(rules, 'assertUserExists');
 
         // Act
         const result = await services.getCurrentUser(user.id);
 
         // Assert
         expect(find).toHaveBeenCalledWith(user.id, views.USER_PUBLIC_VIEW);
+        expect(assertUserExists).toHaveBeenCalledWith(user);
         expect(result).toBe(user);
     });
 
-    it('lève UNAUTHORIZED si l’utilisateur courant n’existe plus', async () => {
+    it('propage UNAUTHORIZED si la règle d’existence refuse l’utilisateur courant', async () => {
         // Arrange
+        const error = errors.unauthorizedError();
         jest.spyOn(repositories, 'findUserById').mockResolvedValue(null);
+        jest.spyOn(rules, 'assertUserExists').mockImplementation(() => {
+            throw error;
+        });
 
         // Act & Assert
-        await expect(services.getCurrentUser('user-1')).rejects.toMatchObject({
-            statusCode: 401,
-            errorCode: errors.ERROR_CODES.UNAUTHORIZED,
-        });
+        await expect(services.getCurrentUser('user-1')).rejects.toBe(error);
     });
 
     it('résout le refresh token puis réémet une session', async () => {

@@ -112,10 +112,7 @@ exports.prepareLogin = async ({ email, password }) => {
     const user = await repositories.findUserByEmail(email, views.USER_AUTH_VIEW);
     const isPasswordValid = user ? await utils.verifyPassword(password, user.passwordHash) : false;
 
-    if (!user || !isPasswordValid) {
-        throw errors.invalidCredentialsError();
-    }
-
+    rules.assertCredentialsValid(user, isPasswordValid);
     rules.assertEmailVerified(user);
 
     return user;
@@ -135,22 +132,20 @@ exports.issueSession = (user) => {
     };
 };
 
-const verifyToken = (verifier, token) => {
+const decodeToken = (verifier, token) => {
     if (!token) {
-        throw errors.unauthorizedError();
+        return null;
     }
 
     try {
         return verifier(token);
     } catch (error) {
-        throw errors.unauthorizedError();
+        return null;
     }
 };
 
 const assertSessionStillValid = (user, tokenVersion) => {
-    if (!user || user.tokenVersion !== tokenVersion) {
-        throw errors.unauthorizedError();
-    }
+    rules.assertSessionValid(user, tokenVersion);
 
     return user;
 };
@@ -159,7 +154,10 @@ const assertSessionStillValid = (user, tokenVersion) => {
  * Vérifie un access token et charge l'utilisateur dont la version de jetons correspond.
  */
 exports.resolveUserFromAccessToken = async (token) => {
-    const payload = verifyToken(utils.verifyAccessToken, token);
+    const payload = decodeToken(utils.verifyAccessToken, token);
+
+    rules.assertTokenValid(payload);
+
     const user = await repositories.findUserById(payload.userId, views.USER_AUTH_VIEW);
 
     return assertSessionStillValid(user, payload.tokenVersion);
@@ -169,7 +167,10 @@ exports.resolveUserFromAccessToken = async (token) => {
  * Vérifie un refresh token et charge l'utilisateur dont la version de jetons correspond.
  */
 exports.resolveUserFromRefreshToken = async (token) => {
-    const payload = verifyToken(utils.verifyRefreshToken, token);
+    const payload = decodeToken(utils.verifyRefreshToken, token);
+
+    rules.assertTokenValid(payload);
+
     const user = await repositories.findUserById(payload.userId, views.USER_AUTH_VIEW);
 
     return assertSessionStillValid(user, payload.tokenVersion);
@@ -199,5 +200,5 @@ exports.resolveLogoutUser = async ({ accessToken, refreshToken }) => {
         }
     }
 
-    throw errors.unauthorizedError();
+    rules.assertTokenValid(null);
 };

@@ -148,9 +148,9 @@ tests/
 
 Inventaire à la dernière vérification (21 décembre 2026) :
 
-- **35 suites unitaires**, 210 tests ;
+- **39 suites unitaires**, 220 tests ;
 - **4 suites d'intégration**, 43 tests ;
-- **39 suites et 253 tests au total**.
+- **43 suites et 263 tests au total**.
 
 ## 6. Environnement des tests
 

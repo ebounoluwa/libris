@@ -1,7 +1,7 @@
 const repositories = require('../repositories');
 const helpers = require('../helpers');
+const rules = require('../rules');
 const views = require('../views');
-const errors = require('../errors');
 const notifications = require('./notifications');
 
 /** Enchaîne l'inscription, la création du code de vérification puis son envoi par email. */
@@ -45,9 +45,7 @@ exports.loginUser = async (data) => {
 exports.getCurrentUser = async (userId) => {
     const user = await repositories.findUserById(userId, views.USER_PUBLIC_VIEW);
 
-    if (!user) {
-        throw errors.unauthorizedError();
-    }
+    rules.assertUserExists(user);
 
     return user;
 };
