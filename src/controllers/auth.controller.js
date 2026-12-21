@@ -87,12 +87,9 @@ exports.refresh = async (req, res) => {
     });
 };
 
-/** Adaptation HTTP de la déconnexion : révoque les sessions, efface le cookie et répond 204. */
+/** Adaptation HTTP de la déconnexion : révoque les sessions de l'utilisateur et efface le cookie. */
 exports.logout = async (req, res) => {
-    const accessToken = helpers.extractBearerToken(req.headers?.authorization);
-    const refreshToken = req.cookies?.[config.jwt.refreshCookieName];
-
-    await services.logoutUser({ accessToken, refreshToken });
+    await services.logoutUser(req.user.id);
     utils.clearRefreshCookie(res);
 
     return res.status(HTTP_STATUS.NO_CONTENT).end();
