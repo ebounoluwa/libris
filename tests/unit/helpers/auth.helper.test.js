@@ -233,3 +233,69 @@ describe('helpers/auth.helper — vérification d’email', () => {
         });
     });
 });
+
+describe('helpers/auth.helper — renvoi du code de vérification', () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+    });
+
+    it('invalide les anciens codes et en régénère un pour un compte non vérifié', async () => {
+        // Arrange
+        const user = { id: 'user-1', email: 'alice@example.com', emailVerified: false };
+        const otpPayload = {
+            userId: 'user-1',
+            codeHash: 'otp-hash',
+            purpose: 'EMAIL_VERIFICATION',
+            expiresAt: new Date('2026-12-21T12:10:00.000Z'),
+        };
+        jest.spyOn(repositories, 'findUserByEmail').mockResolvedValue(user);
+        const invalidate = jest.spyOn(repositories, 'invalidateOtpCodes').mockResolvedValue({ count: 1 });
+        jest.spyOn(utils, 'generateOtpCode').mockReturnValue('654321');
+        jest.spyOn(utils, 'hashOtpCode').mockResolvedValue('otp-hash');
+        jest.spyOn(builders, 'buildOtpCodeCreatePayload').mockReturnValue(otpPayload);
+        const create = jest.spyOn(repositories, 'createOtpCode').mockResolvedValue({ id: 'otp-2' });
+
+        // Act
+        const result = await helpers.recreateEmailVerificationCode({ email: user.email });
+
+        // Assert
+        expect(invalidate).toHaveBeenCalledWith('user-1', 'EMAIL_VERIFICATION', expect.any(Date));
+        expect(create).toHaveBeenCalledWith(otpPayload);
+        expect(invalidate.mock.invocationCallOrder[0]).toBeLessThan(create.mock.invocationCallOrder[0]);
+        expect(result).toEqual({ user, code: '654321', expiresInMinutes: config.otp.ttlMinutes });
+    });
+
+    it('renvoie null sans rien faire pour un email inconnu', async () => {
+        // Arrange
+        jest.spyOn(repositories, 'findUserByEmail').mockResolvedValue(null);
+        const invalidate = jest.spyOn(repositories, 'invalidateOtpCodes');
+        const createCode = jest.spyOn(repositories, 'createOtpCode');
+
+        // Act
+        const result = await helpers.recreateEmailVerificationCode({ email: 'unknown@example.com' });
+
+        // Assert
+        expect(result).toBeNull();
+        expect(invalidate).not.toHaveBeenCalled();
+        expect(createCode).not.toHaveBeenCalled();
+    });
+
+    it('renvoie null sans rien faire pour un compte déjà vérifié', async () => {
+        // Arrange
+        jest.spyOn(repositories, 'findUserByEmail').mockResolvedValue({
+            id: 'user-1',
+            email: 'alice@example.com',
+            emailVerified: true,
+        });
+        const invalidate = jest.spyOn(repositories, 'invalidateOtpCodes');
+        const createCode = jest.spyOn(repositories, 'createOtpCode');
+
+        // Act
+        const result = await helpers.recreateEmailVerificationCode({ email: 'alice@example.com' });
+
+        // Assert
+        expect(result).toBeNull();
+        expect(invalidate).not.toHaveBeenCalled();
+        expect(createCode).not.toHaveBeenCalled();
+    });
+});

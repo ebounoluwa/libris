@@ -10,6 +10,7 @@ const fakeProvider = require('../fakes/fake.provider');
 
 const register = (overrides = {}) => request(app).post('/api/v1/auth/register').send(buildRegisterPayload(overrides));
 const verifyEmail = (payload) => request(app).post('/api/v1/auth/verify-email').send(payload);
+const resendOtp = (payload) => request(app).post('/api/v1/auth/resend-otp').send(payload);
 
 const extractLastVerificationCode = () => {
     const emailSent = fakeProvider.sent[fakeProvider.sent.length - 1];
@@ -293,6 +294,97 @@ describe('API intégration (Neon dev)', () => {
         it('refuse un payload invalide (400)', async () => {
             // Act
             const res = await verifyEmail({ email: 'pas-un-email', code: '12' });
+
+            // Assert
+            expect(res.status).toBe(400);
+            expect(res.body).toMatchObject({ success: false, statusCode: 400 });
+        });
+    });
+
+    describe('POST /api/v1/auth/resend-otp', () => {
+        const genericMessage =
+            'Si un compte non vérifié existe pour cette adresse, un nouveau code de vérification a été envoyé.';
+
+        it('invalide l’ancien code et envoie un nouveau code pour un compte non vérifié (200)', async () => {
+            // Arrange
+            const email = uniqueEmail();
+            const registered = await register({ email });
+            createdIds.push(registered.body.data.id);
+            const oldCode = extractLastVerificationCode();
+
+            // Act
+            const res = await resendOtp({ email });
+
+            // Assert
+            expect(res.status).toBe(200);
+            expect(res.body).toEqual({
+                success: true,
+                statusCode: 200,
+                message: genericMessage,
+                data: null,
+            });
+            expect(fakeProvider.sent).toHaveLength(2);
+
+            const otps = await prisma.otpCode.findMany({
+                where: { userId: registered.body.data.id },
+                orderBy: { createdAt: 'asc' },
+            });
+            expect(otps).toHaveLength(2);
+            expect(otps[0].consumedAt).not.toBeNull();
+            expect(otps[1].consumedAt).toBeNull();
+            expect(otps[0].id).not.toBe(otps[1].id);
+
+            const newCode = extractLastVerificationCode();
+            const verification = await verifyEmail({ email, code: newCode });
+
+            expect(verification.status).toBe(200);
+            expect(oldCode).toHaveLength(6);
+        });
+
+        it('répond de façon générique pour un email inconnu sans envoyer d’email (200)', async () => {
+            // Act
+            const res = await resendOtp({ email: uniqueEmail() });
+
+            // Assert
+            expect(res.status).toBe(200);
+            expect(res.body).toEqual({
+                success: true,
+                statusCode: 200,
+                message: genericMessage,
+                data: null,
+            });
+            expect(fakeProvider.sent).toHaveLength(0);
+        });
+
+        it('répond de façon générique pour un compte déjà vérifié sans nouvel email (200)', async () => {
+            // Arrange
+            const email = uniqueEmail();
+            const registered = await register({ email });
+            createdIds.push(registered.body.data.id);
+            const code = extractLastVerificationCode();
+            await verifyEmail({ email, code });
+            fakeProvider.reset();
+
+            // Act
+            const res = await resendOtp({ email });
+
+            // Assert
+            expect(res.status).toBe(200);
+            expect(res.body).toMatchObject({
+                success: true,
+                statusCode: 200,
+                message: genericMessage,
+                data: null,
+            });
+            expect(fakeProvider.sent).toHaveLength(0);
+
+            const otps = await prisma.otpCode.findMany({ where: { userId: registered.body.data.id } });
+            expect(otps).toHaveLength(1);
+        });
+
+        it('refuse un payload invalide (400)', async () => {
+            // Act
+            const res = await resendOtp({ email: 'pas-un-email' });
 
             // Assert
             expect(res.status).toBe(400);
