@@ -35,8 +35,11 @@ exports.resendOtp = async (data) => {
 };
 
 /** Vérifie les identifiants puis émet une nouvelle session. */
-exports.loginUser = async (data) => {
-    const user = await helpers.prepareLogin(data);
+exports.loginUser = async ({ email, password }) => {
+    const user = await repositories.findUserByEmail(email, views.USER_AUTH_VIEW);
+
+    await rules.assertCredentialsValid(user, password);
+    rules.assertEmailVerified(user);
 
     return helpers.issueSession(user);
 };
@@ -52,14 +55,16 @@ exports.getCurrentUser = async (userId) => {
 
 /** Vérifie le refresh token puis émet une nouvelle paire de jetons. */
 exports.refreshSession = async (refreshToken) => {
-    const user = await helpers.resolveUserFromRefreshToken(refreshToken);
+    const payload = helpers.verifyRefreshToken(refreshToken);
+    const user = await repositories.findUserById(payload.userId, views.USER_AUTH_VIEW);
+
+    rules.assertUserExists(user);
+    rules.assertTokenVersionMatches(user, payload.tokenVersion);
 
     return helpers.issueSession(user);
 };
 
 /** Révoque toutes les sessions de l'utilisateur en incrémentant sa version de jetons. */
-exports.logoutUser = async ({ accessToken, refreshToken }) => {
-    const user = await helpers.resolveLogoutUser({ accessToken, refreshToken });
-
-    await repositories.incrementTokenVersion(user.id);
+exports.logoutUser = async (userId) => {
+    await repositories.incrementTokenVersion(userId);
 };

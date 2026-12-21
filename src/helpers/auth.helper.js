@@ -105,17 +105,25 @@ exports.extractBearerToken = (authorization) => {
 };
 
 /**
- * Vérifie les identifiants et l'état du compte avant d'ouvrir une session.
- * Renvoie la même erreur pour un email inconnu ou un mot de passe incorrect.
+ * Vérifie un access token et renvoie son payload ; passe par la règle en cas de jeton invalide.
  */
-exports.prepareLogin = async ({ email, password }) => {
-    const user = await repositories.findUserByEmail(email, views.USER_AUTH_VIEW);
-    const isPasswordValid = user ? await utils.verifyPassword(password, user.passwordHash) : false;
+exports.verifyAccessToken = (token) => {
+    const payload = decodeToken(utils.verifyAccessToken, token);
 
-    rules.assertCredentialsValid(user, isPasswordValid);
-    rules.assertEmailVerified(user);
+    rules.assertTokenValid(payload);
 
-    return user;
+    return payload;
+};
+
+/**
+ * Vérifie un refresh token et renvoie son payload ; passe par la règle en cas de jeton invalide.
+ */
+exports.verifyRefreshToken = (token) => {
+    const payload = decodeToken(utils.verifyRefreshToken, token);
+
+    rules.assertTokenValid(payload);
+
+    return payload;
 };
 
 /**
@@ -144,61 +152,28 @@ const decodeToken = (verifier, token) => {
     }
 };
 
-const assertSessionStillValid = (user, tokenVersion) => {
-    rules.assertSessionValid(user, tokenVersion);
-
-    return user;
-};
-
 /**
  * Vérifie un access token et charge l'utilisateur dont la version de jetons correspond.
  */
 exports.resolveUserFromAccessToken = async (token) => {
-    const payload = decodeToken(utils.verifyAccessToken, token);
-
-    rules.assertTokenValid(payload);
-
+    const payload = exports.verifyAccessToken(token);
     const user = await repositories.findUserById(payload.userId, views.USER_AUTH_VIEW);
 
-    return assertSessionStillValid(user, payload.tokenVersion);
+    rules.assertUserExists(user);
+    rules.assertTokenVersionMatches(user, payload.tokenVersion);
+
+    return user;
 };
 
 /**
  * Vérifie un refresh token et charge l'utilisateur dont la version de jetons correspond.
  */
 exports.resolveUserFromRefreshToken = async (token) => {
-    const payload = decodeToken(utils.verifyRefreshToken, token);
-
-    rules.assertTokenValid(payload);
-
+    const payload = exports.verifyRefreshToken(token);
     const user = await repositories.findUserById(payload.userId, views.USER_AUTH_VIEW);
 
-    return assertSessionStillValid(user, payload.tokenVersion);
-};
+    rules.assertUserExists(user);
+    rules.assertTokenVersionMatches(user, payload.tokenVersion);
 
-/**
- * Résout l'utilisateur à déconnecter depuis un access token ou un refresh token valide.
- */
-exports.resolveLogoutUser = async ({ accessToken, refreshToken }) => {
-    if (accessToken) {
-        try {
-            return await exports.resolveUserFromAccessToken(accessToken);
-        } catch (error) {
-            if (!(error instanceof errors.AppError)) {
-                throw error;
-            }
-        }
-    }
-
-    if (refreshToken) {
-        try {
-            return await exports.resolveUserFromRefreshToken(refreshToken);
-        } catch (error) {
-            if (!(error instanceof errors.AppError)) {
-                throw error;
-            }
-        }
-    }
-
-    rules.assertTokenValid(null);
+    return user;
 };
