@@ -29,3 +29,5 @@ docs/api/<domaine>/
 
 > Seuls les endpoints **implémentés** sont documentés, conformément au
 > [protocole de mise à jour](../internal/ai-update-protocol.md).
+> Le périmètre cible du MVP (fonctionnalités à venir) est décrit dans les
+> [spécifications](../specifications/README.md).

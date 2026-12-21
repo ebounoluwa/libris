@@ -19,6 +19,10 @@ Documentation complète de l'API de gestion de prêts de bibliothèque
 - 🔐 [**auth/**](./api/auth/README.md) - Domaine d'authentification et inscription du personnel
 - 📝 [**CHANGELOG.md**](../CHANGELOG.md) - Historique des versions
 
+### **Spécifications MVP**
+
+- 📋 [**specifications/**](./specifications/README.md) - Périmètre fonctionnel cible du MVP par fonctionnalité (auth, livres, membres, prêts, transverse)
+
 ### **API**
 
 - 🌐 [**README.md**](./api/README.md) - Documentation API organisée par domaine (`api/<domaine>/`)
@@ -71,13 +75,14 @@ API de gestion de prêts de bibliothèque.
 
 - **Total endpoints :** 1
 - **Domaines :** 1 (`auth`)
-- **Dossiers transverses :** 8 (`api`, `architecture`, `email`, `errors`, `internal`, `testing`, `tooling`, `validation`)
+- **Dossiers transverses :** 9 (`api`, `architecture`, `email`, `errors`, `internal`, `specifications`, `testing`, `tooling`, `validation`)
 
 ---
 
 ## 🔗 Liens Utiles
 
 - [Documentation Auth](./api/auth/README.md)
+- [Spécifications MVP](./specifications/README.md)
 - [API par domaine](./api/README.md)
 - [Architecture](./architecture/architecture-projet.md)
 - [Conventions](./api/conventions.md)
@@ -91,4 +96,4 @@ API de gestion de prêts de bibliothèque.
 
 ---
 
-**Dernière mise à jour** : 17 décembre 2026
+**Dernière mise à jour** : 21 décembre 2026
