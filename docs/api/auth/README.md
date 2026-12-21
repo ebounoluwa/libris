@@ -1,6 +1,7 @@
 # 🔐 Documentation — Domaine Auth
 
-Inscription et authentification du personnel de la bibliothèque (modèle `User`).
+Inscription, vérification d'email et renvoi de code pour le personnel de la bibliothèque
+(modèle `User`).
 
 ---
 
@@ -14,7 +15,7 @@ Inscription et authentification du personnel de la bibliothèque (modèle `User`
 
 ### **API**
 
-- 🔐 [**01-authentication.md**](./01-authentication.md) - Inscription (`POST /api/v1/auth/register`, 1 endpoint)
+- 🔐 [**01-authentication.md**](./01-authentication.md) - Inscription, vérification d'email et renvoi de code (3 endpoints)
 - 📚 [**99-annexes.md**](./99-annexes.md) - Erreurs propres au domaine
 
 ### **Référence**
@@ -27,17 +28,21 @@ Inscription et authentification du personnel de la bibliothèque (modèle `User`
 ## 🎯 Vue d'ensemble
 
 - **Modèle** : `User` — personnel de la bibliothèque (`ADMIN`, `LIBRARIAN`).
-- **Endpoint implémenté** : `POST /api/v1/auth/register`.
-- **Sécurité** : mot de passe haché avec **argon2**, projection publique sans `passwordHash`.
-- **Vérification email** : un code OTP `EMAIL_VERIFICATION` est généré, haché et envoyé par email à l'inscription ; l'endpoint de vérification reste à venir.
-- **À venir** : connexion, session JWT, endpoint de vérification d'email.
+- **Endpoints implémentés** : `POST /api/v1/auth/register`,
+  `POST /api/v1/auth/verify-email`, `POST /api/v1/auth/resend-otp`.
+- **Sécurité** : mot de passe haché avec **argon2**, projection publique sans `passwordHash`,
+  rate limiting par IP sur les routes publiques (`429 TOO_MANY_REQUESTS`).
+- **Vérification email** : un code OTP `EMAIL_VERIFICATION` est généré, haché et envoyé par
+  email à l'inscription ; `verify-email` le valide et marque le compte vérifié ;
+  `resend-otp` invalide les anciens codes et en renvoie un nouveau avec une réponse
+  générique anti-énumération.
+- **À venir** : connexion, session JWT et routes protégées.
 
 ---
 
 ## 📊 Statistiques
 
-- **Endpoints :** 1
-- **Version :** 0.1.0
+- **Endpoints :** 3
 
 ---
 
@@ -45,11 +50,11 @@ Inscription et authentification du personnel de la bibliothèque (modèle `User`
 
 - [Index global](../../README.md)
 - [Guide du domaine](./GUIDE.md)
-- [Documentation de l'endpoint](./01-authentication.md)
+- [Documentation des endpoints](./01-authentication.md)
 - [Annexes du domaine](./99-annexes.md)
 - [Conventions](../../api/conventions.md)
 - [Erreurs partagées](../../errors/reference-erreurs.md)
 
 ---
 
-**Dernière mise à jour** : 17 décembre 2026
+**Dernière mise à jour** : 21 décembre 2026

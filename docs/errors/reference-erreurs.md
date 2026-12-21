@@ -44,6 +44,7 @@ En développement (`NODE_ENV=development`), une clé `debug` est ajoutée :
 | `RESOURCE_ALREADY_EXISTS` | `409` | Ressource déjà existante.    |
 | `UNAUTHORIZED`            | `401` | Non authentifié.             |
 | `FORBIDDEN`               | `403` | Accès interdit.              |
+| `TOO_MANY_REQUESTS`       | `429` | Trop de requêtes par IP.     |
 
 > Les codes propres à un domaine sont documentés dans
 > `docs/<domaine>/api/99-annexes.md`.
@@ -81,4 +82,4 @@ réponse HTTP :
 
 ---
 
-**Dernière mise à jour** : 6 décembre 2026
+**Dernière mise à jour** : 21 décembre 2026

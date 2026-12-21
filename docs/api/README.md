@@ -8,9 +8,9 @@ un fichier par section d'API.
 
 ## Domaines
 
-| Domaine                  | Description                                     | Endpoints implémentés            |
-| ------------------------ | ----------------------------------------------- | -------------------------------- |
-| [auth](./auth/README.md) | Inscription du personnel (`ADMIN`, `LIBRARIAN`) | 1 (`POST /api/v1/auth/register`) |
+| Domaine                  | Description                                                                             | Endpoints implémentés                                                                              |
+| ------------------------ | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| [auth](./auth/README.md) | Inscription, vérification d'email et renvoi de code du personnel (`ADMIN`, `LIBRARIAN`) | 3 (`POST /api/v1/auth/register`, `POST /api/v1/auth/verify-email`, `POST /api/v1/auth/resend-otp`) |
 
 ## Organisation d'un domaine
 
