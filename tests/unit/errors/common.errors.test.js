@@ -8,6 +8,7 @@ describe('errors/domains/common.errors', () => {
         ['forbiddenError', 403, 'FORBIDDEN'],
         ['resourceNotFoundError', 404, 'RESOURCE_NOT_FOUND'],
         ['resourceAlreadyExistsError', 409, 'RESOURCE_ALREADY_EXISTS'],
+        ['tooManyRequestsError', 429, 'TOO_MANY_REQUESTS'],
         ['serverError', 500, 'SERVER_ERROR'],
     ])('%s applique les valeurs par défaut', (factory, statusCode, errorCode) => {
         // Act
