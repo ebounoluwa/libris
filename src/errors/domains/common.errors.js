@@ -46,6 +46,14 @@ exports.resourceAlreadyExistsError = (
 ) => createError(message, HTTP_STATUS.CONFLICT, errorCode);
 
 /**
+ * Erreur 429 — trop de requêtes.
+ */
+exports.tooManyRequestsError = (
+    message = 'Trop de requêtes. Veuillez réessayer plus tard.',
+    errorCode = ERROR_CODES.TOO_MANY_REQUESTS,
+) => createError(message, HTTP_STATUS.TOO_MANY_REQUESTS, errorCode);
+
+/**
  * Erreur 500 — erreur serveur interne.
  */
 exports.serverError = (message = 'Erreur serveur interne.', errorCode = ERROR_CODES.SERVER_ERROR) =>

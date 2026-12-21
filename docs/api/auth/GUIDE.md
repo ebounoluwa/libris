@@ -10,6 +10,8 @@
 - Une base PostgreSQL accessible (`DATABASE_URL`)
 - `JWT_ACCESS_SECRET` et `JWT_REFRESH_SECRET` (>= 32 caractères chacun), validés au démarrage
 - La configuration email validée (`EMAIL_*`) pour l'envoi du code de vérification
+- Les variables `OTP_*` et `RATE_LIMIT_*` (défauts : code à 6 chiffres, 5 tentatives, TTL
+  10 minutes, 10 requêtes / 15 minutes par IP)
 
 ---
 
@@ -48,6 +50,7 @@ curl -X POST http://localhost:3000/api/v1/auth/register \
     "name": "Ada Lovelace",
     "email": "ada@example.com",
     "role": "LIBRARIAN",
+    "emailVerified": false,
     "createdAt": "2026-12-06T12:00:00.000Z",
     "updatedAt": "2026-12-06T12:00:00.000Z"
   }
@@ -60,12 +63,76 @@ inchangée.
 
 ---
 
+## Vérifier l'adresse email
+
+Utiliser le code à 6 chiffres reçu par email :
+
+```bash
+curl -X POST http://localhost:3000/api/v1/auth/verify-email \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "ada@example.com",
+    "code": "123456"
+  }'
+```
+
+**Réponse attendue (`200`)** : l'utilisateur avec `emailVerified: true` et le code est
+consommé. En cas de code incorrect, la tentative est comptée ; au-delà de
+`OTP_MAX_ATTEMPTS`, la réponse devient `429 OTP_MAX_ATTEMPTS_REACHED`.
+
+---
+
+## Renvoyer un code de vérification
+
+Si le code a expiré ou a été perdu :
+
+```bash
+curl -X POST http://localhost:3000/api/v1/auth/resend-otp \
+  -H "Content-Type: application/json" \
+  -d '{ "email": "ada@example.com" }'
+```
+
+**Réponse attendue (`200`)** :
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Si un compte non vérifié existe pour cette adresse, un nouveau code de vérification a été envoyé.",
+  "data": null
+}
+```
+
+Pour un compte non vérifié, les anciens codes non consommés sont invalidés et un nouveau
+code est envoyé. Pour un email inconnu ou déjà vérifié, la réponse est identique et aucun
+email n'est envoyé.
+
+---
+
+## Rate limiting
+
+Les routes publiques d'authentification (`register`, `verify-email`, `resend-otp`)
+partagent un limiteur par IP :
+
+- `RATE_LIMIT_WINDOW_MINUTES` (défaut `15`) : fenêtre de comptage ;
+- `RATE_LIMIT_AUTH_MAX` (défaut `10`) : nombre maximal de requêtes par fenêtre et par IP.
+
+Les en-têtes `RateLimit` et `RateLimit-Policy` sont renvoyés sur ces routes ; un
+dépassement produit `429 TOO_MANY_REQUESTS`. En test, `.env.test.example` positionne
+`RATE_LIMIT_AUTH_MAX=1000` pour ne pas bloquer les scénarios d'intégration.
+
+---
+
 ## Cas d'erreur
 
-| Situation          | Réponse                    |
-| ------------------ | -------------------------- |
-| Email déjà utilisé | `409 EMAIL_ALREADY_EXISTS` |
-| Corps invalide     | `400 VALIDATION_ERROR`     |
+| Situation                              | Réponse                        |
+| -------------------------------------- | ------------------------------ |
+| Email déjà utilisé                     | `409 EMAIL_ALREADY_EXISTS`     |
+| Corps invalide                         | `400 VALIDATION_ERROR`         |
+| Code OTP absent, consommé ou incorrect | `400 INVALID_OTP`              |
+| Code OTP expiré                        | `400 OTP_EXPIRED`              |
+| Tentatives maximales atteintes         | `429 OTP_MAX_ATTEMPTS_REACHED` |
+| Trop de requêtes (rate limiting)       | `429 TOO_MANY_REQUESTS`        |
 
 Détail : [annexes du domaine](./99-annexes.md) et
 [référence des erreurs](../../errors/reference-erreurs.md).
@@ -96,9 +163,8 @@ request(app)
 
 ## Étapes suivantes
 
-- Connexion et session JWT (à venir).
-- Vérification d'email : l'envoi du code à l'inscription est implémenté ; l'endpoint de
-  vérification reste à venir.
+- Connexion et session JWT (`POST /api/v1/auth/login`, `refresh`, `logout`, `GET /me`) à
+  venir.
 
 ---
 
@@ -110,4 +176,4 @@ request(app)
 
 ---
 
-**Dernière mise à jour** : 17 décembre 2026
+**Dernière mise à jour** : 21 décembre 2026

@@ -3,7 +3,15 @@
  */
 
 const authEmailAvailableRule = require('./auth.emailAvailable.rule');
+const authOtpUsableRule = require('./auth.otpUsable.rule');
+const authOtpNotExpiredRule = require('./auth.otpNotExpired.rule');
+const authOtpAttemptsRemainingRule = require('./auth.otpAttemptsRemaining.rule');
+const authOtpCodeMatchesRule = require('./auth.otpCodeMatches.rule');
 
 module.exports = {
     ...authEmailAvailableRule,
+    ...authOtpUsableRule,
+    ...authOtpNotExpiredRule,
+    ...authOtpAttemptsRemainingRule,
+    ...authOtpCodeMatchesRule,
 };

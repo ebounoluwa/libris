@@ -32,4 +32,14 @@ describe('services/notifications/auth.notifier', () => {
         );
         expect(result).toBe(true);
     });
+
+    it('ne fait rien et renvoie false sans compte en attente', async () => {
+        // Act
+        const result = await notifications.notifyEmailVerificationCode(null);
+
+        // Assert
+        expect(result).toBe(false);
+        expect(integrations.emailVerificationCode).not.toHaveBeenCalled();
+        expect(integrations.sendEmail).not.toHaveBeenCalled();
+    });
 });

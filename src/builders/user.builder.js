@@ -4,3 +4,10 @@ exports.buildUserCreatePayload = ({ name, email, passwordHash }) => ({
     email,
     passwordHash,
 });
+
+/** Assemble le payload de validation de l'email (consommation du code + vérification). */
+exports.buildEmailVerificationPayload = ({ otpCodeId, userId, consumedAt }) => ({
+    otpCodeId,
+    userId,
+    consumedAt,
+});

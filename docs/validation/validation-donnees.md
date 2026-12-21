@@ -24,13 +24,13 @@ La validation intervient **avant** le contrôleur. Si elle échoue, le contrôle
 
 ## 2. Fichiers impliqués
 
-| Fichier                             | Rôle                                                                                             |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `src/middlewares/joi.middleware.js` | Middleware `joiValidator` : exécute le schéma, remplace `req[source]`, transmet l'erreur.        |
-| `src/validators/auth.validator.js`  | Schéma Joi pour l'inscription (`name`, `email`, `password`).                                     |
-| `src/validators/index.js`           | Barrel : exporte tous les validators via spread operator.                                        |
-| `src/routes/auth.routes.js`         | Applique `middlewares.validate(validators.authRegisterSchema)` sur `POST /api/v1/auth/register`. |
-| Tests existants                     | `tests/unit/validators/auth.validator.test.js`, `tests/integration/auth.routes.test.js`.         |
+| Fichier                             | Rôle                                                                                                                         |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `src/middlewares/joi.middleware.js` | Middleware `joiValidator` : exécute le schéma, remplace `req[source]`, transmet l'erreur.                                    |
+| `src/validators/auth.validator.js`  | Schémas Joi : inscription (`name`, `email`, `password`), vérification d'email (`email`, `code`) et renvoi de code (`email`). |
+| `src/validators/index.js`           | Barrel : exporte tous les validators via spread operator.                                                                    |
+| `src/routes/auth.routes.js`         | Applique les validators sur `register`, `verify-email` et `resend-otp` après le rate limiter.                                |
+| Tests existants                     | `tests/unit/validators/auth.validator.test.js`, `tests/integration/auth.routes.test.js`.                                     |
 
 ## 3. Contrat du middleware
 
@@ -156,9 +156,15 @@ router.get(
 
 ## 7. Validators existants
 
-| Export               | Fichier             | Route concernée              |
-| -------------------- | ------------------- | ---------------------------- |
-| `authRegisterSchema` | `auth.validator.js` | `POST /api/v1/auth/register` |
+| Export                  | Fichier             | Route concernée                  |
+| ----------------------- | ------------------- | -------------------------------- |
+| `authRegisterSchema`    | `auth.validator.js` | `POST /api/v1/auth/register`     |
+| `authVerifyEmailSchema` | `auth.validator.js` | `POST /api/v1/auth/verify-email` |
+| `authResendOtpSchema`   | `auth.validator.js` | `POST /api/v1/auth/resend-otp`   |
+
+- `authVerifyEmailSchema` : `email` normalisé et valide, `code` numérique de longueur
+  exacte `OTP_CODE_LENGTH` (6 par défaut), tous deux nettoyés par `trim`.
+- `authResendOtpSchema` : `email` normalisé et valide.
 
 ## 8. Ajouter un validator
 
@@ -210,8 +216,8 @@ middlewares.joiValidator(validators.<action>Dto, 'params');
 
 Tests existants :
 
-| Fichier                                        | Couverture                                                 |
-| ---------------------------------------------- | ---------------------------------------------------------- |
-| `tests/unit/validators/auth.validator.test.js` | Champs requis, formats, normalisation `name`/`email`.      |
-| `tests/unit/middleware/joi.middleware.test.js` | Transformation du body, `AppError` 400, `req.query` figée. |
-| `tests/integration/auth.routes.test.js`        | Comportement de la route d'inscription de bout en bout.    |
+| Fichier                                        | Couverture                                                                |
+| ---------------------------------------------- | ------------------------------------------------------------------------- |
+| `tests/unit/validators/auth.validator.test.js` | Champs requis, formats, normalisation `name`/`email`/`code`, schémas OTP. |
+| `tests/unit/middleware/joi.middleware.test.js` | Transformation du body, `AppError` 400, `req.query` figée.                |
+| `tests/integration/auth.routes.test.js`        | Comportement de la route d'inscription de bout en bout.                   |

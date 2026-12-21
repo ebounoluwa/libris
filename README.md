@@ -15,7 +15,7 @@ règles métier (quota, disponibilité, retards, amendes).
 
 Documentation détaillée de l'API dans [`docs/`](docs/README.md) :
 [domaine auth](docs/api/auth/README.md), [guide auth](docs/api/auth/GUIDE.md),
-[endpoint d'inscription](docs/api/auth/01-authentication.md),
+[endpoints auth (inscription, vérification d'email, renvoi de code)](docs/api/auth/01-authentication.md),
 [conventions](docs/api/conventions.md), [erreurs](docs/errors/reference-erreurs.md),
 [changelog](CHANGELOG.md).
 
@@ -43,7 +43,7 @@ Guides transverses :
 | ORM             | Prisma 7                                       |
 | Validation      | Joi                                            |
 | Auth            | JWT (access + refresh cookie httpOnly), argon2 |
-| Sécurité        | Helmet, CORS (whitelist)                       |
+| Sécurité        | Helmet, CORS (whitelist), rate limiting        |
 | Tests           | Jest + Supertest                               |
 
 ## Démarrage
@@ -160,7 +160,9 @@ Détail complet des frontières et du sens des dépendances :
 Socle en place : configuration validée, gestion centralisée des erreurs,
 middlewares transverses et schéma Prisma.
 
-Le domaine `auth` est en cours : inscription (`POST /api/v1/auth/register`) avec
-hachage argon2, génération et persistance du code OTP, puis envoi par email.
-À venir : connexion et session JWT, endpoint de vérification d'email ; les autres
-domaines (`books`, `members`, `loans`) restent à implémenter.
+Le domaine `auth` couvre l'inscription (`POST /api/v1/auth/register`) avec hachage
+argon2, génération et envoi du code OTP, la vérification de l'adresse email
+(`POST /api/v1/auth/verify-email`) et le renvoi du code (`POST /api/v1/auth/resend-otp`),
+avec rate limiting sur les routes publiques. À venir : connexion et session JWT
+(`login`, `refresh`, `logout`, `me`) ; les autres domaines (`books`, `members`, `loans`)
+restent à implémenter.

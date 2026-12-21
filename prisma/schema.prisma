@@ -55,6 +55,8 @@ model User {
   email        String @unique
   /// Mot de passe hashé (argon2)
   passwordHash String
+  /// Adresse email vérifiée par code OTP
+  emailVerified Boolean @default(false)
   /// Nom complet
   name         String
   /// Rôle applicatif (admin ou bibliothécaire)
