@@ -35,26 +35,28 @@ src/
 └── middlewares/
     ├── notFound.middleware.js        # Route inconnue → AppError 404
     ├── errorNormalizer.middleware.js # Erreur technique → AppError
+    ├── rateLimit.middleware.js       # Limitation de débit → AppError 429
     └── errorHandler.middleware.js    # AppError → réponse HTTP
 ```
 
 ## 3. Rôle des fichiers
 
-| Fichier                                     | Rôle unique                                                              |
-| ------------------------------------------- | ------------------------------------------------------------------------ |
-| `constants/httpStatus.constant.js`          | Exposer les statuts HTTP nommés (`BAD_REQUEST`, `NOT_FOUND`…).           |
-| `errors/appError.error.js`                  | Classe de base `AppError` (`statusCode`, `errorCode`, `isOperational`).  |
-| `errors/errorFactory.error.js`              | Fonction `createError()` qui instancie une `AppError`.                   |
-| `errors/codes/common.error.codes.js`        | Codes transverses (`VALIDATION_ERROR`, `RESOURCE_NOT_FOUND`…).           |
-| `errors/codes/auth.error.codes.js`          | Codes propres au domaine auth (`EMAIL_ALREADY_EXISTS`).                  |
-| `errors/codes/index.js`                     | Barrel : agrège les codes de tous les domaines.                          |
-| `errors/domains/common.errors.js`           | Fabriques transverses (`validationError()`, `resourceNotFoundError()`…). |
-| `errors/domains/auth.errors.js`             | Fabriques du domaine auth (`emailAlreadyExistsError()`).                 |
-| `errors/domains/index.js`                   | Barrel : agrège les fabriques de tous les domaines.                      |
-| `errors/index.js`                           | Point d'entrée : `AppError`, `ERROR_CODES` et fabriques.                 |
-| `middlewares/errorNormalizer.middleware.js` | Convertit Prisma/JWT en `AppError`. Ne répond jamais.                    |
-| `middlewares/errorHandler.middleware.js`    | Produit la réponse JSON finale et journalise.                            |
-| `middlewares/notFound.middleware.js`        | Transforme une route inconnue en `AppError` 404.                         |
+| Fichier                                     | Rôle unique                                                                                                                        |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `constants/httpStatus.constant.js`          | Exposer les statuts HTTP nommés (`BAD_REQUEST`, `NOT_FOUND`…).                                                                     |
+| `errors/appError.error.js`                  | Classe de base `AppError` (`statusCode`, `errorCode`, `isOperational`).                                                            |
+| `errors/errorFactory.error.js`              | Fonction `createError()` qui instancie une `AppError`.                                                                             |
+| `errors/codes/common.error.codes.js`        | Codes transverses (`VALIDATION_ERROR`, `RESOURCE_NOT_FOUND`…).                                                                     |
+| `errors/codes/auth.error.codes.js`          | Codes propres au domaine auth (`EMAIL_ALREADY_EXISTS`, `INVALID_OTP`, `OTP_EXPIRED`, `OTP_MAX_ATTEMPTS_REACHED`).                  |
+| `errors/codes/index.js`                     | Barrel : agrège les codes de tous les domaines.                                                                                    |
+| `errors/domains/common.errors.js`           | Fabriques transverses (`validationError()`, `resourceNotFoundError()`…).                                                           |
+| `errors/domains/auth.errors.js`             | Fabriques du domaine auth (`emailAlreadyExistsError()`, `invalidOtpError()`, `otpExpiredError()`, `otpMaxAttemptsReachedError()`). |
+| `errors/domains/index.js`                   | Barrel : agrège les fabriques de tous les domaines.                                                                                |
+| `errors/index.js`                           | Point d'entrée : `AppError`, `ERROR_CODES` et fabriques.                                                                           |
+| `middlewares/errorNormalizer.middleware.js` | Convertit Prisma/JWT en `AppError`. Ne répond jamais.                                                                              |
+| `middlewares/errorHandler.middleware.js`    | Produit la réponse JSON finale et journalise.                                                                                      |
+| `middlewares/notFound.middleware.js`        | Transforme une route inconnue en `AppError` 404.                                                                                   |
+| `middlewares/rateLimit.middleware.js`       | Limite le débit par IP et transmet `tooManyRequestsError()` (`429`).                                                               |
 
 > `createError()` n'est pas exporté par le barrel `src/errors/index.js` : il reste un détail
 > interne utilisé par les fabriques de `src/errors/domains/`. Une couche métier importe une
@@ -99,12 +101,16 @@ Les codes sont exportés via `errors.ERROR_CODES`.
 | `RESOURCE_ALREADY_EXISTS` | `resourceAlreadyExistsError()` | `409` |
 | `UNAUTHORIZED`            | `unauthorizedError()`          | `401` |
 | `FORBIDDEN`               | `forbiddenError()`             | `403` |
+| `TOO_MANY_REQUESTS`       | `tooManyRequestsError()`       | `429` |
 
 ### Codes du domaine auth
 
-| Code                   | Fabrique associée           | HTTP  |
-| ---------------------- | --------------------------- | ----- |
-| `EMAIL_ALREADY_EXISTS` | `emailAlreadyExistsError()` | `409` |
+| Code                       | Fabrique associée              | HTTP  |
+| -------------------------- | ------------------------------ | ----- |
+| `EMAIL_ALREADY_EXISTS`     | `emailAlreadyExistsError()`    | `409` |
+| `INVALID_OTP`              | `invalidOtpError()`            | `400` |
+| `OTP_EXPIRED`              | `otpExpiredError()`            | `400` |
+| `OTP_MAX_ATTEMPTS_REACHED` | `otpMaxAttemptsReachedError()` | `429` |
 
 ### Convention de nommage
 
@@ -127,10 +133,14 @@ throw errors.resourceNotFoundError('Utilisateur introuvable.');
 throw errors.resourceAlreadyExistsError('Cette ressource existe déjà.');
 throw errors.unauthorizedError();
 throw errors.forbiddenError();
+throw errors.tooManyRequestsError();
 throw errors.serverError();
 
 // Domaine auth
 throw errors.emailAlreadyExistsError();
+throw errors.invalidOtpError();
+throw errors.otpExpiredError();
+throw errors.otpMaxAttemptsReachedError();
 ```
 
 Chaque fabrique accepte, dans cet ordre :
@@ -227,12 +237,14 @@ L'ordre est important :
 
 ## 12. Tests existants
 
-| Fichier                                         | Couverture                                         |
-| ----------------------------------------------- | -------------------------------------------------- |
-| `tests/unit/errors/common.errors.test.js`       | Statuts, codes et messages par défaut.             |
-| `tests/unit/middleware/errorHandler.test.js`    | Réponse JSON, `debug`, log, `headersSent`.         |
-| `tests/unit/middleware/errorNormalizer.test.js` | Prisma `P2002`/`P2025`/`P2003`, JWT, cas inconnus. |
-| `tests/unit/middleware/notFound.test.js`        | Code `ROUTE_NOT_FOUND` et statut `404`.            |
+| Fichier                                              | Couverture                                                        |
+| ---------------------------------------------------- | ----------------------------------------------------------------- |
+| `tests/unit/errors/common.errors.test.js`            | Statuts, codes et messages par défaut (dont `TOO_MANY_REQUESTS`). |
+| `tests/unit/errors/auth.errors.test.js`              | Fabriques d'erreurs OTP du domaine auth.                          |
+| `tests/unit/middleware/errorHandler.test.js`         | Réponse JSON, `debug`, log, `headersSent`.                        |
+| `tests/unit/middleware/errorNormalizer.test.js`      | Prisma `P2002`/`P2025`/`P2003`, JWT, cas inconnus.                |
+| `tests/unit/middleware/notFound.test.js`             | Code `ROUTE_NOT_FOUND` et statut `404`.                           |
+| `tests/unit/middleware/rateLimit.middleware.test.js` | Dépassement du quota → `429 TOO_MANY_REQUESTS`.                   |
 
 ## 13. Ajouter un domaine d'erreur
 

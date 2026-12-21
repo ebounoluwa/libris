@@ -14,3 +14,17 @@ exports.registerUser = async (data) => {
 
     return user;
 };
+
+/** Enchaîne la validation du code OTP puis la vérification de l'email de l'utilisateur. */
+exports.verifyEmail = async (data) => {
+    const payload = await helpers.prepareEmailVerification(data);
+
+    return repositories.verifyUserEmailWithOtp(payload, views.USER_PUBLIC_VIEW);
+};
+
+/** Enchaîne la régénération du code de vérification puis son envoi éventuel par email. */
+exports.resendOtp = async (data) => {
+    const verification = await helpers.recreateEmailVerificationCode(data);
+
+    await notifications.notifyEmailVerificationCode(verification);
+};

@@ -57,6 +57,10 @@ const envSchema = Joi.object({
         then: Joi.required(),
     }),
 
+    // Rate limiting
+    RATE_LIMIT_WINDOW_MINUTES: Joi.number().integer().min(1).max(1440).default(15),
+    RATE_LIMIT_AUTH_MAX: Joi.number().integer().min(1).max(100000).default(10),
+
     // CORS
     ALLOWED_ORIGINS: Joi.string().allow('').description('Origines CORS autorisées, séparées par des virgules'),
     FRONTEND_URL: Joi.string().allow(''),
@@ -97,6 +101,11 @@ module.exports = {
         refreshSecret: envVars.JWT_REFRESH_SECRET,
         accessExpiresIn: envVars.JWT_ACCESS_EXPIRES_IN,
         refreshExpiresIn: envVars.JWT_REFRESH_EXPIRES_IN,
+    },
+
+    rateLimit: {
+        windowMinutes: envVars.RATE_LIMIT_WINDOW_MINUTES,
+        authMax: envVars.RATE_LIMIT_AUTH_MAX,
     },
 
     otp: {
