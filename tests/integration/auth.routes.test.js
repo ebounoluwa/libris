@@ -391,4 +391,22 @@ describe('API intégration (Neon dev)', () => {
             expect(res.body).toMatchObject({ success: false, statusCode: 400 });
         });
     });
+
+    describe('Rate limiting des routes publiques auth', () => {
+        it('expose les en-têtes de rate limiting sur inscription et routes OTP', async () => {
+            // Act
+            const responses = [
+                await register({ email: 'pas-un-email' }),
+                await verifyEmail({ email: 'pas-un-email', code: '12' }),
+                await resendOtp({ email: 'pas-un-email' }),
+            ];
+
+            // Assert
+            for (const res of responses) {
+                expect(res.status).toBe(400);
+                expect(res.headers['ratelimit-policy']).toEqual(expect.any(String));
+                expect(res.headers.ratelimit).toEqual(expect.any(String));
+            }
+        });
+    });
 });
