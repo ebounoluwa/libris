@@ -237,10 +237,11 @@ Pour chaque nouvel endpoint ou modification de contrat :
 - `docs/testing/` : architecture des tests et intégration Jest (guide générique + implémentation du projet).
 - `docs/validation/` : validation des données avec Joi (guide générique + implémentation du projet).
 - `docs/internal/` : documentation interne et processus (protocole IA).
+- `docs/specifications/` : spécifications fonctionnelles cibles du MVP par fonctionnalité (non encore implémentées), à distinguer de `docs/api/` qui documente les endpoints livrés.
 - `CHANGELOG.md` : historique des versions publiées (Keep a Changelog).
 
 > Distinction : `docs/errors/reference-erreurs.md` décrit le **contrat exposé au client** ; `docs/errors/implementation-erreurs-layered-backend.md` décrit l'**architecture interne** du code d'erreur. Les deux doivent rester cohérents.
 
 ---
 
-**Dernière mise à jour** : 17 décembre 2026
+**Dernière mise à jour** : 21 décembre 2026
