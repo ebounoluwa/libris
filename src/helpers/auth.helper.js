@@ -37,3 +37,47 @@ exports.createEmailVerificationCode = async ({ user }) => {
         expiresInMinutes: config.otp.ttlMinutes,
     };
 };
+
+/**
+ * Valide le code de vérification d'un email et prépare la consommation du code et la
+ * vérification de l'utilisateur.
+ */
+exports.prepareEmailVerification = async ({ email, code }) => {
+    const now = new Date();
+    const user = await repositories.findUserByEmail(email, views.USER_PUBLIC_VIEW);
+    const otpCode = user ? await repositories.findLatestActiveOtpCode(user.id, 'EMAIL_VERIFICATION') : null;
+
+    rules.assertOtpUsable(otpCode, config.otp.maxAttempts);
+    rules.assertOtpNotExpired(otpCode, now);
+
+    const isCodeValid = await utils.verifyOtpCode(code, otpCode.codeHash);
+
+    if (!isCodeValid) {
+        const attempts = await repositories.incrementOtpAttempts(otpCode.id);
+        rules.assertOtpAttemptsRemaining(attempts, config.otp.maxAttempts);
+        rules.assertOtpCodeMatches(isCodeValid);
+    }
+
+    return builders.buildEmailVerificationPayload({
+        otpCodeId: otpCode.id,
+        userId: user.id,
+        consumedAt: now,
+    });
+};
+
+/**
+ * Invalide les anciens codes puis régénère un code de vérification email pour un compte
+ * non vérifié ; renvoie `null` si le compte n'existe pas ou est déjà vérifié.
+ */
+exports.recreateEmailVerificationCode = async ({ email }) => {
+    const user = await repositories.findUserByEmail(email, views.USER_PUBLIC_VIEW);
+
+    if (!user || user.emailVerified) {
+        return null;
+    }
+
+    await repositories.invalidateOtpCodes(user.id, 'EMAIL_VERIFICATION', new Date());
+    const verification = await exports.createEmailVerificationCode({ user });
+
+    return { user, ...verification };
+};

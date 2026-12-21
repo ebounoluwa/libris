@@ -79,4 +79,70 @@ describe('services/auth.service', () => {
         await expect(promise).rejects.toBe(error);
         expect(notify).not.toHaveBeenCalled();
     });
+
+    it('orchestre la préparation puis la validation de l’email', async () => {
+        // Arrange
+        const data = { email: 'alice@example.com', code: '001234' };
+        const payload = { otpCodeId: 'otp-1', userId: 'user-1', consumedAt: new Date() };
+        const user = buildUser({ emailVerified: true });
+        const prepare = jest.spyOn(helpers, 'prepareEmailVerification').mockResolvedValue(payload);
+        const verify = jest.spyOn(repositories, 'verifyUserEmailWithOtp').mockResolvedValue(user);
+
+        // Act
+        const result = await services.verifyEmail(data);
+
+        // Assert
+        expect(prepare).toHaveBeenCalledWith(data);
+        expect(verify).toHaveBeenCalledWith(payload, views.USER_PUBLIC_VIEW);
+        expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(verify.mock.invocationCallOrder[0]);
+        expect(result).toBe(user);
+    });
+
+    it('propage l’erreur de préparation sans vérifier l’email', async () => {
+        // Arrange
+        const error = new Error('invalid otp');
+        jest.spyOn(helpers, 'prepareEmailVerification').mockRejectedValue(error);
+        const verify = jest.spyOn(repositories, 'verifyUserEmailWithOtp');
+
+        // Act
+        const promise = services.verifyEmail({ email: 'alice@example.com', code: '000000' });
+
+        // Assert
+        await expect(promise).rejects.toBe(error);
+        expect(verify).not.toHaveBeenCalled();
+    });
+
+    it('orchestre la régénération du code puis sa notification', async () => {
+        // Arrange
+        const data = { email: 'alice@example.com' };
+        const verification = {
+            user: buildUser({ email: data.email }),
+            code: '654321',
+            expiresInMinutes: 10,
+        };
+        const recreate = jest.spyOn(helpers, 'recreateEmailVerificationCode').mockResolvedValue(verification);
+        const notify = jest.spyOn(notifications, 'notifyEmailVerificationCode').mockResolvedValue(true);
+
+        // Act
+        await services.resendOtp(data);
+
+        // Assert
+        expect(recreate).toHaveBeenCalledWith(data);
+        expect(notify).toHaveBeenCalledWith(verification);
+        expect(recreate.mock.invocationCallOrder[0]).toBeLessThan(notify.mock.invocationCallOrder[0]);
+    });
+
+    it('propage l’erreur de régénération sans notifier', async () => {
+        // Arrange
+        const error = new Error('boom');
+        jest.spyOn(helpers, 'recreateEmailVerificationCode').mockRejectedValue(error);
+        const notify = jest.spyOn(notifications, 'notifyEmailVerificationCode');
+
+        // Act
+        const promise = services.resendOtp({ email: 'alice@example.com' });
+
+        // Assert
+        await expect(promise).rejects.toBe(error);
+        expect(notify).not.toHaveBeenCalled();
+    });
 });

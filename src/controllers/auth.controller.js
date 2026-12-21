@@ -12,3 +12,27 @@ exports.registerUser = async (req, res) => {
         data: user,
     });
 };
+
+/** Adaptation HTTP de la vérification d'email : lit la requête, appelle le service, répond. */
+exports.verifyEmail = async (req, res) => {
+    const user = await services.verifyEmail(req.body);
+
+    return res.status(HTTP_STATUS.OK).json({
+        success: true,
+        statusCode: HTTP_STATUS.OK,
+        message: 'Adresse email vérifiée avec succès.',
+        data: user,
+    });
+};
+
+/** Adaptation HTTP du renvoi de code : répond de façon générique sans révéler le compte. */
+exports.resendOtp = async (req, res) => {
+    await services.resendOtp(req.body);
+
+    return res.status(HTTP_STATUS.OK).json({
+        success: true,
+        statusCode: HTTP_STATUS.OK,
+        message: 'Si un compte non vérifié existe pour cette adresse, un nouveau code de vérification a été envoyé.',
+        data: null,
+    });
+};

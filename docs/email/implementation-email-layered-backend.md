@@ -4,7 +4,7 @@
 
 Cette note décrit l'implémentation **actuelle** de l'intégration email dans ce projet. Elle
 complète le guide générique et couvre le branchement du code de vérification dans
-l'inscription (sans la route de vérification, encore à venir).
+l'inscription, son renvoi par `resend-otp` et le notifier associé.
 
 ## 1. Principes appliqués
 
@@ -142,5 +142,14 @@ En cas d'échec d'envoi, le mailer journalise et retourne `false` : la réponse 
 compte créé restent inchangés. Le contrat HTTP de `register` n'expose aucun champ
 supplémentaire.
 
-Reste à implémenter : l'endpoint de vérification du code (comparaison avec `codeHash`,
-gestion de `attempts`, `expiresAt` et `consumedAt`).
+## 9. Renvoi du code de vérification
+
+`POST /api/v1/auth/resend-otp` réutilise les mêmes primitives pour un compte non vérifié :
+le helper invalide les anciens codes non consommés, génère et persiste un nouveau code,
+puis `notifications.notifyEmailVerificationCode({ user, code, expiresInMinutes })` envoie
+l'email. Pour un email inconnu ou un compte déjà vérifié, le helper renvoie `null` et le
+notifier ne fait rien (réponse générique `200`). L'échec d'envoi reste journalisé sans
+changer la réponse.
+
+Reste hors périmètre : les emails de réinitialisation du mot de passe (`PASSWORD_RESET`,
+phase complémentaire).

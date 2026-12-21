@@ -10,3 +10,8 @@ exports.generateOtpCode = (length) => Array.from({ length }, () => crypto.random
  * Hache un code OTP avec argon2 avant persistance.
  */
 exports.hashOtpCode = (code) => argon2.hash(code);
+
+/**
+ * Vérifie un code OTP en clair contre son hash argon2.
+ */
+exports.verifyOtpCode = (code, codeHash) => argon2.verify(codeHash, code);
