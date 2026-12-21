@@ -5,6 +5,7 @@ const { layout } = require('../layout');
  * Produit le HTML de l'email contenant le code de vérification d'adresse email.
  */
 exports.emailVerificationCode = function emailVerificationCode({ name, code, expiresInMinutes }) {
+    // Chaque valeur dynamique est échappée avant insertion dans le gabarit HTML.
     return layout({
         title: 'Vérification de votre adresse email',
         children: `
