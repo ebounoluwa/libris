@@ -133,7 +133,7 @@ Lors de `POST /api/v1/auth/register`, le service d'authentification enchaîne :
 2. `repositories.createUser(...)` — crée l'utilisateur et renvoie sa projection publique.
 3. `helpers.createEmailVerificationCode({ user })` — génère un code via
    `utils.generateOtpCode`, le hache avec argon2 (`utils.hashOtpCode`), calcule `expiresAt`
-   à partir de `OTP_TTL_MINUTES` et persiste un `OtpCode` (`purpose: EMAIL_VERIFICATION`,
+   avec `utils.addMinutes(new Date(), OTP_TTL_MINUTES)` et persiste un `OtpCode` (`purpose: EMAIL_VERIFICATION`,
    `attempts: 0`). Le code en clair n'est jamais stocké.
 4. `notifications.notifyEmailVerificationCode({ user, code, expiresInMinutes })` — rend le
    template et appelle `sendEmail` via le provider configuré.

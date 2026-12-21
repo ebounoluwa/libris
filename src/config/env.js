@@ -12,64 +12,54 @@ require('dotenv').config();
  *   jwt.sign(payload, config.jwt.accessSecret);
  */
 const envSchema = Joi.object({
+    // Application
     NODE_ENV: Joi.string().valid('development', 'production', 'test').default('development'),
-
     PORT: Joi.number().default(3000),
 
+    // Base de données
     DATABASE_URL: Joi.string().required().description('URL de connexion PostgreSQL'),
 
+    // JWT
     JWT_ACCESS_SECRET: Joi.string().min(32).required().description('Secret JWT (32 caractères minimum)'),
-
     JWT_REFRESH_SECRET: Joi.string().min(32).required().description('Secret JWT de refresh (32 caractères minimum)'),
-
     JWT_ACCESS_EXPIRES_IN: Joi.string().default('15m'),
-
     JWT_REFRESH_EXPIRES_IN: Joi.string().default('7d'),
 
+    // OTP
     OTP_CODE_LENGTH: Joi.number().integer().min(4).max(10).default(6),
-
     OTP_MAX_ATTEMPTS: Joi.number().integer().min(1).default(5),
-
     OTP_TTL_MINUTES: Joi.number().integer().min(1).default(10),
 
+    // Email
     EMAIL_PROVIDER: Joi.when('NODE_ENV', {
         is: 'test',
         then: Joi.string().valid('smtp', 'brevo', 'fake').default('smtp'),
         otherwise: Joi.string().valid('smtp', 'brevo').default('smtp'),
     }),
-
     EMAIL_FROM: Joi.string().email().required().description("Adresse d'expédition des emails"),
-
     EMAIL_SENDER_NAME: Joi.string().trim().min(1).default('API Bibliothèque'),
-
     EMAIL_HOST: Joi.string().trim().min(1).when('EMAIL_PROVIDER', {
         is: 'smtp',
         then: Joi.required(),
     }),
-
     EMAIL_PORT: Joi.number().integer().min(1).max(65535).default(587),
-
     EMAIL_SECURE: Joi.boolean().default(false),
-
     EMAIL_USER: Joi.string().trim().min(1).when('EMAIL_PROVIDER', {
         is: 'smtp',
         then: Joi.required(),
     }),
-
     EMAIL_PASS: Joi.string().min(1).when('EMAIL_PROVIDER', {
         is: 'smtp',
         then: Joi.required(),
     }),
-
     EMAIL_API_KEY: Joi.string().trim().min(1).when('EMAIL_PROVIDER', {
         is: 'brevo',
         then: Joi.required(),
     }),
 
+    // CORS
     ALLOWED_ORIGINS: Joi.string().allow('').description('Origines CORS autorisées, séparées par des virgules'),
-
     FRONTEND_URL: Joi.string().allow(''),
-
     BACKEND_URL: Joi.string().uri().allow(''),
 }).unknown();
 
