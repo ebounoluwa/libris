@@ -28,6 +28,9 @@ correspondante ; ce document présente l'impact par version.
 ### Modifié
 
 - **[API]** La projection publique `User` inclut désormais le champ `emailVerified`.
+- **[Sécurité]** Mise à jour des dépendances transitives (`glob`, `minimatch`, `effect`)
+  via les overrides npm pour corriger les vulnérabilités signalées par Dependabot et
+  `npm audit`.
 - **[Docs]** Documentation auth complétée (vérification d'email, renvoi de code, rate
   limiting), référence des erreurs, validation, tests et README actualisés.
 
