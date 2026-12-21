@@ -4,7 +4,9 @@ const argon2 = require('argon2');
 /**
  * Génère un code OTP numérique de la longueur demandée (zéros initiaux conservés).
  */
-exports.generateOtpCode = (length) => Array.from({ length }, () => crypto.randomInt(0, 10)).join('');
+exports.generateOtpCode = (length) =>
+    // randomInt(0, 10) produit un chiffre uniforme sans biais modulo ; join conserve les zéros initiaux.
+    Array.from({ length }, () => crypto.randomInt(0, 10)).join('');
 
 /**
  * Hache un code OTP avec argon2 avant persistance.

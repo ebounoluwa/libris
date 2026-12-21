@@ -11,12 +11,16 @@ module.exports =
     (schema, source = 'body') =>
     (req, res, next) => {
         const { error, value } = schema.validate(req[source], {
+            // Applique les conversions Joi (ex. trim/lowercase, chaînes numériques).
             convert: true,
+            // S'arrête à la première erreur pour renvoyer un message ciblé.
             abortEarly: true,
+            // Conserve les champs inconnus au lieu de les supprimer silencieusement.
             stripUnknown: false,
         });
 
         if (error) {
+            // Transforme l'échec Joi en AppError 400 VALIDATION_ERROR.
             return next(errors.validationError(error.details[0].message));
         }
 
@@ -29,6 +33,7 @@ module.exports =
                 configurable: true,
             });
         } else {
+            // Remplace le corps/params par la version validée et normalisée.
             req[source] = value;
         }
 
