@@ -6,7 +6,6 @@ exports.registerUser = async (req, res) => {
     // Le corps a déjà été validé et normalisé par le middleware Joi.
     const user = await services.registerUser(req.body);
 
-    // Enveloppe standard 201 : l'utilisateur public ne contient jamais passwordHash.
     return res.status(HTTP_STATUS.CREATED).json({
         success: true,
         statusCode: HTTP_STATUS.CREATED,
@@ -17,7 +16,6 @@ exports.registerUser = async (req, res) => {
 
 /** Adaptation HTTP de la vérification d'email : lit la requête, appelle le service, répond. */
 exports.verifyEmail = async (req, res) => {
-    // Retourne l'utilisateur public avec emailVerified: true si le code est valide.
     const user = await services.verifyEmail(req.body);
 
     return res.status(HTTP_STATUS.OK).json({
@@ -30,10 +28,9 @@ exports.verifyEmail = async (req, res) => {
 
 /** Adaptation HTTP du renvoi de code : répond de façon générique sans révéler le compte. */
 exports.resendOtp = async (req, res) => {
-    // Attend le traitement éventuel (invalidation + nouvel envoi) sans exposer le résultat.
+    // Le résultat n'est pas exposé : la réponse reste identique pour tous les emails.
     await services.resendOtp(req.body);
 
-    // Réponse identique pour un email inconnu, déjà vérifié ou non vérifié (anti-énumération).
     return res.status(HTTP_STATUS.OK).json({
         success: true,
         statusCode: HTTP_STATUS.OK,

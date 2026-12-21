@@ -33,13 +33,11 @@ const envSchema = Joi.object({
     // Email
     EMAIL_PROVIDER: Joi.when('NODE_ENV', {
         is: 'test',
-        // En test, le provider 'fake' permet d'espionner les envois sans réseau.
         then: Joi.string().valid('smtp', 'brevo', 'fake').default('smtp'),
         otherwise: Joi.string().valid('smtp', 'brevo').default('smtp'),
     }),
     EMAIL_FROM: Joi.string().email().required().description("Adresse d'expédition des emails"),
     EMAIL_SENDER_NAME: Joi.string().trim().min(1).default('API Bibliothèque'),
-    // Champs SMTP exigés uniquement lorsque le provider sélectionné est smtp.
     EMAIL_HOST: Joi.string().trim().min(1).when('EMAIL_PROVIDER', {
         is: 'smtp',
         then: Joi.required(),
@@ -54,7 +52,6 @@ const envSchema = Joi.object({
         is: 'smtp',
         then: Joi.required(),
     }),
-    // Clé API exigée uniquement lorsque le provider sélectionné est brevo.
     EMAIL_API_KEY: Joi.string().trim().min(1).when('EMAIL_PROVIDER', {
         is: 'brevo',
         then: Joi.required(),
@@ -68,22 +65,19 @@ const envSchema = Joi.object({
     ALLOWED_ORIGINS: Joi.string().allow('').description('Origines CORS autorisées, séparées par des virgules'),
     FRONTEND_URL: Joi.string().allow(''),
     BACKEND_URL: Joi.string().uri().allow(''),
-}).unknown(); // autorise les variables système non déclarées (PATH, etc.)
+}).unknown();
 
 const { error, value: envVars } = envSchema.validate(process.env, {
-    // Collecte toutes les erreurs de configuration pour les signaler en une fois.
     abortEarly: false,
-    // Convertit les chaînes numériques/booléennes vers les types Joi attendus.
     convert: true,
 });
 
 if (error) {
-    // Bloque le démarrage en listant chaque variable invalide.
     const details = error.details.map((detail) => `  - ${detail.message}`).join('\n');
+
     throw new Error(`Erreur de validation de la configuration:\n${details}`);
 }
 
-// Transforme une liste CSV d'origines en tableau nettoyé (sans entrées vides).
 const splitOrigins = (value) =>
     value
         ? value
@@ -92,7 +86,6 @@ const splitOrigins = (value) =>
               .filter(Boolean)
         : [];
 
-// Expose une configuration typée et centralisée aux autres couches.
 module.exports = {
     port: envVars.PORT,
     nodeEnv: envVars.NODE_ENV,
