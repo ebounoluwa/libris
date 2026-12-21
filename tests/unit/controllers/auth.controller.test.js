@@ -230,8 +230,7 @@ describe('controllers/auth.controller', () => {
         // Arrange
         const logoutUser = jest.spyOn(services, 'logoutUser').mockResolvedValue(undefined);
         const req = {
-            headers: { authorization: 'Bearer access-jwt' },
-            cookies: { [config.jwt.refreshCookieName]: 'refresh-jwt' },
+            user: { id: 'user-123' },
         };
         const res = buildRes();
 
@@ -239,7 +238,7 @@ describe('controllers/auth.controller', () => {
         await controllers.logout(req, res);
 
         // Assert
-        expect(logoutUser).toHaveBeenCalledWith({ accessToken: 'access-jwt', refreshToken: 'refresh-jwt' });
+        expect(logoutUser).toHaveBeenCalledWith('user-123');
         expect(res.clearCookie).toHaveBeenCalledWith(
             config.jwt.refreshCookieName,
             expect.objectContaining({ httpOnly: true, path: '/api/v1/auth' }),
@@ -248,27 +247,15 @@ describe('controllers/auth.controller', () => {
         expect(res.end).toHaveBeenCalledWith();
     });
 
-    it('accepte une déconnexion avec le seul cookie refresh', async () => {
-        // Arrange
-        const logoutUser = jest.spyOn(services, 'logoutUser').mockResolvedValue(undefined);
-        const req = { headers: {}, cookies: { [config.jwt.refreshCookieName]: 'refresh-jwt' } };
-        const res = buildRes();
-
-        // Act
-        await controllers.logout(req, res);
-
-        // Assert
-        expect(logoutUser).toHaveBeenCalledWith({ accessToken: null, refreshToken: 'refresh-jwt' });
-    });
-
     it('propage le rejet de la déconnexion sans effacer le cookie (Express 5)', async () => {
         // Arrange
         const error = new Error('unauthorized');
         jest.spyOn(services, 'logoutUser').mockRejectedValue(error);
+        const req = { user: { id: 'user-123' } };
         const res = buildRes();
 
         // Act
-        const promise = controllers.logout({ headers: {}, cookies: {} }, res);
+        const promise = controllers.logout(req, res);
 
         // Assert
         await expect(promise).rejects.toBe(error);

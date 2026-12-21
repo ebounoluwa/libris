@@ -151,25 +151,32 @@ describe('services/auth.service', () => {
     it('orchestre la connexion puis l’émission de la session', async () => {
         // Arrange
         const data = { email: 'alice@example.com', password: 'secret123' };
-        const user = buildUser({ passwordHash: 'hash' });
+        const user = buildUser({ passwordHash: 'hash', emailVerified: true });
         const session = { accessToken: 'access-jwt', refreshToken: 'refresh-jwt', user };
-        const prepare = jest.spyOn(helpers, 'prepareLogin').mockResolvedValue(user);
+        const find = jest.spyOn(repositories, 'findUserByEmail').mockResolvedValue(user);
+        const credentials = jest.spyOn(rules, 'assertCredentialsValid').mockResolvedValue(undefined);
+        const emailVerified = jest.spyOn(rules, 'assertEmailVerified');
         const issue = jest.spyOn(helpers, 'issueSession').mockReturnValue(session);
 
         // Act
         const result = await services.loginUser(data);
 
         // Assert
-        expect(prepare).toHaveBeenCalledWith(data);
+        expect(find).toHaveBeenCalledWith(data.email, views.USER_AUTH_VIEW);
+        expect(credentials).toHaveBeenCalledWith(user, data.password);
+        expect(emailVerified).toHaveBeenCalledWith(user);
         expect(issue).toHaveBeenCalledWith(user);
-        expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(issue.mock.invocationCallOrder[0]);
+        expect(find.mock.invocationCallOrder[0]).toBeLessThan(credentials.mock.invocationCallOrder[0]);
+        expect(credentials.mock.invocationCallOrder[0]).toBeLessThan(emailVerified.mock.invocationCallOrder[0]);
+        expect(emailVerified.mock.invocationCallOrder[0]).toBeLessThan(issue.mock.invocationCallOrder[0]);
         expect(result).toBe(session);
     });
 
     it('propage l’erreur de connexion sans émettre de session', async () => {
         // Arrange
         const error = errors.invalidCredentialsError();
-        jest.spyOn(helpers, 'prepareLogin').mockRejectedValue(error);
+        jest.spyOn(repositories, 'findUserByEmail').mockResolvedValue(null);
+        jest.spyOn(rules, 'assertCredentialsValid').mockRejectedValue(error);
         const issue = jest.spyOn(helpers, 'issueSession');
 
         // Act
@@ -207,64 +214,73 @@ describe('services/auth.service', () => {
         await expect(services.getCurrentUser('user-1')).rejects.toBe(error);
     });
 
-    it('résout le refresh token puis réémet une session', async () => {
+    it('vérifie le refresh token, charge l’utilisateur puis réémet une session', async () => {
         // Arrange
         const user = buildUser();
+        const payload = { userId: user.id, tokenVersion: 0, type: 'refresh' };
         const session = { accessToken: 'new-access', refreshToken: 'new-refresh', user };
-        const resolve = jest.spyOn(helpers, 'resolveUserFromRefreshToken').mockResolvedValue(user);
+        const verify = jest.spyOn(helpers, 'verifyRefreshToken').mockReturnValue(payload);
+        const find = jest.spyOn(repositories, 'findUserById').mockResolvedValue(user);
+        const userExists = jest.spyOn(rules, 'assertUserExists');
+        const tokenVersion = jest.spyOn(rules, 'assertTokenVersionMatches');
         const issue = jest.spyOn(helpers, 'issueSession').mockReturnValue(session);
 
         // Act
         const result = await services.refreshSession('old-refresh');
 
         // Assert
-        expect(resolve).toHaveBeenCalledWith('old-refresh');
+        expect(verify).toHaveBeenCalledWith('old-refresh');
+        expect(find).toHaveBeenCalledWith(user.id, views.USER_AUTH_VIEW);
+        expect(userExists).toHaveBeenCalledWith(user);
+        expect(tokenVersion).toHaveBeenCalledWith(user, payload.tokenVersion);
         expect(issue).toHaveBeenCalledWith(user);
-        expect(resolve.mock.invocationCallOrder[0]).toBeLessThan(issue.mock.invocationCallOrder[0]);
+        expect(verify.mock.invocationCallOrder[0]).toBeLessThan(find.mock.invocationCallOrder[0]);
+        expect(find.mock.invocationCallOrder[0]).toBeLessThan(userExists.mock.invocationCallOrder[0]);
+        expect(userExists.mock.invocationCallOrder[0]).toBeLessThan(tokenVersion.mock.invocationCallOrder[0]);
+        expect(tokenVersion.mock.invocationCallOrder[0]).toBeLessThan(issue.mock.invocationCallOrder[0]);
         expect(result).toBe(session);
     });
 
     it('propage l’erreur de refresh token sans réémettre de session', async () => {
         // Arrange
         const error = errors.unauthorizedError();
-        jest.spyOn(helpers, 'resolveUserFromRefreshToken').mockRejectedValue(error);
+        jest.spyOn(helpers, 'verifyRefreshToken').mockImplementation(() => {
+            throw error;
+        });
+        const find = jest.spyOn(repositories, 'findUserById');
         const issue = jest.spyOn(helpers, 'issueSession');
 
         // Act
         const promise = services.refreshSession('bad-refresh');
 
         // Assert
+        expect(() => promise).toThrow(error);
         await expect(promise).rejects.toBe(error);
+        expect(find).not.toHaveBeenCalled();
         expect(issue).not.toHaveBeenCalled();
     });
 
-    it('résout l’utilisateur puis incrémente sa version de jetons à la déconnexion', async () => {
+    it("incrémente la version de jetons de l'utilisateur à la déconnexion", async () => {
         // Arrange
-        const user = buildUser();
-        const resolve = jest.spyOn(helpers, 'resolveLogoutUser').mockResolvedValue(user);
+        const userId = 'user-123';
         const increment = jest.spyOn(repositories, 'incrementTokenVersion').mockResolvedValue(1);
-        const tokens = { accessToken: 'access-jwt', refreshToken: 'refresh-jwt' };
 
         // Act
-        await services.logoutUser(tokens);
+        await services.logoutUser(userId);
 
         // Assert
-        expect(resolve).toHaveBeenCalledWith(tokens);
-        expect(increment).toHaveBeenCalledWith(user.id);
-        expect(resolve.mock.invocationCallOrder[0]).toBeLessThan(increment.mock.invocationCallOrder[0]);
+        expect(increment).toHaveBeenCalledWith(userId);
     });
 
-    it('propage l’erreur de déconnexion sans révoquer les sessions', async () => {
+    it("propage l'erreur de déconnexion", async () => {
         // Arrange
-        const error = errors.unauthorizedError();
-        jest.spyOn(helpers, 'resolveLogoutUser').mockRejectedValue(error);
-        const increment = jest.spyOn(repositories, 'incrementTokenVersion');
+        const error = new Error('Database error');
+        jest.spyOn(repositories, 'incrementTokenVersion').mockRejectedValue(error);
 
         // Act
-        const promise = services.logoutUser({ accessToken: null, refreshToken: null });
+        const promise = services.logoutUser('user-123');
 
         // Assert
         await expect(promise).rejects.toBe(error);
-        expect(increment).not.toHaveBeenCalled();
     });
 });
