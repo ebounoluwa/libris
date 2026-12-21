@@ -64,3 +64,20 @@ exports.prepareEmailVerification = async ({ email, code }) => {
         consumedAt: now,
     });
 };
+
+/**
+ * Invalide les anciens codes puis régénère un code de vérification email pour un compte
+ * non vérifié ; renvoie `null` si le compte n'existe pas ou est déjà vérifié.
+ */
+exports.recreateEmailVerificationCode = async ({ email }) => {
+    const user = await repositories.findUserByEmail(email, views.USER_PUBLIC_VIEW);
+
+    if (!user || user.emailVerified) {
+        return null;
+    }
+
+    await repositories.invalidateOtpCodes(user.id, 'EMAIL_VERIFICATION', new Date());
+    const verification = await exports.createEmailVerificationCode({ user });
+
+    return { user, ...verification };
+};

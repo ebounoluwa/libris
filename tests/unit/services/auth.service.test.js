@@ -111,4 +111,38 @@ describe('services/auth.service', () => {
         await expect(promise).rejects.toBe(error);
         expect(verify).not.toHaveBeenCalled();
     });
+
+    it('orchestre la régénération du code puis sa notification', async () => {
+        // Arrange
+        const data = { email: 'alice@example.com' };
+        const verification = {
+            user: buildUser({ email: data.email }),
+            code: '654321',
+            expiresInMinutes: 10,
+        };
+        const recreate = jest.spyOn(helpers, 'recreateEmailVerificationCode').mockResolvedValue(verification);
+        const notify = jest.spyOn(notifications, 'notifyEmailVerificationCode').mockResolvedValue(true);
+
+        // Act
+        await services.resendOtp(data);
+
+        // Assert
+        expect(recreate).toHaveBeenCalledWith(data);
+        expect(notify).toHaveBeenCalledWith(verification);
+        expect(recreate.mock.invocationCallOrder[0]).toBeLessThan(notify.mock.invocationCallOrder[0]);
+    });
+
+    it('propage l’erreur de régénération sans notifier', async () => {
+        // Arrange
+        const error = new Error('boom');
+        jest.spyOn(helpers, 'recreateEmailVerificationCode').mockRejectedValue(error);
+        const notify = jest.spyOn(notifications, 'notifyEmailVerificationCode');
+
+        // Act
+        const promise = services.resendOtp({ email: 'alice@example.com' });
+
+        // Assert
+        await expect(promise).rejects.toBe(error);
+        expect(notify).not.toHaveBeenCalled();
+    });
 });

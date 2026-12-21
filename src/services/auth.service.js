@@ -21,3 +21,10 @@ exports.verifyEmail = async (data) => {
 
     return repositories.verifyUserEmailWithOtp(payload, views.USER_PUBLIC_VIEW);
 };
+
+/** Enchaîne la régénération du code de vérification puis son envoi éventuel par email. */
+exports.resendOtp = async (data) => {
+    const verification = await helpers.recreateEmailVerificationCode(data);
+
+    await notifications.notifyEmailVerificationCode(verification);
+};

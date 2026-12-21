@@ -1,4 +1,4 @@
-const { authRegisterSchema, authVerifyEmailSchema } = require('../../../src/validators');
+const { authRegisterSchema, authVerifyEmailSchema, authResendOtpSchema } = require('../../../src/validators');
 
 describe('validators/auth.validator', () => {
     const validBody = {
@@ -86,6 +86,28 @@ describe('validators/auth.validator — vérification d’email', () => {
     ])('refuse %s', (_label, overrides) => {
         // Act
         const { error } = authVerifyEmailSchema.validate({ ...validBody, ...overrides });
+
+        // Assert
+        expect(error).toBeDefined();
+    });
+});
+
+describe('validators/auth.validator — renvoi du code', () => {
+    it('accepte un email valide et le normalise', () => {
+        // Act
+        const { error, value } = authResendOtpSchema.validate({ email: '  ADA@Example.COM ' });
+
+        // Assert
+        expect(error).toBeUndefined();
+        expect(value).toEqual({ email: 'ada@example.com' });
+    });
+
+    it.each([
+        ['absent', {}],
+        ['invalide', { email: 'pas-un-email' }],
+    ])('refuse un email %s', (_label, body) => {
+        // Act
+        const { error } = authResendOtpSchema.validate(body);
 
         // Assert
         expect(error).toBeDefined();

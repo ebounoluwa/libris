@@ -26,6 +26,16 @@ exports.authRegisterSchema = Joi.object({
     }),
 });
 
+/** Schéma Joi du corps de renvoi du code de vérification (email). */
+exports.authResendOtpSchema = Joi.object({
+    email: Joi.string().trim().lowercase().email().required().messages({
+        'any.required': "L'email est requis.",
+        'string.base': "L'email doit être une chaîne de caractères.",
+        'string.empty': "L'email est requis.",
+        'string.email': "L'email doit être une adresse email valide.",
+    }),
+});
+
 /** Schéma Joi du corps de vérification d'email (email, code). */
 exports.authVerifyEmailSchema = Joi.object({
     email: Joi.string().trim().lowercase().email().required().messages({
