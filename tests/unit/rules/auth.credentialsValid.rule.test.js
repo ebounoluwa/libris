@@ -1,29 +1,46 @@
 const rules = require('../../../src/rules');
+const utils = require('../../../src/utils');
 const errors = require('../../../src/errors');
 
 describe('rules/auth.credentialsValid.rule', () => {
-    it('ne lève rien pour des identifiants valides', () => {
-        // Act & Assert
-        expect(() => rules.assertCredentialsValid({ id: 'user-1' }, true)).not.toThrow();
+    afterEach(() => {
+        jest.restoreAllMocks();
     });
 
-    it.each([
-        ['utilisateur inconnu', null, false],
-        ['mot de passe incorrect', { id: 'user-1' }, false],
-    ])('lève INVALID_CREDENTIALS pour %s', (_label, user, isPasswordValid) => {
-        // Act
-        let thrown;
+    it('ne lève rien pour un utilisateur et un mot de passe valides', async () => {
+        // Arrange
+        jest.spyOn(utils, 'verifyPassword').mockResolvedValue(true);
 
-        try {
-            rules.assertCredentialsValid(user, isPasswordValid);
-        } catch (error) {
-            thrown = error;
-        }
+        // Act & Assert
+        await expect(rules.assertCredentialsValid({ id: 'user-1', passwordHash: 'hash' }, 'secret123')).resolves.toBe(
+            undefined,
+        );
+    });
 
-        // Assert
-        expect(thrown).toBeInstanceOf(errors.AppError);
-        expect(thrown.statusCode).toBe(401);
-        expect(thrown.errorCode).toBe(errors.ERROR_CODES.INVALID_CREDENTIALS);
-        expect(thrown.message).toBe('Email ou mot de passe incorrect.');
+    it('lève INVALID_CREDENTIALS pour un email inconnu sans vérifier de mot de passe', async () => {
+        // Arrange
+        const verify = jest.spyOn(utils, 'verifyPassword');
+
+        // Act & Assert
+        await expect(rules.assertCredentialsValid(null, 'secret123')).rejects.toMatchObject({
+            statusCode: 401,
+            errorCode: errors.ERROR_CODES.INVALID_CREDENTIALS,
+            message: 'Email ou mot de passe incorrect.',
+        });
+        expect(verify).not.toHaveBeenCalled();
+    });
+
+    it('lève INVALID_CREDENTIALS pour un mot de passe incorrect', async () => {
+        // Arrange
+        jest.spyOn(utils, 'verifyPassword').mockResolvedValue(false);
+
+        // Act & Assert
+        await expect(
+            rules.assertCredentialsValid({ id: 'user-1', passwordHash: 'hash' }, 'mauvais'),
+        ).rejects.toMatchObject({
+            statusCode: 401,
+            errorCode: errors.ERROR_CODES.INVALID_CREDENTIALS,
+            message: 'Email ou mot de passe incorrect.',
+        });
     });
 });

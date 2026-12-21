@@ -6,7 +6,7 @@ const authEmailAvailableRule = require('./auth.emailAvailable.rule');
 const authEmailVerifiedRule = require('./auth.emailVerified.rule');
 const authCredentialsValidRule = require('./auth.credentialsValid.rule');
 const authTokenValidRule = require('./auth.tokenValid.rule');
-const authSessionValidRule = require('./auth.sessionValid.rule');
+const authTokenVersionRule = require('./auth.tokenVersion.rule');
 const authUserExistsRule = require('./auth.userExists.rule');
 const authOtpUsableRule = require('./auth.otpUsable.rule');
 const authOtpNotExpiredRule = require('./auth.otpNotExpired.rule');
@@ -18,7 +18,7 @@ module.exports = {
     ...authEmailVerifiedRule,
     ...authCredentialsValidRule,
     ...authTokenValidRule,
-    ...authSessionValidRule,
+    ...authTokenVersionRule,
     ...authUserExistsRule,
     ...authOtpUsableRule,
     ...authOtpNotExpiredRule,

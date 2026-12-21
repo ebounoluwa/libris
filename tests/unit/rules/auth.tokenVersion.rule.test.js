@@ -1,10 +1,10 @@
 const rules = require('../../../src/rules');
 const errors = require('../../../src/errors');
 
-describe('rules/auth.sessionValid.rule', () => {
-    it('ne lève rien quand l’utilisateur et sa version de jetons correspondent', () => {
+describe('rules/auth.tokenVersion.rule', () => {
+    it('ne lève rien quand la version de jetons correspond', () => {
         // Act & Assert
-        expect(() => rules.assertSessionValid({ id: 'user-1', tokenVersion: 2 }, 2)).not.toThrow();
+        expect(() => rules.assertTokenVersionMatches({ id: 'user-1', tokenVersion: 2 }, 2)).not.toThrow();
     });
 
     it.each([
@@ -15,7 +15,7 @@ describe('rules/auth.sessionValid.rule', () => {
         let thrown;
 
         try {
-            rules.assertSessionValid(user, tokenVersion);
+            rules.assertTokenVersionMatches(user, tokenVersion);
         } catch (error) {
             thrown = error;
         }
