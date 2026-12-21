@@ -7,6 +7,7 @@ const jwtUtil = require('./jwt.util');
 const escapeHtmlUtil = require('./escapeHtml.util');
 const otpUtil = require('./otp.util');
 const dateUtil = require('./date.util');
+const cookieUtil = require('./cookie.util');
 
 module.exports = {
     ...passwordUtil,
@@ -14,4 +15,5 @@ module.exports = {
     ...escapeHtmlUtil,
     ...otpUtil,
     ...dateUtil,
+    ...cookieUtil,
 };

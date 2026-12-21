@@ -43,4 +43,41 @@ describe('repositories/user.repository (intégration)', () => {
         // Assert
         expect(found).toBeNull();
     });
+
+    it('retrouve un utilisateur par son identifiant avec la projection demandée', async () => {
+        // Arrange
+        const email = uniqueEmail();
+        const created = await repositories.createUser(
+            { name: 'Test User', email, passwordHash: 'hash' },
+            views.USER_PUBLIC_VIEW,
+        );
+        createdIds.push(created.id);
+
+        // Act
+        const publicUser = await repositories.findUserById(created.id, views.USER_PUBLIC_VIEW);
+        const authUser = await repositories.findUserById(created.id, views.USER_AUTH_VIEW);
+
+        // Assert
+        expect(publicUser).toMatchObject({ id: created.id, email });
+        expect(publicUser).not.toHaveProperty('passwordHash');
+        expect(authUser).toMatchObject({ id: created.id, email, passwordHash: 'hash', tokenVersion: 0 });
+    });
+
+    it('incrémente la version des jetons et renvoie la nouvelle valeur', async () => {
+        // Arrange
+        const email = uniqueEmail();
+        const created = await repositories.createUser(
+            { name: 'Test User', email, passwordHash: 'hash' },
+            views.USER_PUBLIC_VIEW,
+        );
+        createdIds.push(created.id);
+
+        // Act
+        const tokenVersion = await repositories.incrementTokenVersion(created.id);
+        const user = await repositories.findUserById(created.id, views.USER_AUTH_VIEW);
+
+        // Assert
+        expect(tokenVersion).toBe(1);
+        expect(user.tokenVersion).toBe(1);
+    });
 });
