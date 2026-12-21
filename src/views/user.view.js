@@ -4,6 +4,7 @@ exports.USER_PUBLIC_VIEW = {
     name: true,
     email: true,
     role: true,
+    emailVerified: true,
     createdAt: true,
     updatedAt: true,
 };
