@@ -11,6 +11,8 @@ const ENV_KEYS = [
     'OTP_CODE_LENGTH',
     'OTP_MAX_ATTEMPTS',
     'OTP_TTL_MINUTES',
+    'RATE_LIMIT_WINDOW_MINUTES',
+    'RATE_LIMIT_AUTH_MAX',
     'EMAIL_PROVIDER',
     'EMAIL_FROM',
     'EMAIL_SENDER_NAME',
@@ -88,6 +90,10 @@ describe('config/env', () => {
             maxAttempts: 5,
             ttlMinutes: 10,
         });
+        expect(config.rateLimit).toEqual({
+            windowMinutes: 15,
+            authMax: 10,
+        });
         expect(config.email).toEqual({
             provider: 'smtp',
             from: 'contact@example.com',
@@ -141,6 +147,24 @@ describe('config/env', () => {
 
         // Act & Assert
         expect(() => loadConfig()).toThrow(/OTP_CODE_LENGTH/);
+    });
+
+    it('convertit les paramètres de rate limiting et refuse une valeur invalide', () => {
+        // Arrange
+        process.env.RATE_LIMIT_WINDOW_MINUTES = '5';
+        process.env.RATE_LIMIT_AUTH_MAX = '20';
+
+        // Act
+        const config = loadConfig();
+
+        // Assert
+        expect(config.rateLimit).toEqual({ windowMinutes: 5, authMax: 20 });
+
+        // Arrange
+        process.env.RATE_LIMIT_AUTH_MAX = '0';
+
+        // Act & Assert
+        expect(() => loadConfig()).toThrow(/RATE_LIMIT_AUTH_MAX/);
     });
 
     it('valide la configuration Brevo sans exiger les variables SMTP', () => {
