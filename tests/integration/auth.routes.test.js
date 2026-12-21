@@ -1,7 +1,9 @@
 const request = require('supertest');
 const argon2 = require('argon2');
+const jwt = require('jsonwebtoken');
 
 const app = require('../../src/app');
+const config = require('../../src/config');
 const repositories = require('../../src/repositories');
 const { prisma } = require('../../lib/prisma');
 const { uniqueEmail, buildRegisterPayload } = require('../fixtures/users.fixture');
@@ -22,6 +24,23 @@ describe('API intégration (Neon dev)', () => {
 
     const cleanup = async () => {
         await deleteUsers(createdIds);
+    };
+
+    const registerVerifiedUser = async (overrides = {}) => {
+        const email = overrides.email || uniqueEmail();
+        const registered = await register({ ...overrides, email });
+        createdIds.push(registered.body.data.id);
+
+        const code = extractLastVerificationCode();
+        await verifyEmail({ email, code });
+
+        return { ...registered.body.data, emailVerified: true };
+    };
+
+    const login = (payload) => request(app).post('/api/v1/auth/login').send(payload);
+    const getMe = (token) => {
+        const req = request(app).get('/api/v1/auth/me');
+        return token ? req.set('Authorization', `Bearer ${token}`) : req;
     };
 
     beforeEach(() => {
@@ -389,6 +408,143 @@ describe('API intégration (Neon dev)', () => {
             // Assert
             expect(res.status).toBe(400);
             expect(res.body).toMatchObject({ success: false, statusCode: 400 });
+        });
+    });
+
+    describe('POST /api/v1/auth/login', () => {
+        it('connecte un compte vérifié, renvoie un access token et pose un cookie refresh httpOnly', async () => {
+            // Arrange
+            const user = await registerVerifiedUser({ email: uniqueEmail('login') });
+            fakeProvider.reset();
+
+            // Act
+            const res = await login({ email: user.email, password: 'secret123' });
+
+            // Assert
+            expect(res.status).toBe(200);
+            expect(res.body).toMatchObject({
+                success: true,
+                statusCode: 200,
+                message: 'Connexion réussie.',
+                data: {
+                    accessToken: expect.any(String),
+                    user: {
+                        id: user.id,
+                        name: user.name,
+                        email: user.email,
+                        role: 'LIBRARIAN',
+                        emailVerified: true,
+                    },
+                },
+            });
+            expect(res.body.data).not.toHaveProperty('refreshToken');
+            expect(res.body.data.user).not.toHaveProperty('passwordHash');
+            expect(res.body.data.user).not.toHaveProperty('tokenVersion');
+            expect(jwt.verify(res.body.data.accessToken, config.jwt.accessSecret)).toMatchObject({
+                userId: user.id,
+                tokenVersion: 0,
+                type: 'access',
+            });
+
+            const refreshCookie = res.headers['set-cookie'].find((cookie) =>
+                cookie.startsWith(`${config.jwt.refreshCookieName}=`),
+            );
+            expect(refreshCookie).toBeDefined();
+            expect(refreshCookie).toContain('HttpOnly');
+            expect(refreshCookie).toContain('Path=/api/v1/auth');
+            expect(refreshCookie).toContain('SameSite=Lax');
+        });
+
+        it('refuse un email inconnu et un mot de passe incorrect avec la même erreur (401)', async () => {
+            // Arrange
+            const user = await registerVerifiedUser({ email: uniqueEmail('login') });
+
+            // Act
+            const unknown = await login({ email: uniqueEmail('unknown'), password: 'secret123' });
+            const wrongPassword = await login({ email: user.email, password: 'mauvais-mot-de-passe' });
+
+            // Assert
+            for (const res of [unknown, wrongPassword]) {
+                expect(res.status).toBe(401);
+                expect(res.body).toMatchObject({
+                    success: false,
+                    statusCode: 401,
+                    message: 'Email ou mot de passe incorrect.',
+                    data: null,
+                });
+            }
+        });
+
+        it('refuse la connexion d’un compte non vérifié (403)', async () => {
+            // Arrange
+            const email = uniqueEmail('login');
+            const registered = await register({ email });
+            createdIds.push(registered.body.data.id);
+
+            // Act
+            const res = await login({ email, password: 'secret123' });
+
+            // Assert
+            expect(res.status).toBe(403);
+            expect(res.body).toMatchObject({
+                success: false,
+                statusCode: 403,
+                data: null,
+            });
+            expect(res.headers['set-cookie']).toBeUndefined();
+        });
+
+        it('refuse un payload invalide (400)', async () => {
+            // Act
+            const res = await login({ email: 'pas-un-email', password: '' });
+
+            // Assert
+            expect(res.status).toBe(400);
+            expect(res.body).toMatchObject({ success: false, statusCode: 400 });
+        });
+    });
+
+    describe('GET /api/v1/auth/me', () => {
+        it('renvoie l’utilisateur public avec un access token valide (200)', async () => {
+            // Arrange
+            const user = await registerVerifiedUser({ email: uniqueEmail('me') });
+            const logged = await login({ email: user.email, password: 'secret123' });
+
+            // Act
+            const res = await getMe(logged.body.data.accessToken);
+
+            // Assert
+            expect(res.status).toBe(200);
+            expect(res.body).toMatchObject({
+                success: true,
+                statusCode: 200,
+                message: 'Profil récupéré avec succès.',
+                data: {
+                    id: user.id,
+                    name: user.name,
+                    email: user.email,
+                    role: 'LIBRARIAN',
+                    emailVerified: true,
+                },
+            });
+            expect(res.body.data).not.toHaveProperty('passwordHash');
+            expect(res.body.data).not.toHaveProperty('tokenVersion');
+        });
+
+        it('refuse une requête sans access token ou avec un jeton invalide (401)', async () => {
+            // Act
+            const missing = await getMe();
+            const invalid = await getMe('pas-un-jwt');
+
+            // Assert
+            for (const res of [missing, invalid]) {
+                expect(res.status).toBe(401);
+                expect(res.body).toMatchObject({
+                    success: false,
+                    statusCode: 401,
+                    data: null,
+                });
+            }
         });
     });
 

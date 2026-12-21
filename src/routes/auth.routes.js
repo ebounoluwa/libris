@@ -32,4 +32,15 @@ router.post(
     controllers.resendOtp,
 );
 
+/** Déclare POST /auth/login et le branche sur le contrôleur auth. */
+router.post(
+    '/login',
+    middlewares.authOtpRateLimiter,
+    middlewares.validate(validators.authLoginSchema),
+    controllers.login,
+);
+
+/** Déclare GET /auth/me pour l'utilisateur authentifié. */
+router.get('/me', middlewares.authenticate, controllers.getCurrentUser);
+
 module.exports = router;
