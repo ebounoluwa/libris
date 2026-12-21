@@ -518,8 +518,8 @@ route → rate limiter → validator → controller → service → helper → r
 
 1. Le **validator** normalise l'email et exige un mot de passe non vide.
 2. Le **helper** charge l'utilisateur par email (projection `USER_AUTH_VIEW`), vérifie le
-   mot de passe argon2 avec la même erreur que l'email soit inconnu ou non, puis applique
-   la règle `assertEmailVerified` (`403 EMAIL_NOT_VERIFIED`).
+   mot de passe argon2 puis applique les règles `assertCredentialsValid` (même erreur que
+   l'email soit inconnu ou non) et `assertEmailVerified` (`403 EMAIL_NOT_VERIFIED`).
 3. Le **helper** émet la paire access + refresh (`utils.generateAuthTokens`) et retire
    `passwordHash`/`tokenVersion` de l'utilisateur renvoyé.
 4. Le **controller** pose le cookie refresh `httpOnly` et renvoie l'access token.
@@ -532,8 +532,8 @@ route → middleware authenticate → controller → service → repository → 
 
 1. `authenticate` extrait le Bearer, vérifie signature, type `access`, charge
    l'utilisateur et compare `tokenVersion`, puis attache `req.user`.
-2. Le **service** charge la projection publique (`USER_PUBLIC_VIEW`) ou lève
-   `UNAUTHORIZED`.
+2. Le **service** charge la projection publique (`USER_PUBLIC_VIEW`) puis applique la règle
+   `assertUserExists` (`UNAUTHORIZED` si l'utilisateur a disparu).
 
 ### Rafraîchissement
 
@@ -542,8 +542,8 @@ route → rate limiter → controller → service → helper → repository → 
 ```
 
 1. Le **controller** lit le cookie `REFRESH_COOKIE_NAME`.
-2. Le **helper** vérifie signature, type `refresh`, existence de l'utilisateur et
-   `tokenVersion`.
+2. Le **helper** vérifie signature et type `refresh` (`assertTokenValid`), puis existence
+   de l'utilisateur et `tokenVersion` (`assertSessionValid`).
 3. Le **service** réémet une session fraîche et le **controller** repose le cookie.
 
 ### Déconnexion
