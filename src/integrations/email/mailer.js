@@ -6,7 +6,6 @@ const providers = require('./providers');
  */
 exports.createMailer = (provider) => async (to, subject, html) => {
     try {
-        // Tous les providers reçoivent le même format d'arguments.
         await provider.sendMail({
             from: {
                 name: emailConfig.senderName,
@@ -17,17 +16,15 @@ exports.createMailer = (provider) => async (to, subject, html) => {
             html,
         });
 
-        // Succès signalé sous forme booléenne au notifier.
         return true;
     } catch (error) {
-        // Un incident d'envoi est journalisé mais ne doit pas faire échouer la requête HTTP.
+        // Un incident d'envoi est journalisé sans faire échouer la requête appelante.
         console.error("Échec de l'envoi de l'email", error);
 
         return false;
     }
 };
 
-// Sélectionne l'implémentation (smtp, brevo ou fake en test) au chargement du module.
 const provider = providers[emailConfig.provider];
 
 if (!provider) {

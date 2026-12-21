@@ -13,7 +13,7 @@ const express = require('express');
  */
 const router = express.Router();
 
-// Toutes les routes du domaine auth sont préfixées par /auth (monté sous /api/v1).
+// Routes du domaine auth, montées sous /api/v1/auth par app.js.
 router.use('/auth', require('./auth.routes'));
 
 module.exports = router;
