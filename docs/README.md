@@ -73,7 +73,7 @@ API de gestion de prêts de bibliothèque.
 
 ## 📊 Statistiques
 
-- **Total endpoints :** 1
+- **Total endpoints :** 3
 - **Domaines :** 1 (`auth`)
 - **Dossiers transverses :** 9 (`api`, `architecture`, `email`, `errors`, `internal`, `specifications`, `testing`, `tooling`, `validation`)
 

@@ -10,6 +10,27 @@ correspondante ; ce document présente l'impact par version.
 
 ## [Non publié]
 
+### Ajouté
+
+- **[API]** Vérification de l'adresse email : `POST /api/v1/auth/verify-email` valide le
+  code OTP `EMAIL_VERIFICATION`, consomme le code et marque l'utilisateur vérifié
+  (`emailVerified: true`) ; erreurs `INVALID_OTP` (`400`), `OTP_EXPIRED` (`400`) et
+  `OTP_MAX_ATTEMPTS_REACHED` (`429`).
+- **[API]** Renvoi du code de vérification : `POST /api/v1/auth/resend-otp` invalide les
+  anciens codes non consommés, émet et envoie un nouveau code pour un compte non vérifié,
+  avec une réponse générique `200` anti-énumération.
+- **[Sécurité]** Rate limiting par IP (`express-rate-limit`) sur les routes publiques
+  d'authentification (`register`, `verify-email`, `resend-otp`) : configuration
+  `RATE_LIMIT_WINDOW_MINUTES` (défaut `15`) et `RATE_LIMIT_AUTH_MAX` (défaut `10`),
+  en-têtes `RateLimit`/`RateLimit-Policy`, réponse `429 TOO_MANY_REQUESTS`.
+- **[DB]** Champ `User.emailVerified` (`Boolean`, défaut `false`) et migration Prisma dédiée.
+
+### Modifié
+
+- **[API]** La projection publique `User` inclut désormais le champ `emailVerified`.
+- **[Docs]** Documentation auth complétée (vérification d'email, renvoi de code, rate
+  limiting), référence des erreurs, validation, tests et README actualisés.
+
 ## [0.2.0] - 2026-12-21
 
 ### Ajouté
