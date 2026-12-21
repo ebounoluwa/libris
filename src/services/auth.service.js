@@ -51,3 +51,17 @@ exports.getCurrentUser = async (userId) => {
 
     return user;
 };
+
+/** Vérifie le refresh token puis émet une nouvelle paire de jetons. */
+exports.refreshSession = async (refreshToken) => {
+    const user = await helpers.resolveUserFromRefreshToken(refreshToken);
+
+    return helpers.issueSession(user);
+};
+
+/** Révoque toutes les sessions de l'utilisateur en incrémentant sa version de jetons. */
+exports.logoutUser = async ({ accessToken, refreshToken }) => {
+    const user = await helpers.resolveLogoutUser({ accessToken, refreshToken });
+
+    await repositories.incrementTokenVersion(user.id);
+};

@@ -1,5 +1,7 @@
 const services = require('../services');
 const utils = require('../utils');
+const helpers = require('../helpers');
+const config = require('../config');
 const { HTTP_STATUS } = require('../constants');
 
 /** Adaptation HTTP de l'inscription : lit la requête, appelle le service, répond. */
@@ -66,4 +68,32 @@ exports.getCurrentUser = async (req, res) => {
         message: 'Profil récupéré avec succès.',
         data: user,
     });
+};
+
+/** Adaptation HTTP du rafraîchissement : lit le cookie, fait tourner la session et repose le cookie. */
+exports.refresh = async (req, res) => {
+    const refreshToken = req.cookies?.[config.jwt.refreshCookieName];
+    const { accessToken, refreshToken: newRefreshToken, user } = await services.refreshSession(refreshToken);
+    utils.setRefreshCookie(res, newRefreshToken);
+
+    return res.status(HTTP_STATUS.OK).json({
+        success: true,
+        statusCode: HTTP_STATUS.OK,
+        message: 'Session rafraîchie avec succès.',
+        data: {
+            accessToken,
+            user,
+        },
+    });
+};
+
+/** Adaptation HTTP de la déconnexion : révoque les sessions, efface le cookie et répond 204. */
+exports.logout = async (req, res) => {
+    const accessToken = helpers.extractBearerToken(req.headers?.authorization);
+    const refreshToken = req.cookies?.[config.jwt.refreshCookieName];
+
+    await services.logoutUser({ accessToken, refreshToken });
+    utils.clearRefreshCookie(res);
+
+    return res.status(HTTP_STATUS.NO_CONTENT).end();
 };

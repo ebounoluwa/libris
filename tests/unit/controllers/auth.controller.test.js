@@ -182,4 +182,96 @@ describe('controllers/auth.controller', () => {
         // Assert
         await expect(promise).rejects.toBe(error);
     });
+
+    it('lit le cookie refresh, fait tourner la session et repose le cookie', async () => {
+        // Arrange
+        const user = buildUser({ emailVerified: true });
+        const session = { accessToken: 'new-access', refreshToken: 'new-refresh', user };
+        const refreshSession = jest.spyOn(services, 'refreshSession').mockResolvedValue(session);
+        const req = { cookies: { [config.jwt.refreshCookieName]: 'old-refresh' } };
+        const res = buildRes();
+
+        // Act
+        await controllers.refresh(req, res);
+
+        // Assert
+        expect(refreshSession).toHaveBeenCalledWith('old-refresh');
+        expect(res.cookie).toHaveBeenCalledWith(
+            config.jwt.refreshCookieName,
+            'new-refresh',
+            expect.objectContaining({ httpOnly: true, path: '/api/v1/auth' }),
+        );
+        expect(res.status).toHaveBeenCalledWith(200);
+        expect(res.json).toHaveBeenCalledWith({
+            success: true,
+            statusCode: 200,
+            message: 'Session rafraîchie avec succès.',
+            data: { accessToken: 'new-access', user },
+        });
+        expect(res.json.mock.calls[0][0].data).not.toHaveProperty('refreshToken');
+    });
+
+    it('transmet le cookie absent au service de rafraîchissement', async () => {
+        // Arrange
+        const error = new Error('unauthorized');
+        const refreshSession = jest.spyOn(services, 'refreshSession').mockRejectedValue(error);
+        const res = buildRes();
+
+        // Act
+        const promise = controllers.refresh({ cookies: {} }, res);
+
+        // Assert
+        await expect(promise).rejects.toBe(error);
+        expect(refreshSession).toHaveBeenCalledWith(undefined);
+        expect(res.cookie).not.toHaveBeenCalled();
+    });
+
+    it('révoque les sessions, efface le cookie refresh et répond 204', async () => {
+        // Arrange
+        const logoutUser = jest.spyOn(services, 'logoutUser').mockResolvedValue(undefined);
+        const req = {
+            headers: { authorization: 'Bearer access-jwt' },
+            cookies: { [config.jwt.refreshCookieName]: 'refresh-jwt' },
+        };
+        const res = buildRes();
+
+        // Act
+        await controllers.logout(req, res);
+
+        // Assert
+        expect(logoutUser).toHaveBeenCalledWith({ accessToken: 'access-jwt', refreshToken: 'refresh-jwt' });
+        expect(res.clearCookie).toHaveBeenCalledWith(
+            config.jwt.refreshCookieName,
+            expect.objectContaining({ httpOnly: true, path: '/api/v1/auth' }),
+        );
+        expect(res.status).toHaveBeenCalledWith(204);
+        expect(res.end).toHaveBeenCalledWith();
+    });
+
+    it('accepte une déconnexion avec le seul cookie refresh', async () => {
+        // Arrange
+        const logoutUser = jest.spyOn(services, 'logoutUser').mockResolvedValue(undefined);
+        const req = { headers: {}, cookies: { [config.jwt.refreshCookieName]: 'refresh-jwt' } };
+        const res = buildRes();
+
+        // Act
+        await controllers.logout(req, res);
+
+        // Assert
+        expect(logoutUser).toHaveBeenCalledWith({ accessToken: null, refreshToken: 'refresh-jwt' });
+    });
+
+    it('propage le rejet de la déconnexion sans effacer le cookie (Express 5)', async () => {
+        // Arrange
+        const error = new Error('unauthorized');
+        jest.spyOn(services, 'logoutUser').mockRejectedValue(error);
+        const res = buildRes();
+
+        // Act
+        const promise = controllers.logout({ headers: {}, cookies: {} }, res);
+
+        // Assert
+        await expect(promise).rejects.toBe(error);
+        expect(res.clearCookie).not.toHaveBeenCalled();
+    });
 });

@@ -43,6 +43,42 @@ describe('API intégration (Neon dev)', () => {
         return token ? req.set('Authorization', `Bearer ${token}`) : req;
     };
 
+    const extractRefreshCookie = (res) => {
+        const cookie = res.headers['set-cookie'].find((value) => value.startsWith(`${config.jwt.refreshCookieName}=`));
+
+        return cookie.split(';')[0];
+    };
+
+    const refresh = (cookie) => {
+        const req = request(app).post('/api/v1/auth/refresh');
+        return cookie ? req.set('Cookie', cookie) : req;
+    };
+
+    const logout = ({ accessToken, cookie } = {}) => {
+        const req = request(app).post('/api/v1/auth/logout');
+
+        if (accessToken) {
+            req.set('Authorization', `Bearer ${accessToken}`);
+        }
+
+        if (cookie) {
+            req.set('Cookie', cookie);
+        }
+
+        return req;
+    };
+
+    const establishSession = async (overrides = {}) => {
+        const user = await registerVerifiedUser(overrides);
+        const logged = await login({ email: user.email, password: 'secret123' });
+
+        return {
+            user,
+            accessToken: logged.body.data.accessToken,
+            refreshCookie: extractRefreshCookie(logged),
+        };
+    };
+
     beforeEach(() => {
         fakeProvider.reset();
     });
@@ -548,18 +584,142 @@ describe('API intégration (Neon dev)', () => {
         });
     });
 
+    describe('POST /api/v1/auth/refresh', () => {
+        it('fait tourner la session avec le cookie refresh valide (200)', async () => {
+            // Arrange
+            const session = await establishSession({ email: uniqueEmail('refresh') });
+
+            // Act
+            const res = await refresh(session.refreshCookie);
+
+            // Assert
+            expect(res.status).toBe(200);
+            expect(res.body).toMatchObject({
+                success: true,
+                statusCode: 200,
+                message: 'Session rafraîchie avec succès.',
+                data: {
+                    accessToken: expect.any(String),
+                    user: {
+                        id: session.user.id,
+                        email: session.user.email,
+                        role: 'LIBRARIAN',
+                        emailVerified: true,
+                    },
+                },
+            });
+            expect(res.body.data).not.toHaveProperty('refreshToken');
+            expect(res.body.data.user).not.toHaveProperty('passwordHash');
+            expect(jwt.verify(res.body.data.accessToken, config.jwt.accessSecret)).toMatchObject({
+                userId: session.user.id,
+                tokenVersion: 0,
+                type: 'access',
+            });
+
+            const rotatedCookie = res.headers['set-cookie'].find((cookie) =>
+                cookie.startsWith(`${config.jwt.refreshCookieName}=`),
+            );
+            expect(rotatedCookie).toContain('HttpOnly');
+            expect(rotatedCookie).toContain('Path=/api/v1/auth');
+        });
+
+        it('refuse un cookie absent ou invalide (401)', async () => {
+            // Act
+            const missing = await refresh();
+            const invalid = await refresh(`${config.jwt.refreshCookieName}=pas-un-jwt`);
+
+            // Assert
+            for (const res of [missing, invalid]) {
+                expect(res.status).toBe(401);
+                expect(res.body).toMatchObject({
+                    success: false,
+                    statusCode: 401,
+                    data: null,
+                });
+            }
+        });
+
+        it('refuse un refresh token révoqué après déconnexion (401)', async () => {
+            // Arrange
+            const session = await establishSession({ email: uniqueEmail('refresh') });
+            await logout({ accessToken: session.accessToken });
+
+            // Act
+            const res = await refresh(session.refreshCookie);
+
+            // Assert
+            expect(res.status).toBe(401);
+            expect(res.body).toMatchObject({ success: false, statusCode: 401 });
+        });
+    });
+
+    describe('POST /api/v1/auth/logout', () => {
+        it('révoque les sessions, efface le cookie et invalide les anciens jetons (204)', async () => {
+            // Arrange
+            const session = await establishSession({ email: uniqueEmail('logout') });
+
+            // Act
+            const res = await logout({ accessToken: session.accessToken, cookie: session.refreshCookie });
+            const meAfter = await getMe(session.accessToken);
+            const refreshAfter = await refresh(session.refreshCookie);
+
+            // Assert
+            expect(res.status).toBe(204);
+            expect(res.text).toBe('');
+
+            const clearedCookie = res.headers['set-cookie'].find((cookie) =>
+                cookie.startsWith(`${config.jwt.refreshCookieName}=`),
+            );
+            expect(clearedCookie).toContain(`${config.jwt.refreshCookieName}=;`);
+            expect(clearedCookie).toContain('Path=/api/v1/auth');
+            expect(clearedCookie).toContain('HttpOnly');
+
+            for (const rejected of [meAfter, refreshAfter]) {
+                expect(rejected.status).toBe(401);
+                expect(rejected.body).toMatchObject({ success: false, statusCode: 401 });
+            }
+
+            const user = await prisma.user.findUnique({ where: { email: session.user.email } });
+            expect(user.tokenVersion).toBe(1);
+        });
+
+        it('accepte une déconnexion avec le seul cookie refresh valide (204)', async () => {
+            // Arrange
+            const session = await establishSession({ email: uniqueEmail('logout') });
+
+            // Act
+            const res = await logout({ cookie: session.refreshCookie });
+
+            // Assert
+            expect(res.status).toBe(204);
+            const user = await prisma.user.findUnique({ where: { email: session.user.email } });
+            expect(user.tokenVersion).toBe(1);
+        });
+
+        it('refuse une déconnexion sans jeton valide (401)', async () => {
+            // Act
+            const res = await logout();
+
+            // Assert
+            expect(res.status).toBe(401);
+            expect(res.body).toMatchObject({ success: false, statusCode: 401 });
+        });
+    });
+
     describe('Rate limiting des routes publiques auth', () => {
-        it('expose les en-têtes de rate limiting sur inscription et routes OTP', async () => {
+        it('expose les en-têtes de rate limiting sur les routes publiques', async () => {
             // Act
             const responses = [
-                await register({ email: 'pas-un-email' }),
-                await verifyEmail({ email: 'pas-un-email', code: '12' }),
-                await resendOtp({ email: 'pas-un-email' }),
+                { res: await register({ email: 'pas-un-email' }), status: 400 },
+                { res: await verifyEmail({ email: 'pas-un-email', code: '12' }), status: 400 },
+                { res: await resendOtp({ email: 'pas-un-email' }), status: 400 },
+                { res: await login({ email: 'pas-un-email', password: '' }), status: 400 },
+                { res: await refresh(), status: 401 },
             ];
 
             // Assert
-            for (const res of responses) {
-                expect(res.status).toBe(400);
+            for (const { res, status } of responses) {
+                expect(res.status).toBe(status);
                 expect(res.headers['ratelimit-policy']).toEqual(expect.any(String));
                 expect(res.headers.ratelimit).toEqual(expect.any(String));
             }
