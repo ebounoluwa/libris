@@ -1,5 +1,6 @@
 const repositories = require("../repositories");
 const helpers = require("../helpers");
+const utils = require("../utils");
 const rules = require("../rules/auth.rules");
 const views = require("../views");
 const notifications = require("./notifications");
@@ -61,7 +62,7 @@ exports.getCurrentUser = async (userId) => {
 
 /** Vérifie le refresh token puis émet une nouvelle paire de jetons. */
 exports.refreshSession = async (refreshToken) => {
-  const payload = helpers.verifyRefreshToken(refreshToken);
+  const payload = utils.verifyRefreshToken(refreshToken);
   const user = await repositories.findUserById(
     payload.userId,
     views.USER_AUTH_VIEW,
