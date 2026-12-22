@@ -49,6 +49,8 @@ correspondante ; ce document présente l'impact par version.
 
 ### Modifié
 
+- **[API]** Déconnexion : `POST /api/v1/auth/logout` accepte de nouveau un access token
+  valide ou un cookie refresh valide (`204`), conformément à la documentation.
 - **[API]** Vérification de l'adresse email : un email inconnu renvoie désormais
   `401 UNAUTHORIZED` avec le message explicite `Utilisateur introuvable.` au lieu de
   `400 INVALID_OTP`.
