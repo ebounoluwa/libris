@@ -171,6 +171,33 @@ const decodeToken = (verifier, token) => {
 };
 
 /**
+ * Résout l'utilisateur d'une déconnexion depuis l'access token ou, à défaut, le refresh token.
+ */
+exports.resolveLogoutUser = async ({ accessToken, refreshToken }) => {
+  if (accessToken) {
+    try {
+      return await exports.resolveUserFromAccessToken(accessToken);
+    } catch (error) {
+      if (!(error instanceof errors.AppError)) {
+        throw error;
+      }
+    }
+  }
+
+  if (refreshToken) {
+    try {
+      return await exports.resolveUserFromRefreshToken(refreshToken);
+    } catch (error) {
+      if (!(error instanceof errors.AppError)) {
+        throw error;
+      }
+    }
+  }
+
+  rules.assertTokenValid(null);
+};
+
+/**
  * Vérifie un access token et charge l'utilisateur dont la version de jetons correspond.
  */
 exports.resolveUserFromAccessToken = async (token) => {

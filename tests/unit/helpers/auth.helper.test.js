@@ -533,3 +533,62 @@ describe("helpers/auth.helper — session et connexion", () => {
     });
   });
 });
+
+describe("helpers/auth.helper — déconnexion", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("préfère l'access token valide pour résoudre l'utilisateur", async () => {
+    // Arrange
+    const user = { id: "user-1", tokenVersion: 0 };
+    const verifyAccess = jest
+      .spyOn(utils, "verifyAccessToken")
+      .mockReturnValue({ userId: user.id, tokenVersion: 0 });
+    const verifyRefresh = jest.spyOn(utils, "verifyRefreshToken");
+    jest.spyOn(repositories, "findUserById").mockResolvedValue(user);
+
+    // Act
+    const result = await helpers.resolveLogoutUser({
+      accessToken: "access",
+      refreshToken: "refresh",
+    });
+
+    // Assert
+    expect(result).toBe(user);
+    expect(verifyAccess).toHaveBeenCalledWith("access");
+    expect(verifyRefresh).not.toHaveBeenCalled();
+  });
+
+  it("se rabat sur le cookie refresh si l'access token est invalide", async () => {
+    // Arrange
+    const user = { id: "user-1", tokenVersion: 0 };
+    jest.spyOn(utils, "verifyAccessToken").mockImplementation(() => {
+      throw new Error("invalid");
+    });
+    const verifyRefresh = jest
+      .spyOn(utils, "verifyRefreshToken")
+      .mockReturnValue({ userId: user.id, tokenVersion: 0 });
+    jest.spyOn(repositories, "findUserById").mockResolvedValue(user);
+
+    // Act
+    const result = await helpers.resolveLogoutUser({
+      accessToken: "invalid",
+      refreshToken: "refresh",
+    });
+
+    // Assert
+    expect(result).toBe(user);
+    expect(verifyRefresh).toHaveBeenCalledWith("refresh");
+  });
+
+  it("lève UNAUTHORIZED sans jeton valide", async () => {
+    // Act & Assert
+    await expect(
+      helpers.resolveLogoutUser({ accessToken: null, refreshToken: null }),
+    ).rejects.toMatchObject({
+      statusCode: 401,
+      errorCode: errors.ERROR_CODES.UNAUTHORIZED,
+    });
+  });
+});
