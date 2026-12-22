@@ -13,11 +13,12 @@
 
 1. Créer une branche depuis `develop` (ex. `feat/…`, `fix/…`, `docs/…`, `chore/…`, avec un nom court et descriptif de la tâche).
 2. Effectuer la tâche sur cette branche.
-3. Créer **un commit par tâche réalisée** (messages conventionnels de type `type(scope): description`), sans mélanger plusieurs tâches dans un même commit.
-4. Vérifier le formatage et relancer les tests avant de committer.
-5. **Pousser** la branche sur le remote (avec `-u` à la première publication) une fois les commits de la tâche effectués.
-6. Proposer l'intégration de la branche et **attendre la confirmation explicite** de l'utilisateur avant tout merge (voir la section suivante).
-7. Ne jamais merger, supprimer une branche ou créer un tag sans confirmation.
+3. Créer **des commits atomiques** : un commit par changement distinct et cohérent (messages conventionnels de type `type(scope): description`), sans mélanger plusieurs tâches ou changements de nature différente dans un même commit.
+4. **Ajouter systématiquement** `Co-authored-by: AI Assistant <ai@kiro.dev>` (ou un autre email choisi par l'agent) dans le corps de chaque commit pour tracer la contribution de l'IA.
+5. Vérifier le formatage et relancer les tests avant de committer.
+6. **Pousser** la branche sur le remote (avec `-u` à la première publication) une fois les commits de la tâche effectués.
+7. Proposer l'intégration de la branche et **attendre la confirmation explicite** de l'utilisateur avant tout merge (voir la section suivante).
+8. Ne jamais merger, supprimer une branche ou créer un tag sans confirmation.
 
 ---
 
