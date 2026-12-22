@@ -120,25 +120,33 @@ exports.extractBearerToken = (authorization) => {
 };
 
 /**
- * Vérifie un access token et renvoie son payload ; passe par la règle en cas de jeton invalide.
+ * Vérifie un access token et renvoie son payload ; retourne null si le jeton est invalide.
  */
 exports.verifyAccessToken = (token) => {
-  const payload = decodeToken(utils.verifyAccessToken, token);
+  if (!token) {
+    return null;
+  }
 
-  rules.assertTokenValid(payload);
-
-  return payload;
+  try {
+    return utils.verifyAccessToken(token);
+  } catch (error) {
+    return null;
+  }
 };
 
 /**
- * Vérifie un refresh token et renvoie son payload ; passe par la règle en cas de jeton invalide.
+ * Vérifie un refresh token et renvoie son payload ; retourne null si le jeton est invalide.
  */
 exports.verifyRefreshToken = (token) => {
-  const payload = decodeToken(utils.verifyRefreshToken, token);
+  if (!token) {
+    return null;
+  }
 
-  rules.assertTokenValid(payload);
-
-  return payload;
+  try {
+    return utils.verifyRefreshToken(token);
+  } catch (error) {
+    return null;
+  }
 };
 
 /**
@@ -155,23 +163,14 @@ exports.issueSession = (user) => {
   };
 };
 
-const decodeToken = (verifier, token) => {
-  if (!token) {
-    return null;
-  }
-
-  try {
-    return verifier(token);
-  } catch (error) {
-    return null;
-  }
-};
-
 /**
  * Vérifie un access token et charge l'utilisateur dont la version de jetons correspond.
  */
 exports.resolveUserFromAccessToken = async (token) => {
   const payload = exports.verifyAccessToken(token);
+
+  rules.assertTokenValid(payload);
+
   const user = await repositories.findUserById(
     payload.userId,
     views.USER_AUTH_VIEW,
@@ -188,6 +187,9 @@ exports.resolveUserFromAccessToken = async (token) => {
  */
 exports.resolveUserFromRefreshToken = async (token) => {
   const payload = exports.verifyRefreshToken(token);
+
+  rules.assertTokenValid(payload);
+
   const user = await repositories.findUserById(
     payload.userId,
     views.USER_AUTH_VIEW,
