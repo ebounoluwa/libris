@@ -5,7 +5,7 @@ describe("rules/auth.emailVerified.rule", () => {
   it("ne lève rien pour un utilisateur vérifié", () => {
     // Act & Assert
     expect(() =>
-      rules.assertEmailVerified({ emailVerified: true }),
+      rules.ensureEmailVerified({ emailVerified: true }),
     ).not.toThrow();
   });
 
@@ -14,7 +14,7 @@ describe("rules/auth.emailVerified.rule", () => {
     let thrown;
 
     try {
-      rules.assertEmailVerified({ emailVerified: false });
+      rules.ensureEmailVerified({ emailVerified: false });
     } catch (error) {
       thrown = error;
     }
@@ -27,7 +27,7 @@ describe("rules/auth.emailVerified.rule", () => {
 
   it("lève EMAIL_NOT_VERIFIED en l’absence d’utilisateur", () => {
     // Act & Assert
-    expect(() => rules.assertEmailVerified(null)).toThrow(
+    expect(() => rules.ensureEmailVerified(null)).toThrow(
       expect.objectContaining({
         errorCode: errors.ERROR_CODES.EMAIL_NOT_VERIFIED,
       }),

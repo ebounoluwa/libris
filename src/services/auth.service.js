@@ -44,8 +44,8 @@ exports.resendOtp = async (data) => {
 exports.loginUser = async ({ email, password }) => {
   const user = await repositories.findUserByEmail(email, views.USER_AUTH_VIEW);
 
-  await rules.assertCredentialsValid(user, password);
-  rules.assertEmailVerified(user);
+  await rules.ensureCredentialsValid(user, password);
+  rules.ensureEmailVerified(user);
 
   return helpers.issueSession(user);
 };
@@ -54,7 +54,7 @@ exports.loginUser = async ({ email, password }) => {
 exports.getCurrentUser = async (userId) => {
   const user = await repositories.findUserById(userId, views.USER_PUBLIC_VIEW);
 
-  rules.assertUserExists(user);
+  rules.ensureUserExists(user);
 
   return user;
 };
@@ -67,8 +67,8 @@ exports.refreshSession = async (refreshToken) => {
     views.USER_AUTH_VIEW,
   );
 
-  rules.assertUserExists(user);
-  rules.assertTokenVersionMatches(user, payload.tokenVersion);
+  rules.ensureUserExists(user);
+  rules.ensureTokenVersionMatches(user, payload.tokenVersion);
 
   return helpers.issueSession(user);
 };

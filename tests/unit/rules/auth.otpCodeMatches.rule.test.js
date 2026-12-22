@@ -4,7 +4,7 @@ const errors = require("../../../src/errors");
 describe("rules/auth.otpCodeMatches.rule", () => {
   it("ne lève rien si le code correspond au hash", () => {
     // Act & Assert
-    expect(() => rules.assertOtpCodeMatches(true)).not.toThrow();
+    expect(() => rules.ensureOtpCodeMatches(true)).not.toThrow();
   });
 
   it("lève INVALID_OTP si le code ne correspond pas au hash", () => {
@@ -12,7 +12,7 @@ describe("rules/auth.otpCodeMatches.rule", () => {
     let thrown;
 
     try {
-      rules.assertOtpCodeMatches(false);
+      rules.ensureOtpCodeMatches(false);
     } catch (error) {
       thrown = error;
     }

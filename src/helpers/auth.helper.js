@@ -12,7 +12,7 @@ exports.prepareRegistration = async ({ name, email, password }) => {
     email,
     views.USER_PUBLIC_VIEW,
   );
-  rules.assertEmailAvailable(existingUser);
+  rules.ensureEmailAvailable(existingUser);
 
   const passwordHash = await utils.hash(password);
 
@@ -57,8 +57,8 @@ exports.prepareEmailVerification = async ({ email, code }) => {
     ? await repositories.findLatestActiveOtpCode(user.id, "EMAIL_VERIFICATION")
     : null;
 
-  rules.assertOtpUsable(otpCode, config.otp.maxAttempts);
-  rules.assertOtpNotExpired(otpCode, now);
+  rules.ensureOtpUsable(otpCode, config.otp.maxAttempts);
+  rules.ensureOtpNotExpired(otpCode, now);
 
   const isCodeValid = await utils.verifyOtpCode(code, otpCode.codeHash);
 
@@ -66,8 +66,8 @@ exports.prepareEmailVerification = async ({ email, code }) => {
     // Chaque code erroné consomme une tentative avant de contrôler le quota.
     const attempts = await repositories.incrementOtpAttempts(otpCode.id);
 
-    rules.assertOtpAttemptsRemaining(attempts, config.otp.maxAttempts);
-    rules.assertOtpCodeMatches(isCodeValid);
+    rules.ensureOtpAttemptsRemaining(attempts, config.otp.maxAttempts);
+    rules.ensureOtpCodeMatches(isCodeValid);
   }
 
   return builders.buildEmailVerificationPayload({
@@ -169,15 +169,15 @@ exports.issueSession = (user) => {
 exports.resolveUserFromAccessToken = async (token) => {
   const payload = exports.verifyAccessToken(token);
 
-  rules.assertTokenValid(payload);
+  rules.ensureTokenValid(payload);
 
   const user = await repositories.findUserById(
     payload.userId,
     views.USER_AUTH_VIEW,
   );
 
-  rules.assertUserExists(user);
-  rules.assertTokenVersionMatches(user, payload.tokenVersion);
+  rules.ensureUserExists(user);
+  rules.ensureTokenVersionMatches(user, payload.tokenVersion);
 
   return user;
 };
@@ -188,15 +188,15 @@ exports.resolveUserFromAccessToken = async (token) => {
 exports.resolveUserFromRefreshToken = async (token) => {
   const payload = exports.verifyRefreshToken(token);
 
-  rules.assertTokenValid(payload);
+  rules.ensureTokenValid(payload);
 
   const user = await repositories.findUserById(
     payload.userId,
     views.USER_AUTH_VIEW,
   );
 
-  rules.assertUserExists(user);
-  rules.assertTokenVersionMatches(user, payload.tokenVersion);
+  rules.ensureUserExists(user);
+  rules.ensureTokenVersionMatches(user, payload.tokenVersion);
 
   return user;
 };
