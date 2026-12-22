@@ -103,53 +103,6 @@ exports.recreateEmailVerificationCode = async ({ email }) => {
 };
 
 /**
- * Extrait le jeton Bearer d'un en-tête Authorization ; renvoie `null` si absent ou mal formé.
- */
-exports.extractBearerToken = (authorization) => {
-  if (typeof authorization !== "string") {
-    return null;
-  }
-
-  const [scheme, token] = authorization.trim().split(/\s+/);
-
-  if (scheme?.toLowerCase() !== "bearer" || !token) {
-    return null;
-  }
-
-  return token;
-};
-
-/**
- * Vérifie un access token et renvoie son payload ; retourne null si le jeton est invalide.
- */
-exports.verifyAccessToken = (token) => {
-  if (!token) {
-    return null;
-  }
-
-  try {
-    return utils.verifyAccessToken(token);
-  } catch (error) {
-    return null;
-  }
-};
-
-/**
- * Vérifie un refresh token et renvoie son payload ; retourne null si le jeton est invalide.
- */
-exports.verifyRefreshToken = (token) => {
-  if (!token) {
-    return null;
-  }
-
-  try {
-    return utils.verifyRefreshToken(token);
-  } catch (error) {
-    return null;
-  }
-};
-
-/**
  * Émet une paire de jetons et prépare l'utilisateur public à renvoyer au client.
  */
 exports.issueSession = (user) => {
@@ -161,42 +114,4 @@ exports.issueSession = (user) => {
     refreshToken,
     user: publicUser,
   };
-};
-
-/**
- * Vérifie un access token et charge l'utilisateur dont la version de jetons correspond.
- */
-exports.resolveUserFromAccessToken = async (token) => {
-  const payload = exports.verifyAccessToken(token);
-
-  rules.ensureTokenValid(payload);
-
-  const user = await repositories.findUserById(
-    payload.userId,
-    views.USER_AUTH_VIEW,
-  );
-
-  rules.ensureUserExists(user);
-  rules.ensureTokenVersionMatches(user, payload.tokenVersion);
-
-  return user;
-};
-
-/**
- * Vérifie un refresh token et charge l'utilisateur dont la version de jetons correspond.
- */
-exports.resolveUserFromRefreshToken = async (token) => {
-  const payload = exports.verifyRefreshToken(token);
-
-  rules.ensureTokenValid(payload);
-
-  const user = await repositories.findUserById(
-    payload.userId,
-    views.USER_AUTH_VIEW,
-  );
-
-  rules.ensureUserExists(user);
-  rules.ensureTokenVersionMatches(user, payload.tokenVersion);
-
-  return user;
 };
