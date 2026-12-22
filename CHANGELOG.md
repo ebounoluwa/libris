@@ -44,6 +44,9 @@ correspondante ; ce document présente l'impact par version.
 
 ### Modifié
 
+- **[API]** Vérification de l'adresse email : un email inconnu renvoie désormais
+  `401 UNAUTHORIZED` avec le message explicite `Utilisateur introuvable.` au lieu de
+  `400 INVALID_OTP`.
 - **[API]** La projection publique `User` inclut désormais le champ `emailVerified`.
 - **[Docs]** Documentation auth complétée (connexion, profil courant, rafraîchissement,
   déconnexion, cookies/JWT, erreurs, seed), conventions API, validation, implémentation

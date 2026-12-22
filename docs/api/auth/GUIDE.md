@@ -79,7 +79,8 @@ curl -X POST http://localhost:3000/api/v1/auth/verify-email \
 
 **Réponse attendue (`200`)** : l'utilisateur avec `emailVerified: true` et le code est
 consommé. En cas de code incorrect, la tentative est comptée ; au-delà de
-`OTP_MAX_ATTEMPTS`, la réponse devient `429 OTP_MAX_ATTEMPTS_REACHED`.
+`OTP_MAX_ATTEMPTS`, la réponse devient `429 OTP_MAX_ATTEMPTS_REACHED`. Un email inconnu
+renvoie `401 UNAUTHORIZED` avec le message `Utilisateur introuvable.`.
 
 ---
 
