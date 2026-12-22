@@ -10,6 +10,34 @@ exports.findUserByEmail = (email, views) =>
     });
 
 /**
+ * Recherche un utilisateur par son identifiant, avec la projection fournie.
+ */
+exports.findUserById = (id, views) =>
+    prisma.user.findUnique({
+        where: { id },
+        select: views,
+    });
+
+/**
+ * Incrémente la version des jetons d'un utilisateur pour révoquer ses sessions.
+ */
+exports.incrementTokenVersion = async (id) => {
+    const { tokenVersion } = await prisma.user.update({
+        where: { id },
+        data: {
+            tokenVersion: {
+                increment: 1,
+            },
+        },
+        select: {
+            tokenVersion: true,
+        },
+    });
+
+    return tokenVersion;
+};
+
+/**
  * Crée un utilisateur, avec la projection fournie.
  */
 exports.createUser = (data, views) =>

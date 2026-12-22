@@ -1,5 +1,6 @@
 const repositories = require('../repositories');
 const helpers = require('../helpers');
+const rules = require('../rules');
 const views = require('../views');
 const notifications = require('./notifications');
 
@@ -31,4 +32,39 @@ exports.resendOtp = async (data) => {
 
     // Le notifier ignore null (email inconnu ou compte déjà vérifié).
     await notifications.notifyEmailVerificationCode(verification);
+};
+
+/** Vérifie les identifiants puis émet une nouvelle session. */
+exports.loginUser = async ({ email, password }) => {
+    const user = await repositories.findUserByEmail(email, views.USER_AUTH_VIEW);
+
+    await rules.assertCredentialsValid(user, password);
+    rules.assertEmailVerified(user);
+
+    return helpers.issueSession(user);
+};
+
+/** Charge la projection publique de l'utilisateur courant ou refuse la session. */
+exports.getCurrentUser = async (userId) => {
+    const user = await repositories.findUserById(userId, views.USER_PUBLIC_VIEW);
+
+    rules.assertUserExists(user);
+
+    return user;
+};
+
+/** Vérifie le refresh token puis émet une nouvelle paire de jetons. */
+exports.refreshSession = async (refreshToken) => {
+    const payload = helpers.verifyRefreshToken(refreshToken);
+    const user = await repositories.findUserById(payload.userId, views.USER_AUTH_VIEW);
+
+    rules.assertUserExists(user);
+    rules.assertTokenVersionMatches(user, payload.tokenVersion);
+
+    return helpers.issueSession(user);
+};
+
+/** Révoque toutes les sessions de l'utilisateur en incrémentant sa version de jetons. */
+exports.logoutUser = async (userId) => {
+    await repositories.incrementTokenVersion(userId);
 };

@@ -15,7 +15,7 @@ règles métier (quota, disponibilité, retards, amendes).
 
 Documentation détaillée de l'API dans [`docs/`](docs/README.md) :
 [domaine auth](docs/api/auth/README.md), [guide auth](docs/api/auth/GUIDE.md),
-[endpoints auth (inscription, vérification d'email, renvoi de code)](docs/api/auth/01-authentication.md),
+[endpoints auth (inscription, vérification d'email, sessions JWT)](docs/api/auth/01-authentication.md),
 [conventions](docs/api/conventions.md), [erreurs](docs/errors/reference-erreurs.md),
 [changelog](CHANGELOG.md).
 
@@ -53,6 +53,7 @@ cp .env.example .env      # renseigner DATABASE_URL, JWT_ACCESS_SECRET et JWT_RE
 docker compose up -d      # PostgreSQL local (optionnel si base distante type Neon)
 npm install               # génère aussi le client Prisma (postinstall)
 npm run db:migrate        # crée/applique la première migration
+npm run db:seed           # optionnel : crée le premier compte ADMIN vérifié
 npm run dev               # http://localhost:3000
 ```
 
@@ -71,6 +72,7 @@ Le serveur expose `GET /` (« API is running ») et monte l'API sous `/api/v1`.
 | `npm run db:migrate`       | Crée/applique une migration en développement |
 | `npm run db:deploy`        | Applique les migrations en attente           |
 | `npm run db:push`          | Pousse le schéma sans migration              |
+| `npm run db:seed`          | Crée le premier compte `ADMIN` vérifié       |
 | `npm run db:studio`        | Prisma Studio                                |
 | `npm test`                 | Suite complète Jest (`--runInBand`)          |
 | `npm run test:unit`        | Tests unitaires seuls (sans base ni réseau)  |
@@ -162,7 +164,10 @@ middlewares transverses et schéma Prisma.
 
 Le domaine `auth` couvre l'inscription (`POST /api/v1/auth/register`) avec hachage
 argon2, génération et envoi du code OTP, la vérification de l'adresse email
-(`POST /api/v1/auth/verify-email`) et le renvoi du code (`POST /api/v1/auth/resend-otp`),
-avec rate limiting sur les routes publiques. À venir : connexion et session JWT
-(`login`, `refresh`, `logout`, `me`) ; les autres domaines (`books`, `members`, `loans`)
+(`POST /api/v1/auth/verify-email`), le renvoi du code (`POST /api/v1/auth/resend-otp`),
+la connexion (`POST /api/v1/auth/login`), le profil courant (`GET /api/v1/auth/me`), le
+rafraîchissement de session (`POST /api/v1/auth/refresh`) et la déconnexion
+(`POST /api/v1/auth/logout`), avec rate limiting sur les routes publiques, access token
+Bearer et refresh token en cookie `httpOnly`. Un seed idempotent (`npm run db:seed`) crée
+le premier compte `ADMIN` vérifié. Les autres domaines (`books`, `members`, `loans`)
 restent à implémenter.

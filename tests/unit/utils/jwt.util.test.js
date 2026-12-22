@@ -46,4 +46,38 @@ describe('utils/jwt.util', () => {
         expect(() => jwt.verify(refreshToken, config.jwt.accessSecret)).toThrow();
         expect(jwt.verify(refreshToken, config.jwt.refreshSecret).userId).toBe(user.id);
     });
+
+    it('vérifie un access token et refuse un refresh token', () => {
+        // Arrange
+        const user = buildUser();
+        const { accessToken, refreshToken } = jwtUtil.generateAuthTokens(user);
+
+        // Act
+        const payload = jwtUtil.verifyAccessToken(accessToken);
+
+        // Assert
+        expect(payload).toMatchObject({ userId: user.id, type: 'access' });
+        expect(() => jwtUtil.verifyAccessToken(refreshToken)).toThrow();
+    });
+
+    it('vérifie un refresh token et refuse un access token', () => {
+        // Arrange
+        const user = buildUser();
+        const { accessToken, refreshToken } = jwtUtil.generateAuthTokens(user);
+
+        // Act
+        const payload = jwtUtil.verifyRefreshToken(refreshToken);
+
+        // Assert
+        expect(payload).toMatchObject({ userId: user.id, type: 'refresh' });
+        expect(() => jwtUtil.verifyRefreshToken(accessToken)).toThrow();
+    });
+
+    it('refuse un jeton dont le type ne correspond pas au secret utilisé', () => {
+        // Arrange
+        const wrongTypeToken = jwt.sign({ userId: 'user-1', type: 'refresh' }, config.jwt.accessSecret);
+
+        // Act & Assert
+        expect(() => jwtUtil.verifyAccessToken(wrongTypeToken)).toThrow(/Type de jeton invalide/);
+    });
 });
