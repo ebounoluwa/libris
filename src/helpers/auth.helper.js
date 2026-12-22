@@ -14,7 +14,7 @@ exports.prepareRegistration = async ({ name, email, password }) => {
   );
   rules.ensureEmailAvailable(existingUser);
 
-  const passwordHash = await utils.hash(password);
+  const passwordHash = await utils.hashPassword(password);
 
   return builders.buildUserCreatePayload({ name, email, passwordHash });
 };
@@ -116,7 +116,7 @@ const toPublicUser = (user) => {
  */
 exports.createSession = async (userId) => {
   const sessionId = utils.generateUuid();
-  const sessionIdHash = utils.hashSha256(sessionId);
+  const sessionIdHash = utils.hashInSha(sessionId);
   const expiresAt = utils.addDuration(new Date(), config.session.expiresIn);
 
   const payload = builders.buildSessionData({
@@ -163,7 +163,7 @@ exports.issueAccessToken = (user, sessionId) => {
  */
 exports.findActiveSession = async (sessionId) => {
   const sessionIdHash =
-    typeof sessionId === "string" ? utils.hashSha256(sessionId) : null;
+    typeof sessionId === "string" ? utils.hashInSha(sessionId) : null;
   const userSession = sessionIdHash
     ? await repositories.findSessionBySessionId(sessionIdHash)
     : null;

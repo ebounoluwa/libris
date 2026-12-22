@@ -1,5 +1,5 @@
 const config = require("../config");
-const { durationToMilliseconds } = require("./date.util");
+const { getDurationInMs } = require("./date.util");
 
 const COOKIE_PATH = "/api/v1/auth";
 
@@ -15,7 +15,7 @@ const getBaseCookieOptions = () => ({
  */
 exports.buildRefreshCookieOptions = () => ({
   ...getBaseCookieOptions(),
-  maxAge: durationToMilliseconds(config.jwt.refreshExpiresIn),
+  maxAge: getDurationInMs(config.jwt.refreshExpiresIn),
 });
 
 /**
