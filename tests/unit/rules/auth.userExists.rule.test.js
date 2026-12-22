@@ -4,7 +4,7 @@ const errors = require("../../../src/errors");
 describe("rules/auth.userExists.rule", () => {
   it("ne lève rien quand l’utilisateur existe", () => {
     // Act & Assert
-    expect(() => rules.assertUserExists({ id: "user-1" })).not.toThrow();
+    expect(() => rules.ensureUserExists({ id: "user-1" })).not.toThrow();
   });
 
   it("lève UNAUTHORIZED quand l’utilisateur est introuvable", () => {
@@ -12,7 +12,7 @@ describe("rules/auth.userExists.rule", () => {
     let thrown;
 
     try {
-      rules.assertUserExists(null);
+      rules.ensureUserExists(null);
     } catch (error) {
       thrown = error;
     }

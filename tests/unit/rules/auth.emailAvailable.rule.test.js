@@ -4,7 +4,7 @@ const errors = require("../../../src/errors");
 describe("rules/auth.emailAvailable.rule", () => {
   it("ne lève rien si aucun utilisateur ne correspond", () => {
     // Act & Assert
-    expect(() => rules.assertEmailAvailable(null)).not.toThrow();
+    expect(() => rules.ensureEmailAvailable(null)).not.toThrow();
   });
 
   it("lève une AppError 409 si l’email est déjà utilisé", () => {
@@ -15,7 +15,7 @@ describe("rules/auth.emailAvailable.rule", () => {
     let thrown;
 
     try {
-      rules.assertEmailAvailable(existingUser);
+      rules.ensureEmailAvailable(existingUser);
     } catch (error) {
       thrown = error;
     }

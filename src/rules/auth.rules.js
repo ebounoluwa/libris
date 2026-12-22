@@ -9,7 +9,7 @@ const utils = require("../utils");
  */
 
 /** Lève une erreur si l'email est déjà utilisé. */
-exports.assertEmailAvailable = (existingUser) => {
+exports.ensureEmailAvailable = (existingUser) => {
   if (existingUser) {
     throw errors.emailAlreadyExistsError();
   }
@@ -18,7 +18,7 @@ exports.assertEmailAvailable = (existingUser) => {
 /**
  * Lève une erreur si l'adresse email de l'utilisateur n'a pas encore été vérifiée.
  */
-exports.assertEmailVerified = (user) => {
+exports.ensureEmailVerified = (user) => {
   if (!user?.emailVerified) {
     throw errors.emailNotVerifiedError();
   }
@@ -27,7 +27,7 @@ exports.assertEmailVerified = (user) => {
 /**
  * Lève une erreur si l'utilisateur est inconnu ou si le mot de passe ne correspond pas.
  */
-exports.assertCredentialsValid = async (user, password) => {
+exports.ensureCredentialsValid = async (user, password) => {
   const isPasswordValid = user
     ? await utils.verifyPassword(password, user.passwordHash)
     : false;
@@ -39,7 +39,7 @@ exports.assertCredentialsValid = async (user, password) => {
 /**
  * Lève une erreur si le jeton n'a pas pu être décodé et validé.
  */
-exports.assertTokenValid = (tokenPayload) => {
+exports.ensureTokenValid = (tokenPayload) => {
   if (!tokenPayload) {
     throw errors.unauthorizedError();
   }
@@ -48,7 +48,7 @@ exports.assertTokenValid = (tokenPayload) => {
 /**
  * Lève une erreur si la version de jetons de l'utilisateur ne correspond plus à celle du jeton.
  */
-exports.assertTokenVersionMatches = (user, tokenVersion) => {
+exports.ensureTokenVersionMatches = (user, tokenVersion) => {
   if (!user || user.tokenVersion !== tokenVersion) {
     throw errors.unauthorizedError();
   }
@@ -57,7 +57,7 @@ exports.assertTokenVersionMatches = (user, tokenVersion) => {
 /**
  * Lève une erreur si l'utilisateur attendu est introuvable.
  */
-exports.assertUserExists = (user) => {
+exports.ensureUserExists = (user) => {
   if (!user) {
     throw errors.unauthorizedError();
   }
@@ -66,7 +66,7 @@ exports.assertUserExists = (user) => {
 /**
  * Lève une erreur si le code OTP est absent, déjà consommé ou sans tentative restante.
  */
-exports.assertOtpUsable = (otpCode, maxAttempts) => {
+exports.ensureOtpUsable = (otpCode, maxAttempts) => {
   if (!otpCode || otpCode.consumedAt) {
     throw errors.invalidOtpError();
   }
@@ -78,7 +78,7 @@ exports.assertOtpUsable = (otpCode, maxAttempts) => {
 /**
  * Lève une erreur si la date d'expiration du code OTP est atteinte ou dépassée.
  */
-exports.assertOtpNotExpired = (otpCode, now) => {
+exports.ensureOtpNotExpired = (otpCode, now) => {
   if (otpCode.expiresAt.getTime() <= now.getTime()) {
     throw errors.otpExpiredError();
   }
@@ -87,7 +87,7 @@ exports.assertOtpNotExpired = (otpCode, now) => {
 /**
  * Lève une erreur si le nombre maximal de tentatives de vérification est atteint.
  */
-exports.assertOtpAttemptsRemaining = (attempts, maxAttempts) => {
+exports.ensureOtpAttemptsRemaining = (attempts, maxAttempts) => {
   if (attempts >= maxAttempts) {
     throw errors.otpMaxAttemptsReachedError();
   }
@@ -96,7 +96,7 @@ exports.assertOtpAttemptsRemaining = (attempts, maxAttempts) => {
 /**
  * Lève une erreur si le code OTP fourni ne correspond pas au hash stocké.
  */
-exports.assertOtpCodeMatches = (isCodeValid) => {
+exports.ensureOtpCodeMatches = (isCodeValid) => {
   if (!isCodeValid) {
     throw errors.invalidOtpError();
   }
