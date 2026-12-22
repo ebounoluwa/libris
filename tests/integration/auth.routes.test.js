@@ -81,7 +81,7 @@ describe("API intégration (Neon dev)", () => {
 
   const establishSession = async (overrides = {}) => {
     const user = await registerVerifiedUser(overrides);
-    const logged = await login({ email: user.email, password: "secret123" });
+    const logged = await login({ email: user.email, password: "Secret123!" });
 
     return {
       user,
@@ -192,6 +192,20 @@ describe("API intégration (Neon dev)", () => {
     // Assert
     expect(res.status).toBe(409);
     expect(res.body).toMatchObject({ success: false, statusCode: 409 });
+  });
+
+  it("refuse un mot de passe sans complexité suffisante (400)", async () => {
+    // Act
+    const res = await register({ email: uniqueEmail(), password: "secret123" });
+
+    // Assert
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({
+      success: false,
+      statusCode: 400,
+      message:
+        "Le mot de passe doit contenir au moins une majuscule, une minuscule, un chiffre et un caractère spécial.",
+    });
   });
 
   it("refuse un payload invalide (400)", async () => {
@@ -475,7 +489,7 @@ describe("API intégration (Neon dev)", () => {
       fakeProvider.reset();
 
       // Act
-      const res = await login({ email: user.email, password: "secret123" });
+      const res = await login({ email: user.email, password: "Secret123!" });
 
       // Assert
       expect(res.status).toBe(200);
@@ -521,7 +535,7 @@ describe("API intégration (Neon dev)", () => {
       // Act
       const unknown = await login({
         email: uniqueEmail("unknown"),
-        password: "secret123",
+        password: "Secret123!",
       });
       const wrongPassword = await login({
         email: user.email,
@@ -547,7 +561,7 @@ describe("API intégration (Neon dev)", () => {
       createdIds.push(registered.body.data.id);
 
       // Act
-      const res = await login({ email, password: "secret123" });
+      const res = await login({ email, password: "Secret123!" });
 
       // Assert
       expect(res.status).toBe(403);
@@ -573,7 +587,7 @@ describe("API intégration (Neon dev)", () => {
     it("renvoie l’utilisateur public avec un access token valide (200)", async () => {
       // Arrange
       const user = await registerVerifiedUser({ email: uniqueEmail("me") });
-      const logged = await login({ email: user.email, password: "secret123" });
+      const logged = await login({ email: user.email, password: "Secret123!" });
 
       // Act
       const res = await getMe(logged.body.data.accessToken);
