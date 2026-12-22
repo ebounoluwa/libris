@@ -1,9 +1,13 @@
-const { escapeHtml } = require('../../../utils');
+const { escapeHtml } = require("../../../utils");
 
 /**
  * Fournit le squelette HTML commun des emails.
  */
-exports.layout = ({ title, children, titleColor = '#111827' }) => `<!DOCTYPE html>
+exports.layout = ({
+  title,
+  children,
+  titleColor = "#111827",
+}) => `<!DOCTYPE html>
 <html lang="fr">
     <head>
         <meta charset="UTF-8" />

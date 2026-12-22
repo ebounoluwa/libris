@@ -12,7 +12,7 @@ exports.prepareRegistration = async ({ name, email, password }) => {
     email,
     views.USER_PUBLIC_VIEW,
   );
-  rules.assertEmailAvailable(existingUser);
+  rules.ensureEmailAvailable(existingUser);
 
   const passwordHash = await utils.hash(password);
 
@@ -53,15 +53,15 @@ exports.prepareEmailVerification = async ({ email, code }) => {
     email,
     views.USER_PUBLIC_VIEW,
   );
-  rules.assertUserExists(user, "Utilisateur introuvable.");
+  rules.ensureUserExists(user, "Utilisateur introuvable.");
 
   const otpCode = await repositories.findLatestActiveOtpCode(
     user.id,
     "EMAIL_VERIFICATION",
   );
 
-  rules.assertOtpUsable(otpCode, config.otp.maxAttempts);
-  rules.assertOtpNotExpired(otpCode, now);
+  rules.ensureOtpUsable(otpCode, config.otp.maxAttempts);
+  rules.ensureOtpNotExpired(otpCode, now);
 
   const isCodeValid = await utils.verifyOtpCode(code, otpCode.codeHash);
 
@@ -69,8 +69,8 @@ exports.prepareEmailVerification = async ({ email, code }) => {
     // Chaque code erroné consomme une tentative avant de contrôler le quota.
     const attempts = await repositories.incrementOtpAttempts(otpCode.id);
 
-    rules.assertOtpAttemptsRemaining(attempts, config.otp.maxAttempts);
-    rules.assertOtpCodeMatches(isCodeValid);
+    rules.ensureOtpAttemptsRemaining(attempts, config.otp.maxAttempts);
+    rules.ensureOtpCodeMatches(isCodeValid);
   }
 
   return builders.buildEmailVerificationPayload({
@@ -105,78 +105,105 @@ exports.recreateEmailVerificationCode = async ({ email }) => {
   return { user, ...verification };
 };
 
-/**
- * Extrait le jeton Bearer d'un en-tête Authorization ; renvoie `null` si absent ou mal formé.
- */
-exports.extractBearerToken = (authorization) => {
-  if (typeof authorization !== "string") {
-    return null;
-  }
-
-  const [scheme, token] = authorization.trim().split(/\s+/);
-
-  if (scheme?.toLowerCase() !== "bearer" || !token) {
-    return null;
-  }
-
-  return token;
-};
-
-/**
- * Vérifie un access token et renvoie son payload ; passe par la règle en cas de jeton invalide.
- */
-exports.verifyAccessToken = (token) => {
-  const payload = decodeToken(utils.verifyAccessToken, token);
-
-  rules.assertTokenValid(payload);
-
-  return payload;
-};
-
-/**
- * Vérifie un refresh token et renvoie son payload ; passe par la règle en cas de jeton invalide.
- */
-exports.verifyRefreshToken = (token) => {
-  const payload = decodeToken(utils.verifyRefreshToken, token);
-
-  rules.assertTokenValid(payload);
-
-  return payload;
-};
-
-/**
- * Émet une paire de jetons et prépare l'utilisateur public à renvoyer au client.
- */
-exports.issueSession = (user) => {
-  const { accessToken, refreshToken } = utils.generateAuthTokens(user);
+const toPublicUser = (user) => {
   const { passwordHash, tokenVersion, ...publicUser } = user;
+
+  return publicUser;
+};
+
+/**
+ * Crée une session persistée pour l'utilisateur et renvoie son identifiant en clair.
+ */
+exports.createSession = async (userId) => {
+  const sessionId = utils.generateUuid();
+  const sessionIdHash = utils.hashSha256(sessionId);
+  const expiresAt = utils.addDuration(new Date(), config.session.expiresIn);
+
+  const payload = builders.buildSessionData({
+    sessionIdHash,
+    userId,
+    expiresAt,
+  });
+
+  await repositories.createUserSession(payload);
+
+  return sessionId;
+};
+
+/**
+ * Émet une paire de jetons pour la session et prépare l'utilisateur public.
+ */
+exports.issueSession = (user, sessionId) => {
+  const { accessToken, refreshToken } = utils.generateAuthTokens(
+    user,
+    sessionId,
+  );
 
   return {
     accessToken,
     refreshToken,
-    user: publicUser,
+    user: toPublicUser(user),
   };
 };
 
-const decodeToken = (verifier, token) => {
-  if (!token) {
-    return null;
-  }
+/**
+ * Émet uniquement un access token pour une session existante et prépare l'utilisateur public.
+ */
+exports.issueAccessToken = (user, sessionId) => {
+  const accessToken = utils.generateAccessToken(user, sessionId);
 
-  try {
-    return verifier(token);
-  } catch (error) {
-    return null;
-  }
+  return {
+    accessToken,
+    user: toPublicUser(user),
+  };
 };
 
 /**
- * Résout l'utilisateur d'une déconnexion depuis l'access token ou, à défaut, le refresh token.
+ * Retrouve une session par son identifiant en clair et vérifie qu'elle est active.
+ */
+exports.findActiveSession = async (sessionId) => {
+  const sessionIdHash =
+    typeof sessionId === "string" ? utils.hashSha256(sessionId) : null;
+  const userSession = sessionIdHash
+    ? await repositories.findSessionBySessionId(sessionIdHash)
+    : null;
+
+  rules.ensureSessionExists(userSession);
+  rules.ensureSessionIsValid(userSession);
+
+  return userSession;
+};
+
+const resolveTokenSession = async (verifier, token) => {
+  let payload = null;
+
+  if (token) {
+    try {
+      payload = verifier(token);
+    } catch {
+      payload = null;
+    }
+  }
+
+  rules.ensureTokenValid(payload);
+
+  const user = await repositories.findUserById(
+    payload.userId,
+    views.USER_SESSION_VIEW,
+  );
+  rules.ensureUserExists(user);
+  rules.ensureTokenVersionMatches(user, payload.tokenVersion);
+
+  return exports.findActiveSession(payload.sessionId);
+};
+
+/**
+ * Résout la session active associée à l'access token ou, à défaut, au refresh token.
  */
 exports.resolveLogoutUser = async ({ accessToken, refreshToken }) => {
   if (accessToken) {
     try {
-      return await exports.resolveUserFromAccessToken(accessToken);
+      return await resolveTokenSession(utils.verifyAccessToken, accessToken);
     } catch (error) {
       if (!(error instanceof errors.AppError)) {
         throw error;
@@ -186,7 +213,7 @@ exports.resolveLogoutUser = async ({ accessToken, refreshToken }) => {
 
   if (refreshToken) {
     try {
-      return await exports.resolveUserFromRefreshToken(refreshToken);
+      return await resolveTokenSession(utils.verifyRefreshToken, refreshToken);
     } catch (error) {
       if (!(error instanceof errors.AppError)) {
         throw error;
@@ -194,37 +221,5 @@ exports.resolveLogoutUser = async ({ accessToken, refreshToken }) => {
     }
   }
 
-  rules.assertTokenValid(null);
-};
-
-/**
- * Vérifie un access token et charge l'utilisateur dont la version de jetons correspond.
- */
-exports.resolveUserFromAccessToken = async (token) => {
-  const payload = exports.verifyAccessToken(token);
-  const user = await repositories.findUserById(
-    payload.userId,
-    views.USER_AUTH_VIEW,
-  );
-
-  rules.assertUserExists(user);
-  rules.assertTokenVersionMatches(user, payload.tokenVersion);
-
-  return user;
-};
-
-/**
- * Vérifie un refresh token et charge l'utilisateur dont la version de jetons correspond.
- */
-exports.resolveUserFromRefreshToken = async (token) => {
-  const payload = exports.verifyRefreshToken(token);
-  const user = await repositories.findUserById(
-    payload.userId,
-    views.USER_AUTH_VIEW,
-  );
-
-  rules.assertUserExists(user);
-  rules.assertTokenVersionMatches(user, payload.tokenVersion);
-
-  return user;
+  throw errors.unauthorizedError();
 };

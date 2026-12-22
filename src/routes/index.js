@@ -1,4 +1,4 @@
-const express = require('express');
+const express = require("express");
 
 /**
  * Routeur racine de l'API.
@@ -14,6 +14,6 @@ const express = require('express');
 const router = express.Router();
 
 // Routes du domaine auth, montées sous /api/v1/auth par app.js.
-router.use('/auth', require('./auth.routes'));
+router.use("/auth", require("./auth.routes"));
 
 module.exports = router;

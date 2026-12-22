@@ -14,6 +14,7 @@
 - Les variables `OTP_*` et `RATE_LIMIT_*` (défauts : code à 6 chiffres, 5 tentatives, TTL
   10 minutes, 10 requêtes / 15 minutes par IP)
 - `REFRESH_COOKIE_NAME` (défaut `refreshToken`) pour le cookie `httpOnly` du refresh token
+- `SESSION_EXPIRES_IN` (défaut `12h`) pour la durée de validité de la session persistée
 
 ---
 
@@ -131,7 +132,8 @@ curl -i -X POST http://localhost:3000/api/v1/auth/login \
 **Réponse attendue (`200`)** : l'access token dans `data.accessToken` et l'utilisateur
 public dans `data.user`. Le refresh token n'apparaît pas dans le corps : il est posé dans
 le cookie `httpOnly` `REFRESH_COOKIE_NAME` (par défaut `refreshToken`), avec
-`Path=/api/v1/auth`, `SameSite=Lax`, et `Secure` en production. Un compte non vérifié est
+`Path=/api/v1/auth`, `SameSite=Lax`, et `Secure` en production. Une session `UserSession`
+est créée et son `sessionId` est inclus dans les deux jetons. Un compte non vérifié est
 refusé avec `403 EMAIL_NOT_VERIFIED` ; un email inconnu et un mot de passe incorrect
 renvoient la même erreur `401 INVALID_CREDENTIALS`.
 
@@ -145,21 +147,26 @@ curl http://localhost:3000/api/v1/auth/me \
 ```
 
 **Réponse attendue (`200`)** : la projection publique de l'utilisateur, sans
-`passwordHash` ni `tokenVersion`. Sans access token valide : `401 UNAUTHORIZED`.
+`passwordHash` ni `tokenVersion`. L'utilisateur et la session persistée doivent être
+actifs ; sinon la route renvoie `401` (`TOKEN_INVALID_OR_EXPIRED`, `UNAUTHORIZED`,
+`TOKEN_VERSION_MISMATCH`, `SESSION_NOT_FOUND`, `SESSION_EXPIRED` ou `SESSION_REVOKED`).
 
 ---
 
 ## Rafraîchir la session
 
-Le refresh token est lu dans le cookie posé par `login` (ou par le précédent `refresh`).
+Le refresh token est lu dans le cookie posé par `login` ; `refresh` ne le remplace pas.
 
 ```bash
 curl -i -c cookies.txt -b cookies.txt \
   -X POST http://localhost:3000/api/v1/auth/refresh
 ```
 
-**Réponse attendue (`200`)** : un nouvel access token et un nouveau cookie refresh
-(rotation). Un cookie absent, invalide ou révoqué produit `401 UNAUTHORIZED`.
+**Réponse attendue (`200`)** : un nouvel access token portant le même `sessionId` et
+l'utilisateur public, sans nouveau cookie (`Set-Cookie` absent). La session et son
+expiration ne sont pas prolongées. Un cookie absent ou invalide produit `401 UNAUTHORIZED` ;
+une session absente, expirée ou révoquée produit `401 SESSION_NOT_FOUND`,
+`SESSION_EXPIRED` ou `SESSION_REVOKED`.
 
 ---
 
@@ -175,9 +182,10 @@ curl -i -X POST http://localhost:3000/api/v1/auth/logout \
 curl -i -b cookies.txt -X POST http://localhost:3000/api/v1/auth/logout
 ```
 
-**Réponse attendue (`204`)** sans corps, avec effacement du cookie refresh. La
-`tokenVersion` de l'utilisateur est incrémentée : tous les access et refresh tokens déjà
-émis deviennent invalides (`401`). Sans jeton valide : `401 UNAUTHORIZED`.
+**Réponse attendue (`204`)** sans corps, avec effacement du cookie refresh. La session
+courante est révoquée (`revokedAt`) : ses access et refresh tokens sont refusés (`401
+SESSION_REVOKED`), sans incrémenter `User.tokenVersion`. Les autres sessions actives de
+l'utilisateur restent valides. Sans jeton valide ou session active : `401 UNAUTHORIZED`.
 
 ---
 
@@ -226,8 +234,14 @@ dépassement produit `429 TOO_MANY_REQUESTS`. En test, `.env.test.example` posit
 | Tentatives maximales atteintes          | `429 OTP_MAX_ATTEMPTS_REACHED` |
 | Email inconnu ou mot de passe incorrect | `401 INVALID_CREDENTIALS`      |
 | Email non vérifié à la connexion        | `403 EMAIL_NOT_VERIFIED`       |
-| Jeton absent, invalide ou révoqué       | `401 UNAUTHORIZED`             |
-| Jeton expiré                            | `401 UNAUTHORIZED`             |
+| Jeton absent, invalide ou incomplet     | `401 TOKEN_INVALID_OR_EXPIRED` |
+| Jeton expiré                            | `401 TOKEN_INVALID_OR_EXPIRED` |
+| Type de jeton incorrect                 | `401 INVALID_TOKEN_TYPE`       |
+| Version de jetons obsolète              | `401 TOKEN_VERSION_MISMATCH`   |
+| Session introuvable                     | `401 SESSION_NOT_FOUND`        |
+| Session expirée                         | `401 SESSION_EXPIRED`          |
+| Session révoquée                        | `401 SESSION_REVOKED`          |
+| Utilisateur introuvable                 | `401 UNAUTHORIZED`             |
 | Rôle non autorisé                       | `403 FORBIDDEN`                |
 | Trop de requêtes (rate limiting)        | `429 TOO_MANY_REQUESTS`        |
 
@@ -266,4 +280,4 @@ request(app)
 
 ---
 
-**Dernière mise à jour** : 21 décembre 2026
+**Dernière mise à jour** : 22 décembre 2026

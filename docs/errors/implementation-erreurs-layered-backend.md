@@ -41,22 +41,22 @@ src/
 
 ## 3. Rôle des fichiers
 
-| Fichier                                     | Rôle unique                                                                                                                                                                                |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `constants/httpStatus.constant.js`          | Exposer les statuts HTTP nommés (`BAD_REQUEST`, `NOT_FOUND`…).                                                                                                                             |
-| `errors/appError.error.js`                  | Classe de base `AppError` (`statusCode`, `errorCode`, `isOperational`).                                                                                                                    |
-| `errors/errorFactory.error.js`              | Fonction `createError()` qui instancie une `AppError`.                                                                                                                                     |
-| `errors/codes/common.error.codes.js`        | Codes transverses (`VALIDATION_ERROR`, `RESOURCE_NOT_FOUND`…).                                                                                                                             |
-| `errors/codes/auth.error.codes.js`          | Codes propres au domaine auth (`EMAIL_ALREADY_EXISTS`, `INVALID_OTP`, `OTP_EXPIRED`, `OTP_MAX_ATTEMPTS_REACHED`, `INVALID_CREDENTIALS`, `EMAIL_NOT_VERIFIED`).                             |
-| `errors/codes/index.js`                     | Barrel : agrège les codes de tous les domaines.                                                                                                                                            |
-| `errors/domains/common.errors.js`           | Fabriques transverses (`validationError()`, `resourceNotFoundError()`…).                                                                                                                   |
-| `errors/domains/auth.errors.js`             | Fabriques du domaine auth (`emailAlreadyExistsError()`, `invalidOtpError()`, `otpExpiredError()`, `otpMaxAttemptsReachedError()`, `invalidCredentialsError()`, `emailNotVerifiedError()`). |
-| `errors/domains/index.js`                   | Barrel : agrège les fabriques de tous les domaines.                                                                                                                                        |
-| `errors/index.js`                           | Point d'entrée : `AppError`, `ERROR_CODES` et fabriques.                                                                                                                                   |
-| `middlewares/errorNormalizer.middleware.js` | Convertit Prisma/JWT en `AppError`. Ne répond jamais.                                                                                                                                      |
-| `middlewares/errorHandler.middleware.js`    | Produit la réponse JSON finale et journalise.                                                                                                                                              |
-| `middlewares/notFound.middleware.js`        | Transforme une route inconnue en `AppError` 404.                                                                                                                                           |
-| `middlewares/rateLimit.middleware.js`       | Limite le débit par IP et transmet `tooManyRequestsError()` (`429`).                                                                                                                       |
+| Fichier                                     | Rôle unique                                                                                                                                                                                                                    |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `constants/httpStatus.constant.js`          | Exposer les statuts HTTP nommés (`BAD_REQUEST`, `NOT_FOUND`…).                                                                                                                                                                 |
+| `errors/appError.error.js`                  | Classe de base `AppError` (`statusCode`, `errorCode`, `isOperational`).                                                                                                                                                        |
+| `errors/errorFactory.error.js`              | Fonction `createError()` qui instancie une `AppError`.                                                                                                                                                                         |
+| `errors/codes/common.error.codes.js`        | Codes transverses (`VALIDATION_ERROR`, `RESOURCE_NOT_FOUND`…).                                                                                                                                                                 |
+| `errors/codes/auth.error.codes.js`          | Codes propres au domaine auth (`EMAIL_ALREADY_EXISTS`, `INVALID_OTP`, `OTP_EXPIRED`, `OTP_MAX_ATTEMPTS_REACHED`, `INVALID_CREDENTIALS`, `EMAIL_NOT_VERIFIED`, `TOKEN_*`, `SESSION_*`).                                         |
+| `errors/codes/index.js`                     | Barrel : agrège les codes de tous les domaines.                                                                                                                                                                                |
+| `errors/domains/common.errors.js`           | Fabriques transverses (`validationError()`, `resourceNotFoundError()`…).                                                                                                                                                       |
+| `errors/domains/auth.errors.js`             | Fabriques du domaine auth (`emailAlreadyExistsError()`, `invalidOtpError()`, `otpExpiredError()`, `otpMaxAttemptsReachedError()`, `invalidCredentialsError()`, `emailNotVerifiedError()`, `token*Error()`, `session*Error()`). |
+| `errors/domains/index.js`                   | Barrel : agrège les fabriques de tous les domaines.                                                                                                                                                                            |
+| `errors/index.js`                           | Point d'entrée : `AppError`, `ERROR_CODES` et fabriques.                                                                                                                                                                       |
+| `middlewares/errorNormalizer.middleware.js` | Convertit Prisma/JWT en `AppError`. Ne répond jamais.                                                                                                                                                                          |
+| `middlewares/errorHandler.middleware.js`    | Produit la réponse JSON finale et journalise.                                                                                                                                                                                  |
+| `middlewares/notFound.middleware.js`        | Transforme une route inconnue en `AppError` 404.                                                                                                                                                                               |
+| `middlewares/rateLimit.middleware.js`       | Limite le débit par IP et transmet `tooManyRequestsError()` (`429`).                                                                                                                                                           |
 
 > `createError()` n'est pas exporté par le barrel `src/errors/index.js` : il reste un détail
 > interne utilisé par les fabriques de `src/errors/domains/`. Une couche métier importe une
@@ -113,6 +113,12 @@ Les codes sont exportés via `errors.ERROR_CODES`.
 | `OTP_MAX_ATTEMPTS_REACHED` | `otpMaxAttemptsReachedError()` | `429` |
 | `INVALID_CREDENTIALS`      | `invalidCredentialsError()`    | `401` |
 | `EMAIL_NOT_VERIFIED`       | `emailNotVerifiedError()`      | `403` |
+| `TOKEN_INVALID_OR_EXPIRED` | `tokenInvalidOrExpiredError()` | `401` |
+| `INVALID_TOKEN_TYPE`       | `invalidTokenTypeError()`      | `401` |
+| `TOKEN_VERSION_MISMATCH`   | `tokenVersionMismatchError()`  | `401` |
+| `SESSION_NOT_FOUND`        | `sessionNotFoundError()`       | `401` |
+| `SESSION_EXPIRED`          | `sessionExpiredError()`        | `401` |
+| `SESSION_REVOKED`          | `sessionRevokedError()`        | `401` |
 
 ### Convention de nommage
 
@@ -127,12 +133,12 @@ Les codes sont exportés via `errors.ERROR_CODES`.
 ## 6. Fabriques disponibles
 
 ```js
-const errors = require('../errors');
+const errors = require("../errors");
 
 // Transverses
-throw errors.validationError('Les données sont invalides.');
-throw errors.resourceNotFoundError('Utilisateur introuvable.');
-throw errors.resourceAlreadyExistsError('Cette ressource existe déjà.');
+throw errors.validationError("Les données sont invalides.");
+throw errors.resourceNotFoundError("Utilisateur introuvable.");
+throw errors.resourceAlreadyExistsError("Cette ressource existe déjà.");
 throw errors.unauthorizedError();
 throw errors.forbiddenError();
 throw errors.tooManyRequestsError();
@@ -143,6 +149,12 @@ throw errors.emailAlreadyExistsError();
 throw errors.invalidOtpError();
 throw errors.otpExpiredError();
 throw errors.otpMaxAttemptsReachedError();
+throw errors.invalidCredentialsError();
+throw errors.emailNotVerifiedError();
+throw errors.tokenVersionMismatchError();
+throw errors.sessionNotFoundError();
+throw errors.sessionExpiredError();
+throw errors.sessionRevokedError();
 ```
 
 Chaque fabrique accepte, dans cet ordre :
@@ -153,7 +165,10 @@ Chaque fabrique accepte, dans cet ordre :
 Exemple :
 
 ```js
-throw errors.validationError('Le champ "email" est invalide.', 'INVALID_FORMAT');
+throw errors.validationError(
+  'Le champ "email" est invalide.',
+  "INVALID_FORMAT",
+);
 ```
 
 ## 7. Normalisation des erreurs techniques
@@ -209,14 +224,19 @@ Le middleware `notFound` est monté **après** toutes les routes et **avant** `e
 une `AppError` `404` avec le code `ROUTE_NOT_FOUND`, puis la confie à `next` :
 
 ```js
-next(errors.resourceNotFoundError('La ressource demandée est introuvable.', errors.ERROR_CODES.ROUTE_NOT_FOUND));
+next(
+  errors.resourceNotFoundError(
+    "La ressource demandée est introuvable.",
+    errors.ERROR_CODES.ROUTE_NOT_FOUND,
+  ),
+);
 ```
 
 ## 10. Ordre d'enregistrement dans Express
 
 ```js
 // src/app.js
-app.use('/api/v1', routes);
+app.use("/api/v1", routes);
 
 app.use(notFound);
 app.use(errorHandler);
@@ -239,14 +259,14 @@ L'ordre est important :
 
 ## 12. Tests existants
 
-| Fichier                                              | Couverture                                                        |
-| ---------------------------------------------------- | ----------------------------------------------------------------- |
-| `tests/unit/errors/common.errors.test.js`            | Statuts, codes et messages par défaut (dont `TOO_MANY_REQUESTS`). |
-| `tests/unit/errors/auth.errors.test.js`              | Fabriques d'erreurs OTP et de connexion du domaine auth.          |
-| `tests/unit/middleware/errorHandler.test.js`         | Réponse JSON, `debug`, log, `headersSent`.                        |
-| `tests/unit/middleware/errorNormalizer.test.js`      | Prisma `P2002`/`P2025`/`P2003`, JWT, cas inconnus.                |
-| `tests/unit/middleware/notFound.test.js`             | Code `ROUTE_NOT_FOUND` et statut `404`.                           |
-| `tests/unit/middleware/rateLimit.middleware.test.js` | Dépassement du quota → `429 TOO_MANY_REQUESTS`.                   |
+| Fichier                                              | Couverture                                                              |
+| ---------------------------------------------------- | ----------------------------------------------------------------------- |
+| `tests/unit/errors/common.errors.test.js`            | Statuts, codes et messages par défaut (dont `TOO_MANY_REQUESTS`).       |
+| `tests/unit/errors/auth.errors.test.js`              | Fabriques d'erreurs OTP, connexion, jetons et sessions du domaine auth. |
+| `tests/unit/middleware/errorHandler.test.js`         | Réponse JSON, `debug`, log, `headersSent`.                              |
+| `tests/unit/middleware/errorNormalizer.test.js`      | Prisma `P2002`/`P2025`/`P2003`, JWT, cas inconnus.                      |
+| `tests/unit/middleware/notFound.test.js`             | Code `ROUTE_NOT_FOUND` et statut `404`.                                 |
+| `tests/unit/middleware/rateLimit.middleware.test.js` | Dépassement du quota → `429 TOO_MANY_REQUESTS`.                         |
 
 ## 13. Ajouter un domaine d'erreur
 
@@ -254,8 +274,8 @@ L'ordre est important :
 
 ```js
 exports.LOAN_ERROR_CODES = {
-  LOAN_NOT_FOUND: 'LOAN_NOT_FOUND',
-  BOOK_UNAVAILABLE: 'BOOK_UNAVAILABLE',
+  LOAN_NOT_FOUND: "LOAN_NOT_FOUND",
+  BOOK_UNAVAILABLE: "BOOK_UNAVAILABLE",
 };
 ```
 
@@ -264,12 +284,14 @@ exports.LOAN_ERROR_CODES = {
 3. Créer `src/errors/domains/<domaine>.errors.js` avec les fabriques correspondantes.
 
 ```js
-const { createError } = require('../errorFactory.error');
-const ERROR_CODES = require('../codes');
-const { HTTP_STATUS } = require('../../constants');
+const { createError } = require("../errorFactory.error");
+const ERROR_CODES = require("../codes");
+const { HTTP_STATUS } = require("../../constants");
 
-exports.loanNotFoundError = (message = 'Prêt introuvable.', errorCode = ERROR_CODES.LOAN_NOT_FOUND) =>
-  createError(message, HTTP_STATUS.NOT_FOUND, errorCode);
+exports.loanNotFoundError = (
+  message = "Prêt introuvable.",
+  errorCode = ERROR_CODES.LOAN_NOT_FOUND,
+) => createError(message, HTTP_STATUS.NOT_FOUND, errorCode);
 ```
 
 4. L'agréger dans `src/errors/domains/index.js`.

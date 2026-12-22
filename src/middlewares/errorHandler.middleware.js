@@ -1,6 +1,6 @@
-const config = require('../config');
-const { normalizeError } = require('./errorNormalizer.middleware');
-const errors = require('../errors');
+const config = require("../config");
+const { normalizeError } = require("./errorNormalizer.middleware");
+const errors = require("../errors");
 
 /**
  * Middleware centralisé de gestion des erreurs.
@@ -9,33 +9,33 @@ const errors = require('../errors');
  * Le format de réponse reste identique pour toutes les erreurs.
  */
 exports.errorHandler = (err, req, res, next) => {
-    if (res.headersSent) {
-        return next(err);
-    }
+  if (res.headersSent) {
+    return next(err);
+  }
 
-    // En développement, journalise le détail des erreurs non prévues (bugs).
-    if (config.nodeEnv === 'development' && !err.isOperational) {
-        console.error('Error:', err);
-    }
+  // En développement, journalise le détail des erreurs non prévues (bugs).
+  if (config.nodeEnv === "development" && !err.isOperational) {
+    console.error("Error:", err);
+  }
 
-    const error = normalizeError(err);
+  const error = normalizeError(err);
 
-    const response = {
-        success: false,
-        statusCode: error.statusCode || 500,
-        message: error.message || 'Erreur serveur interne.',
-        data: null,
+  const response = {
+    success: false,
+    statusCode: error.statusCode || 500,
+    message: error.message || "Erreur serveur interne.",
+    data: null,
+  };
+
+  // Détails de diagnostic exposés uniquement en développement.
+  if (config.nodeEnv === "development") {
+    response.debug = {
+      code: error.errorCode || errors.ERROR_CODES.SERVER_ERROR,
+      timestamp: new Date().toISOString(),
+      path: req.originalUrl,
+      stack: error.stack,
     };
+  }
 
-    // Détails de diagnostic exposés uniquement en développement.
-    if (config.nodeEnv === 'development') {
-        response.debug = {
-            code: error.errorCode || errors.ERROR_CODES.SERVER_ERROR,
-            timestamp: new Date().toISOString(),
-            path: req.originalUrl,
-            stack: error.stack,
-        };
-    }
-
-    return res.status(response.statusCode).json(response);
+  return res.status(response.statusCode).json(response);
 };

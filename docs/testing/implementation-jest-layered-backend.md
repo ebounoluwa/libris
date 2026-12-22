@@ -55,10 +55,18 @@ Ces dépendances figurent dans `devDependencies`.
 
 ```js
 module.exports = {
-  projects: ['<rootDir>/jest.config.unit.js', '<rootDir>/jest.config.integration.js'],
-  collectCoverageFrom: ['src/**/*.js', '!src/**/index.js', '!src/**/*.routes.js', '!src/config/**'],
-  coverageDirectory: 'coverage',
-  coverageReporters: ['text', 'lcov', 'html'],
+  projects: [
+    "<rootDir>/jest.config.unit.js",
+    "<rootDir>/jest.config.integration.js",
+  ],
+  collectCoverageFrom: [
+    "src/**/*.js",
+    "!src/**/index.js",
+    "!src/**/*.routes.js",
+    "!src/config/**",
+  ],
+  coverageDirectory: "coverage",
+  coverageReporters: ["text", "lcov", "html"],
   coverageThreshold: {
     global: {
       branches: 70,
@@ -234,7 +242,7 @@ son hash argon2 sans contacter de serveur SMTP ou Brevo.
 | Parallélisme                    | `--runInBand` pour les suites complètes et d'intégration          |
 | Tests unitaires                 | Exécutables sans `.env.test`, mais initialisent la config via Joi |
 | Vérification email / renvoi OTP | Implémentés et couverts (unitaires + intégration)                 |
-| Connexion / session JWT / seed  | Implémentés et couverts (unitaires + intégration)                 |
+| Connexion / sessions persistées | Implémentées et couvertes (unitaires + intégration)               |
 
 ## 11. Checklist de maintenance
 

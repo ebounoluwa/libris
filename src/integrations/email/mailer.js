@@ -1,34 +1,34 @@
-const { email: emailConfig } = require('../../config');
-const providers = require('./providers');
+const { email: emailConfig } = require("../../config");
+const providers = require("./providers");
 
 /**
  * Crée une façade d'envoi pour le provider fourni.
  */
 exports.createMailer = (provider) => async (to, subject, html) => {
-    try {
-        await provider.sendMail({
-            from: {
-                name: emailConfig.senderName,
-                email: emailConfig.from,
-            },
-            to,
-            subject,
-            html,
-        });
+  try {
+    await provider.sendMail({
+      from: {
+        name: emailConfig.senderName,
+        email: emailConfig.from,
+      },
+      to,
+      subject,
+      html,
+    });
 
-        return true;
-    } catch (error) {
-        // Un incident d'envoi est journalisé sans faire échouer la requête appelante.
-        console.error("Échec de l'envoi de l'email", error);
+    return true;
+  } catch (error) {
+    // Un incident d'envoi est journalisé sans faire échouer la requête appelante.
+    console.error("Échec de l'envoi de l'email", error);
 
-        return false;
-    }
+    return false;
+  }
 };
 
 const provider = providers[emailConfig.provider];
 
 if (!provider) {
-    throw new Error(`Provider email inconnu : "${emailConfig.provider}"`);
+  throw new Error(`Provider email inconnu : "${emailConfig.provider}"`);
 }
 
 /**
