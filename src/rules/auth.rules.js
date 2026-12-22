@@ -50,7 +50,7 @@ exports.ensureTokenValid = (tokenPayload) => {
  */
 exports.ensureTokenVersionMatches = (user, tokenVersion) => {
   if (!user || user.tokenVersion !== tokenVersion) {
-    throw errors.unauthorizedError();
+    throw errors.tokenVersionMismatchError();
   }
 };
 
