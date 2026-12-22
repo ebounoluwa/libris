@@ -74,6 +74,8 @@ exports.refreshSession = async (refreshToken) => {
 };
 
 /** Révoque toutes les sessions de l'utilisateur en incrémentant sa version de jetons. */
-exports.logoutUser = async (userId) => {
-  await repositories.incrementTokenVersion(userId);
+exports.logoutUser = async ({ accessToken, refreshToken }) => {
+  const user = await helpers.resolveLogoutUser({ accessToken, refreshToken });
+
+  await repositories.incrementTokenVersion(user.id);
 };

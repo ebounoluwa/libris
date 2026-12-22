@@ -57,9 +57,9 @@ exports.assertTokenVersionMatches = (user, tokenVersion) => {
 /**
  * Lève une erreur si l'utilisateur attendu est introuvable.
  */
-exports.assertUserExists = (user) => {
+exports.assertUserExists = (user, message) => {
   if (!user) {
-    throw errors.unauthorizedError();
+    throw errors.unauthorizedError(message);
   }
 };
 

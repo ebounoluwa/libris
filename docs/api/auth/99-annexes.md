@@ -6,25 +6,25 @@
 
 ## Codes d'erreur du domaine
 
-| Code                       | HTTP  | Cas                                                             |
-| -------------------------- | ----- | --------------------------------------------------------------- |
-| `EMAIL_ALREADY_EXISTS`     | `409` | Email déjà utilisé à l'inscription.                             |
-| `INVALID_OTP`              | `400` | Code OTP absent, déjà consommé ou incorrect (ou email inconnu). |
-| `OTP_EXPIRED`              | `400` | Code OTP expiré.                                                |
-| `OTP_MAX_ATTEMPTS_REACHED` | `429` | Nombre maximal de tentatives de vérification atteint.           |
-| `INVALID_CREDENTIALS`      | `401` | Email inconnu ou mot de passe incorrect à la connexion.         |
-| `EMAIL_NOT_VERIFIED`       | `403` | Connexion refusée avant vérification de l'email.                |
+| Code                       | HTTP  | Cas                                                     |
+| -------------------------- | ----- | ------------------------------------------------------- |
+| `EMAIL_ALREADY_EXISTS`     | `409` | Email déjà utilisé à l'inscription.                     |
+| `INVALID_OTP`              | `400` | Code OTP absent, déjà consommé ou incorrect.            |
+| `OTP_EXPIRED`              | `400` | Code OTP expiré.                                        |
+| `OTP_MAX_ATTEMPTS_REACHED` | `429` | Nombre maximal de tentatives de vérification atteint.   |
+| `INVALID_CREDENTIALS`      | `401` | Email inconnu ou mot de passe incorrect à la connexion. |
+| `EMAIL_NOT_VERIFIED`       | `403` | Connexion refusée avant vérification de l'email.        |
 
 ---
 
 ## Codes partagés rencontrés
 
-| Code                | HTTP  | Cas                                                                                |
-| ------------------- | ----- | ---------------------------------------------------------------------------------- |
-| `VALIDATION_ERROR`  | `400` | Corps invalide sur les routes auth (dont `login`).                                 |
-| `UNAUTHORIZED`      | `401` | Access token absent/invalide/expiré ou session révoquée ; refresh invalide.        |
-| `FORBIDDEN`         | `403` | Rôle insuffisant sur une route protégée par `authorize`.                           |
-| `TOO_MANY_REQUESTS` | `429` | Rate limiting dépassé sur les routes publiques (inscription, OTP, login, refresh). |
+| Code                | HTTP  | Cas                                                                                                         |
+| ------------------- | ----- | ----------------------------------------------------------------------------------------------------------- |
+| `VALIDATION_ERROR`  | `400` | Corps invalide sur les routes auth (dont `login`).                                                          |
+| `UNAUTHORIZED`      | `401` | Access token absent/invalide/expiré, session révoquée, refresh invalide ou email inconnu à la vérification. |
+| `FORBIDDEN`         | `403` | Rôle insuffisant sur une route protégée par `authorize`.                                                    |
+| `TOO_MANY_REQUESTS` | `429` | Rate limiting dépassé sur les routes publiques (inscription, OTP, login, refresh).                          |
 
 L'enveloppe, les codes partagés et les traductions Prisma/JWT sont décrits dans
 la [référence des erreurs](../../errors/reference-erreurs.md).

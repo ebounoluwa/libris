@@ -325,35 +325,44 @@ describe("services/auth.service", () => {
     const promise = services.refreshSession("bad-refresh");
 
     // Assert
-    expect(() => promise).toThrow(error);
     await expect(promise).rejects.toBe(error);
     expect(find).not.toHaveBeenCalled();
     expect(issue).not.toHaveBeenCalled();
   });
 
-  it("incrémente la version de jetons de l'utilisateur à la déconnexion", async () => {
+  it("résout l'utilisateur puis incrémente sa version de jetons à la déconnexion", async () => {
     // Arrange
-    const userId = "user-123";
+    const user = buildUser();
+    const tokens = { accessToken: "access", refreshToken: "refresh" };
+    const resolve = jest
+      .spyOn(helpers, "resolveLogoutUser")
+      .mockResolvedValue(user);
     const increment = jest
       .spyOn(repositories, "incrementTokenVersion")
       .mockResolvedValue(1);
 
     // Act
-    await services.logoutUser(userId);
+    await services.logoutUser(tokens);
 
     // Assert
-    expect(increment).toHaveBeenCalledWith(userId);
+    expect(resolve).toHaveBeenCalledWith(tokens);
+    expect(increment).toHaveBeenCalledWith(user.id);
   });
 
   it("propage l'erreur de déconnexion", async () => {
     // Arrange
-    const error = new Error("Database error");
-    jest.spyOn(repositories, "incrementTokenVersion").mockRejectedValue(error);
+    const error = errors.unauthorizedError();
+    jest.spyOn(helpers, "resolveLogoutUser").mockRejectedValue(error);
+    const increment = jest.spyOn(repositories, "incrementTokenVersion");
 
     // Act
-    const promise = services.logoutUser("user-123");
+    const promise = services.logoutUser({
+      accessToken: null,
+      refreshToken: null,
+    });
 
     // Assert
     await expect(promise).rejects.toBe(error);
+    expect(increment).not.toHaveBeenCalled();
   });
 });

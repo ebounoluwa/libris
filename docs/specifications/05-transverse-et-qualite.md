@@ -17,15 +17,15 @@ erreurs partagées, seed, tests et documentation.
 À ajouter dans `src/config/env.js` (validation Joi) et documenter dans `.env.example` et
 `.env.test.example`.
 
-| Variable                     | Validation Joi                 | Défaut           | Introduit à l'étape |
-| ---------------------------- | ------------------------------ | ---------------- | ------------------- |
-| `REFRESH_COOKIE_NAME`        | string non vide                | `refreshToken`   | 1 — Auth            |
-| `LOAN_DURATION_DAYS`         | entier 1–90                    | `14`             | 4 — Prêts           |
-| `LOAN_MAX_ACTIVE_PER_MEMBER` | entier 1–20                    | `3`              | 4 — Prêts           |
-| `FINE_PER_DAY`               | nombre ≥ 0 (2 décimales)       | `0.50`           | 4 — Prêts           |
-| `ADMIN_EMAIL`                | string email (seed uniquement) | —                | 1 — Auth            |
-| `ADMIN_PASSWORD`             | string min 8 (seed uniquement) | —                | 1 — Auth            |
-| `ADMIN_NAME`                 | string 2–100 (seed uniquement) | `Administrateur` | 1 — Auth            |
+| Variable                     | Validation Joi                              | Défaut           | Introduit à l'étape |
+| ---------------------------- | ------------------------------------------- | ---------------- | ------------------- |
+| `REFRESH_COOKIE_NAME`        | string non vide                             | `refreshToken`   | 1 — Auth            |
+| `LOAN_DURATION_DAYS`         | entier 1–90                                 | `14`             | 4 — Prêts           |
+| `LOAN_MAX_ACTIVE_PER_MEMBER` | entier 1–20                                 | `3`              | 4 — Prêts           |
+| `FINE_PER_DAY`               | nombre ≥ 0 (2 décimales)                    | `0.50`           | 4 — Prêts           |
+| `ADMIN_EMAIL`                | string email (seed uniquement)              | —                | 1 — Auth            |
+| `ADMIN_PASSWORD`             | string min 8 + complexité (seed uniquement) | —                | 1 — Auth            |
+| `ADMIN_NAME`                 | string 2–100 (seed uniquement)              | `Administrateur` | 1 — Auth            |
 
 > Les variables `ADMIN_*` sont lues par `prisma/seed.js` (pas par `src/config/env.js`)
 > afin de ne pas bloquer le démarrage de l'application si elles sont absentes.

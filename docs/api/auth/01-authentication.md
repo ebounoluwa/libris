@@ -45,20 +45,23 @@ Crée un utilisateur (`User`) pour le personnel.
 {
   "name": "Ada Lovelace",
   "email": "ada@example.com",
-  "password": "motdepasse-solide"
+  "password": "Motdepasse-solide1!"
 }
 ```
 
-| Champ    | Type   | Requis | Validation                                 |
-| -------- | ------ | ------ | ------------------------------------------ |
-| name     | string | ✅     | 2 à 100 caractères                         |
-| email    | string | ✅     | email valide, normalisé (trim + minuscule) |
-| password | string | ✅     | 8 caractères minimum                       |
+| Champ    | Type   | Requis | Validation                                                               |
+| -------- | ------ | ------ | ------------------------------------------------------------------------ |
+| name     | string | ✅     | 2 à 100 caractères                                                       |
+| email    | string | ✅     | email valide, normalisé (trim + minuscule)                               |
+| password | string | ✅     | 8 caractères minimum, majuscule, minuscule, chiffre et caractère spécial |
 
 ### Règles de validation
 
 - `email` est nettoyé et passé en minuscules.
-- `password` est haché avec **argon2** ; il n'est jamais stocké en clair.
+- `password` doit contenir au moins 8 caractères, une majuscule, une minuscule, un
+  chiffre et un caractère spécial (validation à l'inscription uniquement).
+- `password` est haché avec **argon2** (paramètres `ARGON2_*`, voir le
+  [guide](./GUIDE.md#configuration-argon2)) ; il n'est jamais stocké en clair.
 - `role` n'est pas accepté : la valeur par défaut est `LIBRARIAN`.
 - Un seul compte par email (`@unique` + règle applicative).
 
@@ -95,11 +98,11 @@ Crée un utilisateur (`User`) pour le personnel.
 
 **❌ Erreurs**
 
-| Code HTTP | Code                   | Description                                                               |
-| --------- | ---------------------- | ------------------------------------------------------------------------- |
-| 400       | `VALIDATION_ERROR`     | Corps invalide (champ manquant, email mal formé, mot de passe trop court) |
-| 409       | `EMAIL_ALREADY_EXISTS` | Email déjà utilisé                                                        |
-| 429       | `TOO_MANY_REQUESTS`    | Rate limiting dépassé                                                     |
+| Code HTTP | Code                   | Description                                                                |
+| --------- | ---------------------- | -------------------------------------------------------------------------- |
+| 400       | `VALIDATION_ERROR`     | Corps invalide (champ manquant, email mal formé, mot de passe trop faible) |
+| 409       | `EMAIL_ALREADY_EXISTS` | Email déjà utilisé                                                         |
+| 429       | `TOO_MANY_REQUESTS`    | Rate limiting dépassé                                                      |
 
 Détail : [annexes du domaine](./99-annexes.md) · [référence des erreurs](../../errors/reference-erreurs.md).
 
@@ -164,7 +167,8 @@ Valide le code reçu par email, consomme ce code et marque le compte comme véri
 
 ### Règles métier
 
-1. Retrouver l'utilisateur par email ; s'il n'existe pas → `INVALID_OTP` (`400`).
+1. Retrouver l'utilisateur par email ; s'il n'existe pas → `UNAUTHORIZED` (`401`),
+   message `Utilisateur introuvable.`.
 2. Retenir le dernier code `EMAIL_VERIFICATION` non consommé (`consumedAt = null`).
 3. Code absent, déjà consommé → `INVALID_OTP` (`400`).
 4. `attempts >= OTP_MAX_ATTEMPTS` → `OTP_MAX_ATTEMPTS_REACHED` (`429`).
@@ -180,7 +184,8 @@ Valide le code reçu par email, consomme ce code et marque le compte comme véri
 | Code HTTP | Code                       | Description                                              |
 | --------- | -------------------------- | -------------------------------------------------------- |
 | 400       | `VALIDATION_ERROR`         | Corps invalide (email manquant/invalide, code mal formé) |
-| 400       | `INVALID_OTP`              | Email inconnu, code absent, déjà consommé ou incorrect   |
+| 401       | `UNAUTHORIZED`             | Email inconnu (`Utilisateur introuvable.`)               |
+| 400       | `INVALID_OTP`              | Code absent, déjà consommé ou incorrect                  |
 | 400       | `OTP_EXPIRED`              | Code expiré (`expiresAt <= now`)                         |
 | 429       | `OTP_MAX_ATTEMPTS_REACHED` | Nombre maximal de tentatives de vérification atteint     |
 | 429       | `TOO_MANY_REQUESTS`        | Rate limiting dépassé                                    |
@@ -268,7 +273,7 @@ token dans un cookie `httpOnly`.
 ```json
 {
   "email": "ada@example.com",
-  "password": "motdepasse-solide"
+  "password": "Motdepasse-solide1!"
 }
 ```
 
