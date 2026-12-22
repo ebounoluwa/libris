@@ -29,7 +29,7 @@ exports.ensureEmailVerified = (user) => {
  */
 exports.ensureCredentialsValid = async (user, password) => {
   const isPasswordValid = user
-    ? await utils.verifyPassword(password, user.passwordHash)
+    ? await utils.verifyPassword(user.passwordHash, password)
     : false;
   if (!user || !isPasswordValid) {
     throw errors.invalidCredentialsError();

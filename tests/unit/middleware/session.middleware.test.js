@@ -12,7 +12,7 @@ describe("middlewares/session.middleware", () => {
   };
 
   const prepareSession = (userSession) => {
-    jest.spyOn(utils, "hashSha256").mockReturnValue("session-hash");
+    jest.spyOn(utils, "hashInSha").mockReturnValue("session-hash");
     jest
       .spyOn(repositories, "findSessionBySessionId")
       .mockResolvedValue(userSession);
@@ -33,7 +33,7 @@ describe("middlewares/session.middleware", () => {
       await middlewares.verifySession(req, {}, next);
 
       // Assert
-      expect(utils.hashSha256).toHaveBeenCalledWith("session-id");
+      expect(utils.hashInSha).toHaveBeenCalledWith("session-id");
       expect(repositories.findSessionBySessionId).toHaveBeenCalledWith(
         "session-hash",
       );
