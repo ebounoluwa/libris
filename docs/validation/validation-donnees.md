@@ -67,7 +67,7 @@ Cas particulier de `req.query` : Express 5 re-parse l'URL à chaque accès. Le m
 la valeur validée sur la requête via `Object.defineProperty`:
 
 ```js
-Object.defineProperty(req, 'query', {
+Object.defineProperty(req, "query", {
   value,
   writable: true,
   configurable: true,
@@ -121,11 +121,16 @@ exports.authRegisterSchema = Joi.object({
     'string.empty': "L'email est requis.",
     'string.email': "L'email doit être une adresse email valide.",
   }),
-  password: Joi.string().min(8).required().messages({
+  // Au moins 8 caractères, une minuscule, une majuscule, un chiffre et un caractère spécial.
+  const PASSWORD_COMPLEXITY_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,}$/;
+
+  password: Joi.string().min(8).pattern(PASSWORD_COMPLEXITY_PATTERN).required().messages({
     'any.required': 'Le mot de passe est requis.',
     'string.base': 'Le mot de passe doit être une chaîne de caractères.',
     'string.empty': 'Le mot de passe est requis.',
     'string.min': 'Le mot de passe doit contenir au moins 8 caractères.',
+    'string.pattern.base':
+      'Le mot de passe doit contenir au moins une majuscule, une minuscule, un chiffre et un caractère spécial.',
   }),
 });
 ```
@@ -135,21 +140,25 @@ exports.authRegisterSchema = Joi.object({
 Validation du body, source par défaut :
 
 ```js
-const middlewares = require('../middlewares');
-const validators = require('../validators');
-const controllers = require('../controllers');
+const middlewares = require("../middlewares");
+const validators = require("../validators");
+const controllers = require("../controllers");
 
-router.post('/register', middlewares.validate(validators.authRegisterSchema), controllers.registerUser);
+router.post(
+  "/register",
+  middlewares.validate(validators.authRegisterSchema),
+  controllers.registerUser,
+);
 ```
 
 Validation des paramètres d'URL :
 
 ```js
 router.get(
-  '/getInfosPatient/:id_patient',
+  "/getInfosPatient/:id_patient",
   middlewares.authMiddleware,
-  middlewares.checkPermission('Medecin'),
-  middlewares.validate(validators.patientIdDto, 'params'),
+  middlewares.checkPermission("Medecin"),
+  middlewares.validate(validators.patientIdDto, "params"),
   doctorControllers.getInfosPatient,
 );
 ```
@@ -163,6 +172,8 @@ router.get(
 | `authResendOtpSchema`   | `auth.validator.js` | `POST /api/v1/auth/resend-otp`   |
 | `authLoginSchema`       | `auth.validator.js` | `POST /api/v1/auth/login`        |
 
+- `authRegisterSchema` : `name` (2–100 caractères), `email` normalisé et valide,
+  `password` d'au moins 8 caractères avec majuscule, minuscule, chiffre et caractère spécial.
 - `authVerifyEmailSchema` : `email` normalisé et valide, `code` numérique de longueur
   exacte `OTP_CODE_LENGTH` (6 par défaut), tous deux nettoyés par `trim`.
 - `authResendOtpSchema` : `email` normalisé et valide.
@@ -174,7 +185,7 @@ router.get(
 2. L'exporter dans `src/validators/index.js` :
 
 ```js
-const monDomaine = require('./monDomaine.validator');
+const monDomaine = require("./monDomaine.validator");
 
 module.exports = {
   // ...

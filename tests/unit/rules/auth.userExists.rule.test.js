@@ -7,7 +7,7 @@ describe("rules/auth.userExists.rule", () => {
     expect(() => rules.ensureUserExists({ id: "user-1" })).not.toThrow();
   });
 
-  it("lève UNAUTHORIZED quand l’utilisateur est introuvable", () => {
+  it("lève UNAUTHORIZED avec un message explicite quand l’utilisateur est introuvable", () => {
     // Act
     let thrown;
 
@@ -21,5 +21,13 @@ describe("rules/auth.userExists.rule", () => {
     expect(thrown).toBeInstanceOf(errors.AppError);
     expect(thrown.statusCode).toBe(401);
     expect(thrown.errorCode).toBe(errors.ERROR_CODES.UNAUTHORIZED);
+    expect(thrown.message).toBe("Utilisateur introuvable.");
+  });
+
+  it("utilise le message explicite fourni quand l’utilisateur est introuvable", () => {
+    // Act & Assert
+    expect(() => rules.ensureUserExists(null, "Compte supprimé.")).toThrow(
+      "Compte supprimé.",
+    );
   });
 });

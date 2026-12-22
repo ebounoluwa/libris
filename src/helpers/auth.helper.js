@@ -53,9 +53,12 @@ exports.prepareEmailVerification = async ({ email, code }) => {
     email,
     views.USER_PUBLIC_VIEW,
   );
-  const otpCode = user
-    ? await repositories.findLatestActiveOtpCode(user.id, "EMAIL_VERIFICATION")
-    : null;
+  rules.ensureUserExists(user, "Utilisateur introuvable.");
+
+  const otpCode = await repositories.findLatestActiveOtpCode(
+    user.id,
+    "EMAIL_VERIFICATION",
+  );
 
   rules.ensureOtpUsable(otpCode, config.otp.maxAttempts);
   rules.ensureOtpNotExpired(otpCode, now);
@@ -114,4 +117,54 @@ exports.issueSession = (user) => {
     refreshToken,
     user: publicUser,
   };
+};
+
+const resolveTokenUser = async (verifier, token) => {
+  let payload = null;
+
+  if (token) {
+    try {
+      payload = verifier(token);
+    } catch {
+      payload = null;
+    }
+  }
+
+  rules.ensureTokenValid(payload);
+
+  const user = await repositories.findUserById(
+    payload.userId,
+    views.USER_AUTH_VIEW,
+  );
+  rules.ensureUserExists(user);
+  rules.ensureTokenVersionMatches(user, payload.tokenVersion);
+
+  return user;
+};
+
+/**
+ * Résout l'utilisateur d'une déconnexion depuis l'access token ou, à défaut, le refresh token.
+ */
+exports.resolveLogoutUser = async ({ accessToken, refreshToken }) => {
+  if (accessToken) {
+    try {
+      return await resolveTokenUser(utils.verifyAccessToken, accessToken);
+    } catch (error) {
+      if (!(error instanceof errors.AppError)) {
+        throw error;
+      }
+    }
+  }
+
+  if (refreshToken) {
+    try {
+      return await resolveTokenUser(utils.verifyRefreshToken, refreshToken);
+    } catch (error) {
+      if (!(error instanceof errors.AppError)) {
+        throw error;
+      }
+    }
+  }
+
+  throw errors.unauthorizedError();
 };

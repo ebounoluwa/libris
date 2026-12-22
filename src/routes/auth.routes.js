@@ -1,8 +1,8 @@
-const express = require('express');
+const express = require("express");
 
-const middlewares = require('../middlewares');
-const validators = require('../validators');
-const controllers = require('../controllers');
+const middlewares = require("../middlewares");
+const validators = require("../validators");
+const controllers = require("../controllers");
 
 const router = express.Router();
 
@@ -10,43 +10,43 @@ const router = express.Router();
 
 /** Déclare POST /auth/register et le branche sur le contrôleur auth. */
 router.post(
-    '/register',
-    middlewares.authOtpRateLimiter,
-    middlewares.validate(validators.authRegisterSchema),
-    controllers.registerUser,
+  "/register",
+  middlewares.authOtpRateLimiter,
+  middlewares.validate(validators.authRegisterSchema),
+  controllers.registerUser,
 );
 
 /** Déclare POST /auth/verify-email et le branche sur le contrôleur auth. */
 router.post(
-    '/verify-email',
-    middlewares.authOtpRateLimiter,
-    middlewares.validate(validators.authVerifyEmailSchema),
-    controllers.verifyEmail,
+  "/verify-email",
+  middlewares.authOtpRateLimiter,
+  middlewares.validate(validators.authVerifyEmailSchema),
+  controllers.verifyEmail,
 );
 
 /** Déclare POST /auth/resend-otp et le branche sur le contrôleur auth. */
 router.post(
-    '/resend-otp',
-    middlewares.authOtpRateLimiter,
-    middlewares.validate(validators.authResendOtpSchema),
-    controllers.resendOtp,
+  "/resend-otp",
+  middlewares.authOtpRateLimiter,
+  middlewares.validate(validators.authResendOtpSchema),
+  controllers.resendOtp,
 );
 
 /** Déclare POST /auth/login et le branche sur le contrôleur auth. */
 router.post(
-    '/login',
-    middlewares.authOtpRateLimiter,
-    middlewares.validate(validators.authLoginSchema),
-    controllers.login,
+  "/login",
+  middlewares.authOtpRateLimiter,
+  middlewares.validate(validators.authLoginSchema),
+  controllers.login,
 );
 
 /** Déclare GET /auth/me pour l'utilisateur authentifié. */
-router.get('/me', middlewares.authenticate, controllers.getCurrentUser);
+router.get("/me", middlewares.authenticate, controllers.getCurrentUser);
 
 /** Déclare POST /auth/refresh (cookie refresh) et le branche sur le contrôleur auth. */
-router.post('/refresh', middlewares.authOtpRateLimiter, controllers.refresh);
+router.post("/refresh", middlewares.authOtpRateLimiter, controllers.refresh);
 
-/** Déclare POST /auth/logout (nécessite un access token valide). */
-router.post('/logout', middlewares.authenticate, controllers.logout);
+/** Déclare POST /auth/logout (access token ou cookie refresh valide). */
+router.post("/logout", controllers.logout);
 
 module.exports = router;

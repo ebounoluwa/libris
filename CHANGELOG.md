@@ -12,6 +12,11 @@ correspondante ; ce document présente l'impact par version.
 
 ### Ajouté
 
+- **[Sécurité]** Inscription : le mot de passe doit désormais contenir au moins 8
+  caractères, dont une majuscule, une minuscule, un chiffre et un caractère spécial.
+- **[Sécurité]** Paramètres Argon2 explicites et configurables via `ARGON2_MEMORY_COST`
+  (défaut `65536`), `ARGON2_TIME_COST` (`3`), `ARGON2_PARALLELISM` (`4`) et
+  `ARGON2_HASH_LENGTH` (`32`), utilisés pour hacher les mots de passe et les codes OTP.
 - **[API]** Connexion : `POST /api/v1/auth/login` renvoie un access token et l'utilisateur
   public, et pose le refresh token dans un cookie `httpOnly` (`REFRESH_COOKIE_NAME`,
   `Path=/api/v1/auth`, `SameSite=Lax`, `Secure` en production) ; erreurs
@@ -25,7 +30,7 @@ correspondante ; ce document présente l'impact par version.
   le cookie (`204`).
 - **[Sécurité]** Middlewares `authenticate` (Bearer access token, vérification
   `tokenVersion`) et `authorize(...roles)` (`403 FORBIDDEN`), primitives cookie/JWT et
-  règle `assertEmailVerified`.
+  règle `ensureEmailVerified`.
 - **[Seed]** Script `npm run db:seed` (`prisma/seed.js`) idempotent créant le premier
   compte `ADMIN` vérifié à partir de `ADMIN_EMAIL`, `ADMIN_PASSWORD` et `ADMIN_NAME`
   (défaut `Administrateur`).
@@ -44,6 +49,14 @@ correspondante ; ce document présente l'impact par version.
 
 ### Modifié
 
+- **[Interne]** Refactors auth : middleware `authenticate` autonome, règles renommées
+  `ensure*`, helpers redondants supprimés et erreurs JWT spécifiques
+  (`TOKEN_INVALID_OR_EXPIRED`, `INVALID_TOKEN_TYPE`, `TOKEN_VERSION_MISMATCH`).
+- **[API]** Déconnexion : `POST /api/v1/auth/logout` accepte de nouveau un access token
+  valide ou un cookie refresh valide (`204`), conformément à la documentation.
+- **[API]** Vérification de l'adresse email : un email inconnu renvoie désormais
+  `401 UNAUTHORIZED` avec le message explicite `Utilisateur introuvable.` au lieu de
+  `400 INVALID_OTP`.
 - **[API]** La projection publique `User` inclut désormais le champ `emailVerified`.
 - **[Docs]** Documentation auth complétée (connexion, profil courant, rafraîchissement,
   déconnexion, cookies/JWT, erreurs, seed), conventions API, validation, implémentation

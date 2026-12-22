@@ -1,6 +1,7 @@
 const services = require("../../../src/services");
 const notifications = require("../../../src/services/notifications");
 const helpers = require("../../../src/helpers");
+const utils = require("../../../src/utils");
 const rules = require("../../../src/rules/auth.rules");
 const repositories = require("../../../src/repositories");
 const views = require("../../../src/views");
@@ -197,9 +198,9 @@ describe("services/auth.service", () => {
       .spyOn(repositories, "findUserByEmail")
       .mockResolvedValue(user);
     const credentials = jest
-      .spyOn(rules, "assertCredentialsValid")
+      .spyOn(rules, "ensureCredentialsValid")
       .mockResolvedValue(undefined);
-    const emailVerified = jest.spyOn(rules, "assertEmailVerified");
+    const emailVerified = jest.spyOn(rules, "ensureEmailVerified");
     const issue = jest.spyOn(helpers, "issueSession").mockReturnValue(session);
 
     // Act
@@ -226,7 +227,7 @@ describe("services/auth.service", () => {
     // Arrange
     const error = errors.invalidCredentialsError();
     jest.spyOn(repositories, "findUserByEmail").mockResolvedValue(null);
-    jest.spyOn(rules, "assertCredentialsValid").mockRejectedValue(error);
+    jest.spyOn(rules, "ensureCredentialsValid").mockRejectedValue(error);
     const issue = jest.spyOn(helpers, "issueSession");
 
     // Act
@@ -246,27 +247,37 @@ describe("services/auth.service", () => {
     const find = jest
       .spyOn(repositories, "findUserById")
       .mockResolvedValue(user);
-    const assertUserExists = jest.spyOn(rules, "assertUserExists");
+    const userExists = jest.spyOn(rules, "ensureUserExists");
+    const tokenVersion = jest.spyOn(rules, "ensureTokenVersionMatches");
 
     // Act
-    const result = await services.getCurrentUser(user.id);
+    const result = await services.getCurrentUser(user.id, user.tokenVersion);
 
     // Assert
-    expect(find).toHaveBeenCalledWith(user.id, views.USER_PUBLIC_VIEW);
-    expect(assertUserExists).toHaveBeenCalledWith(user);
-    expect(result).toBe(user);
+    expect(find).toHaveBeenCalledWith(user.id, {
+      ...views.USER_PUBLIC_VIEW,
+      tokenVersion: true,
+    });
+    expect(userExists).toHaveBeenCalledWith(user);
+    expect(tokenVersion).toHaveBeenCalledWith(user, user.tokenVersion);
+    expect(result).not.toHaveProperty("tokenVersion");
+    expect(result).toMatchObject({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+    });
   });
 
   it("propage UNAUTHORIZED si la règle d’existence refuse l’utilisateur courant", async () => {
     // Arrange
     const error = errors.unauthorizedError();
     jest.spyOn(repositories, "findUserById").mockResolvedValue(null);
-    jest.spyOn(rules, "assertUserExists").mockImplementation(() => {
+    jest.spyOn(rules, "ensureUserExists").mockImplementation(() => {
       throw error;
     });
 
     // Act & Assert
-    await expect(services.getCurrentUser("user-1")).rejects.toBe(error);
+    await expect(services.getCurrentUser("user-1", 0)).rejects.toBe(error);
   });
 
   it("vérifie le refresh token, charge l’utilisateur puis réémet une session", async () => {
@@ -279,13 +290,13 @@ describe("services/auth.service", () => {
       user,
     };
     const verify = jest
-      .spyOn(helpers, "verifyRefreshToken")
+      .spyOn(utils, "verifyRefreshToken")
       .mockReturnValue(payload);
     const find = jest
       .spyOn(repositories, "findUserById")
       .mockResolvedValue(user);
-    const userExists = jest.spyOn(rules, "assertUserExists");
-    const tokenVersion = jest.spyOn(rules, "assertTokenVersionMatches");
+    const userExists = jest.spyOn(rules, "ensureUserExists");
+    const tokenVersion = jest.spyOn(rules, "ensureTokenVersionMatches");
     const issue = jest.spyOn(helpers, "issueSession").mockReturnValue(session);
 
     // Act
@@ -315,7 +326,7 @@ describe("services/auth.service", () => {
   it("propage l’erreur de refresh token sans réémettre de session", async () => {
     // Arrange
     const error = errors.unauthorizedError();
-    jest.spyOn(helpers, "verifyRefreshToken").mockImplementation(() => {
+    jest.spyOn(utils, "verifyRefreshToken").mockImplementation(() => {
       throw error;
     });
     const find = jest.spyOn(repositories, "findUserById");
@@ -325,35 +336,44 @@ describe("services/auth.service", () => {
     const promise = services.refreshSession("bad-refresh");
 
     // Assert
-    expect(() => promise).toThrow(error);
     await expect(promise).rejects.toBe(error);
     expect(find).not.toHaveBeenCalled();
     expect(issue).not.toHaveBeenCalled();
   });
 
-  it("incrémente la version de jetons de l'utilisateur à la déconnexion", async () => {
+  it("résout l'utilisateur puis incrémente sa version de jetons à la déconnexion", async () => {
     // Arrange
-    const userId = "user-123";
+    const user = buildUser();
+    const tokens = { accessToken: "access", refreshToken: "refresh" };
+    const resolve = jest
+      .spyOn(helpers, "resolveLogoutUser")
+      .mockResolvedValue(user);
     const increment = jest
       .spyOn(repositories, "incrementTokenVersion")
       .mockResolvedValue(1);
 
     // Act
-    await services.logoutUser(userId);
+    await services.logoutUser(tokens);
 
     // Assert
-    expect(increment).toHaveBeenCalledWith(userId);
+    expect(resolve).toHaveBeenCalledWith(tokens);
+    expect(increment).toHaveBeenCalledWith(user.id);
   });
 
   it("propage l'erreur de déconnexion", async () => {
     // Arrange
-    const error = new Error("Database error");
-    jest.spyOn(repositories, "incrementTokenVersion").mockRejectedValue(error);
+    const error = errors.unauthorizedError();
+    jest.spyOn(helpers, "resolveLogoutUser").mockRejectedValue(error);
+    const increment = jest.spyOn(repositories, "incrementTokenVersion");
 
     // Act
-    const promise = services.logoutUser("user-123");
+    const promise = services.logoutUser({
+      accessToken: null,
+      refreshToken: null,
+    });
 
     // Assert
     await expect(promise).rejects.toBe(error);
+    expect(increment).not.toHaveBeenCalled();
   });
 });

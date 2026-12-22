@@ -45,20 +45,23 @@ Crée un utilisateur (`User`) pour le personnel.
 {
   "name": "Ada Lovelace",
   "email": "ada@example.com",
-  "password": "motdepasse-solide"
+  "password": "Motdepasse-solide1!"
 }
 ```
 
-| Champ    | Type   | Requis | Validation                                 |
-| -------- | ------ | ------ | ------------------------------------------ |
-| name     | string | ✅     | 2 à 100 caractères                         |
-| email    | string | ✅     | email valide, normalisé (trim + minuscule) |
-| password | string | ✅     | 8 caractères minimum                       |
+| Champ    | Type   | Requis | Validation                                                               |
+| -------- | ------ | ------ | ------------------------------------------------------------------------ |
+| name     | string | ✅     | 2 à 100 caractères                                                       |
+| email    | string | ✅     | email valide, normalisé (trim + minuscule)                               |
+| password | string | ✅     | 8 caractères minimum, majuscule, minuscule, chiffre et caractère spécial |
 
 ### Règles de validation
 
 - `email` est nettoyé et passé en minuscules.
-- `password` est haché avec **argon2** ; il n'est jamais stocké en clair.
+- `password` doit contenir au moins 8 caractères, une majuscule, une minuscule, un
+  chiffre et un caractère spécial (validation à l'inscription uniquement).
+- `password` est haché avec **argon2** (paramètres `ARGON2_*`, voir le
+  [guide](./GUIDE.md#configuration-argon2)) ; il n'est jamais stocké en clair.
 - `role` n'est pas accepté : la valeur par défaut est `LIBRARIAN`.
 - Un seul compte par email (`@unique` + règle applicative).
 
@@ -95,11 +98,11 @@ Crée un utilisateur (`User`) pour le personnel.
 
 **❌ Erreurs**
 
-| Code HTTP | Code                   | Description                                                               |
-| --------- | ---------------------- | ------------------------------------------------------------------------- |
-| 400       | `VALIDATION_ERROR`     | Corps invalide (champ manquant, email mal formé, mot de passe trop court) |
-| 409       | `EMAIL_ALREADY_EXISTS` | Email déjà utilisé                                                        |
-| 429       | `TOO_MANY_REQUESTS`    | Rate limiting dépassé                                                     |
+| Code HTTP | Code                   | Description                                                                |
+| --------- | ---------------------- | -------------------------------------------------------------------------- |
+| 400       | `VALIDATION_ERROR`     | Corps invalide (champ manquant, email mal formé, mot de passe trop faible) |
+| 409       | `EMAIL_ALREADY_EXISTS` | Email déjà utilisé                                                         |
+| 429       | `TOO_MANY_REQUESTS`    | Rate limiting dépassé                                                      |
 
 Détail : [annexes du domaine](./99-annexes.md) · [référence des erreurs](../../errors/reference-erreurs.md).
 
@@ -164,7 +167,8 @@ Valide le code reçu par email, consomme ce code et marque le compte comme véri
 
 ### Règles métier
 
-1. Retrouver l'utilisateur par email ; s'il n'existe pas → `INVALID_OTP` (`400`).
+1. Retrouver l'utilisateur par email ; s'il n'existe pas → `UNAUTHORIZED` (`401`),
+   message `Utilisateur introuvable.`.
 2. Retenir le dernier code `EMAIL_VERIFICATION` non consommé (`consumedAt = null`).
 3. Code absent, déjà consommé → `INVALID_OTP` (`400`).
 4. `attempts >= OTP_MAX_ATTEMPTS` → `OTP_MAX_ATTEMPTS_REACHED` (`429`).
@@ -180,7 +184,8 @@ Valide le code reçu par email, consomme ce code et marque le compte comme véri
 | Code HTTP | Code                       | Description                                              |
 | --------- | -------------------------- | -------------------------------------------------------- |
 | 400       | `VALIDATION_ERROR`         | Corps invalide (email manquant/invalide, code mal formé) |
-| 400       | `INVALID_OTP`              | Email inconnu, code absent, déjà consommé ou incorrect   |
+| 401       | `UNAUTHORIZED`             | Email inconnu (`Utilisateur introuvable.`)               |
+| 400       | `INVALID_OTP`              | Code absent, déjà consommé ou incorrect                  |
 | 400       | `OTP_EXPIRED`              | Code expiré (`expiresAt <= now`)                         |
 | 429       | `OTP_MAX_ATTEMPTS_REACHED` | Nombre maximal de tentatives de vérification atteint     |
 | 429       | `TOO_MANY_REQUESTS`        | Rate limiting dépassé                                    |
@@ -268,7 +273,7 @@ token dans un cookie `httpOnly`.
 ```json
 {
   "email": "ada@example.com",
-  "password": "motdepasse-solide"
+  "password": "Motdepasse-solide1!"
 }
 ```
 
@@ -371,14 +376,20 @@ Authorization: Bearer <accessToken>
 
 - Le token doit être un access token valide signé avec `JWT_ACCESS_SECRET`.
 - L'utilisateur doit exister et `tokenVersion` doit correspondre à celle du token.
-- Toute absence, expiration, signature invalide ou session révoquée → `UNAUTHORIZED`
-  (`401`).
+- Absence, format ou signature invalide, expiration ou champ manquant →
+  `TOKEN_INVALID_OR_EXPIRED` (`401`).
+- Type de jeton autre que `access` → `INVALID_TOKEN_TYPE` (`401`).
+- Utilisateur introuvable → `UNAUTHORIZED` (`401`).
+- `tokenVersion` différente de celle du jeton → `TOKEN_VERSION_MISMATCH` (`401`).
 
 **❌ Erreurs**
 
-| Code HTTP | Code           | Description                                                  |
-| --------- | -------------- | ------------------------------------------------------------ |
-| 401       | `UNAUTHORIZED` | Token absent, invalide, expiré, mal typé ou session révoquée |
+| Code HTTP | Code                       | Description                                        |
+| --------- | -------------------------- | -------------------------------------------------- |
+| 401       | `TOKEN_INVALID_OR_EXPIRED` | Token absent, invalide, expiré ou incomplet        |
+| 401       | `INVALID_TOKEN_TYPE`       | Refresh token utilisé à la place d'un access token |
+| 401       | `UNAUTHORIZED`             | Utilisateur introuvable                            |
+| 401       | `TOKEN_VERSION_MISMATCH`   | Session révoquée (`tokenVersion` obsolète)         |
 
 ---
 
@@ -421,16 +432,17 @@ Cookie: refreshToken=<jwt>
 1. Cookie absent → `UNAUTHORIZED` (`401`).
 2. Signature vérifiée avec `JWT_REFRESH_SECRET` et `type === 'refresh'` → sinon
    `UNAUTHORIZED` (`401`).
-3. Utilisateur introuvable ou `tokenVersion` différente → `UNAUTHORIZED` (`401`)
-   (session révoquée).
+3. Utilisateur introuvable → `UNAUTHORIZED` (`401`) ; `tokenVersion` différente →
+   `TOKEN_VERSION_MISMATCH` (`401`).
 4. Rotation : une nouvelle paire access + refresh est émise et le cookie est reposé.
 
 **❌ Erreurs**
 
-| Code HTTP | Code                | Description                                         |
-| --------- | ------------------- | --------------------------------------------------- |
-| 401       | `UNAUTHORIZED`      | Cookie absent, invalide, expiré ou session révoquée |
-| 429       | `TOO_MANY_REQUESTS` | Rate limiting dépassé                               |
+| Code HTTP | Code                     | Description                                            |
+| --------- | ------------------------ | ------------------------------------------------------ |
+| 401       | `UNAUTHORIZED`           | Cookie absent, invalide, expiré ou utilisateur inconnu |
+| 401       | `TOKEN_VERSION_MISMATCH` | Session révoquée (`tokenVersion` obsolète)             |
+| 429       | `TOO_MANY_REQUESTS`      | Rate limiting dépassé                                  |
 
 ---
 
@@ -517,9 +529,9 @@ route → rate limiter → validator → controller → service → helper → r
 ```
 
 1. Le **validator** normalise l'email et exige un mot de passe non vide.
-2. Le **helper** charge l'utilisateur par email (projection `USER_AUTH_VIEW`), vérifie le
-   mot de passe argon2 puis applique les règles `assertCredentialsValid` (même erreur que
-   l'email soit inconnu ou non) et `assertEmailVerified` (`403 EMAIL_NOT_VERIFIED`).
+2. Le **service** charge l'utilisateur par email (projection `USER_AUTH_VIEW`), vérifie le
+   mot de passe argon2 puis applique les règles `ensureCredentialsValid` (même erreur que
+   l'email soit inconnu ou non) et `ensureEmailVerified` (`403 EMAIL_NOT_VERIFIED`).
 3. Le **helper** émet la paire access + refresh (`utils.generateAuthTokens`) et retire
    `passwordHash`/`tokenVersion` de l'utilisateur renvoyé.
 4. Le **controller** pose le cookie refresh `httpOnly` et renvoie l'access token.
@@ -530,10 +542,12 @@ route → rate limiter → validator → controller → service → helper → r
 route → middleware authenticate → controller → service → repository → Prisma
 ```
 
-1. `authenticate` extrait le Bearer, vérifie signature, type `access`, charge
-   l'utilisateur et compare `tokenVersion`, puis attache `req.user`.
-2. Le **service** charge la projection publique (`USER_PUBLIC_VIEW`) puis applique la règle
-   `assertUserExists` (`UNAUTHORIZED` si l'utilisateur a disparu).
+1. `authenticate` extrait le Bearer, vérifie localement signature, expiration, champs
+   requis et type `access`, puis attache `req.user` (`userId`, `tokenVersion`, `type`).
+2. Le **service** charge l'utilisateur (projection publique enrichie de `tokenVersion`),
+   applique `ensureUserExists` (`UNAUTHORIZED` si l'utilisateur a disparu) puis
+   `ensureTokenVersionMatches` (`TOKEN_VERSION_MISMATCH` si la session est révoquée), et
+   renvoie la projection publique sans `tokenVersion`.
 
 ### Rafraîchissement
 
@@ -542,8 +556,8 @@ route → rate limiter → controller → service → helper → repository → 
 ```
 
 1. Le **controller** lit le cookie `REFRESH_COOKIE_NAME`.
-2. Le **helper** vérifie signature et type `refresh` (`assertTokenValid`), puis existence
-   de l'utilisateur et `tokenVersion` (`assertSessionValid`).
+2. Le **service** vérifie signature et type `refresh` (`utils.verifyRefreshToken`), charge
+   l'utilisateur puis applique `ensureUserExists` et `ensureTokenVersionMatches`.
 3. Le **service** réémet une session fraîche et le **controller** repose le cookie.
 
 ### Déconnexion
@@ -553,8 +567,8 @@ route → controller → service → helper → repository → Prisma
 ```
 
 1. Le **controller** extrait l'access token éventuel et le cookie refresh.
-2. Le **helper** retient le premier jeton valide (`access` ou `refresh`), sinon lève
-   `UNAUTHORIZED`.
+2. Le **helper** retient le premier jeton valide (`access` ou `refresh`) dont
+   l'utilisateur et la `tokenVersion` correspondent, sinon lève `UNAUTHORIZED`.
 3. Le **service** incrémente `tokenVersion` via le repository ; le **controller** efface
    le cookie et répond `204`.
 

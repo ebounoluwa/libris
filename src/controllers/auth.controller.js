@@ -1,6 +1,5 @@
 const services = require("../services");
 const utils = require("../utils");
-const helpers = require("../helpers");
 const config = require("../config");
 const { HTTP_STATUS } = require("../constants");
 
@@ -63,7 +62,10 @@ exports.login = async (req, res) => {
 
 /** Adaptation HTTP du profil courant : renvoie la projection publique de l'utilisateur. */
 exports.getCurrentUser = async (req, res) => {
-  const user = await services.getCurrentUser(req.user.userId);
+  const user = await services.getCurrentUser(
+    req.user.userId,
+    req.user.tokenVersion,
+  );
 
   return res.status(HTTP_STATUS.OK).json({
     success: true,
@@ -94,9 +96,20 @@ exports.refresh = async (req, res) => {
   });
 };
 
-/** Adaptation HTTP de la déconnexion : révoque les sessions de l'utilisateur et efface le cookie. */
+const extractBearerToken = (authorization) => {
+  if (!authorization || !authorization.startsWith("Bearer ")) {
+    return null;
+  }
+
+  return authorization.slice("Bearer ".length).trim() || null;
+};
+
+/** Adaptation HTTP de la déconnexion : révoque les sessions, efface le cookie et répond 204. */
 exports.logout = async (req, res) => {
-  await services.logoutUser(req.user.userId);
+  const accessToken = extractBearerToken(req.headers?.authorization);
+  const refreshToken = req.cookies?.[config.jwt.refreshCookieName];
+
+  await services.logoutUser({ accessToken, refreshToken });
   utils.clearRefreshCookie(res);
 
   return res.status(HTTP_STATUS.NO_CONTENT).end();

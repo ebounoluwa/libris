@@ -10,6 +10,7 @@
 - Une base PostgreSQL accessible (`DATABASE_URL`)
 - `JWT_ACCESS_SECRET` et `JWT_REFRESH_SECRET` (>= 32 caractères chacun), validés au démarrage
 - La configuration email validée (`EMAIL_*`) pour l'envoi du code de vérification
+- Les variables `ARGON2_*` (valeurs par défaut de la librairie argon2)
 - Les variables `OTP_*` et `RATE_LIMIT_*` (défauts : code à 6 chiffres, 5 tentatives, TTL
   10 minutes, 10 requêtes / 15 minutes par IP)
 - `REFRESH_COOKIE_NAME` (défaut `refreshToken`) pour le cookie `httpOnly` du refresh token
@@ -35,9 +36,12 @@ curl -X POST http://localhost:3000/api/v1/auth/register \
   -d '{
     "name": "Ada Lovelace",
     "email": "ada@example.com",
-    "password": "motdepasse-solide"
+    "password": "Motdepasse-solide1!"
   }'
 ```
+
+Le mot de passe doit contenir au moins 8 caractères, avec une majuscule, une minuscule,
+un chiffre et un caractère spécial.
 
 **Réponse attendue (`201`)** :
 
@@ -79,7 +83,8 @@ curl -X POST http://localhost:3000/api/v1/auth/verify-email \
 
 **Réponse attendue (`200`)** : l'utilisateur avec `emailVerified: true` et le code est
 consommé. En cas de code incorrect, la tentative est comptée ; au-delà de
-`OTP_MAX_ATTEMPTS`, la réponse devient `429 OTP_MAX_ATTEMPTS_REACHED`.
+`OTP_MAX_ATTEMPTS`, la réponse devient `429 OTP_MAX_ATTEMPTS_REACHED`. Un email inconnu
+renvoie `401 UNAUTHORIZED` avec le message `Utilisateur introuvable.`.
 
 ---
 
@@ -119,7 +124,7 @@ curl -i -X POST http://localhost:3000/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{
     "email": "ada@example.com",
-    "password": "motdepasse-solide"
+    "password": "Motdepasse-solide1!"
   }'
 ```
 
@@ -180,6 +185,22 @@ curl -i -b cookies.txt -X POST http://localhost:3000/api/v1/auth/logout
 
 ---
 
+## Configuration Argon2
+
+Le hachage des mots de passe et des codes OTP utilise argon2 avec des paramètres
+explicites, validés au démarrage :
+
+| Variable             | Défaut  | Rôle                       |
+| -------------------- | ------- | -------------------------- |
+| `ARGON2_MEMORY_COST` | `65536` | Coût mémoire en KiB        |
+| `ARGON2_TIME_COST`   | `3`     | Nombre d'itérations        |
+| `ARGON2_PARALLELISM` | `4`     | Degré de parallélisme      |
+| `ARGON2_HASH_LENGTH` | `32`    | Longueur du hash en octets |
+
+Les valeurs par défaut correspondent à celles de la librairie `argon2`.
+
+---
+
 ## Rate limiting
 
 Les routes publiques d'authentification (`register`, `verify-email`, `resend-otp`, `login`,
@@ -205,8 +226,11 @@ dépassement produit `429 TOO_MANY_REQUESTS`. En test, `.env.test.example` posit
 | Tentatives maximales atteintes          | `429 OTP_MAX_ATTEMPTS_REACHED` |
 | Email inconnu ou mot de passe incorrect | `401 INVALID_CREDENTIALS`      |
 | Email non vérifié à la connexion        | `403 EMAIL_NOT_VERIFIED`       |
-| Jeton absent, invalide ou révoqué       | `401 UNAUTHORIZED`             |
-| Jeton expiré                            | `401 UNAUTHORIZED`             |
+| Jeton absent, invalide ou incomplet     | `401 TOKEN_INVALID_OR_EXPIRED` |
+| Jeton expiré                            | `401 TOKEN_INVALID_OR_EXPIRED` |
+| Type de jeton incorrect                 | `401 INVALID_TOKEN_TYPE`       |
+| Session révoquée (`tokenVersion`)       | `401 TOKEN_VERSION_MISMATCH`   |
+| Utilisateur introuvable                 | `401 UNAUTHORIZED`             |
 | Rôle non autorisé                       | `403 FORBIDDEN`                |
 | Trop de requêtes (rate limiting)        | `429 TOO_MANY_REQUESTS`        |
 

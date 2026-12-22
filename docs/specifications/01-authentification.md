@@ -102,7 +102,7 @@ anciens codes `EMAIL_VERIFICATION` non consommés, créer un nouveau code (hach�
 **POST** `/api/v1/auth/login` — public
 
 ```json
-{ "email": "ada@example.com", "password": "motdepasse-solide" }
+{ "email": "ada@example.com", "password": "Motdepasse-solide1!" }
 ```
 
 **200 OK** :
@@ -183,11 +183,16 @@ notifier dédié).
 **POST** `/api/v1/auth/reset-password` — public
 
 ```json
-{ "email": "ada@example.com", "code": "123456", "newPassword": "nouveau-mot-de-passe" }
+{
+  "email": "ada@example.com",
+  "code": "123456",
+  "newPassword": "Nouveau-mot-de-passe1!"
+}
 ```
 
 Règles : mêmes contrôles OTP que `verify-email` (sur le purpose `PASSWORD_RESET`),
-consommation du code, hash argon2 du nouveau mot de passe (`min 8`), incrément de
+consommation du code, hash argon2 du nouveau mot de passe (mêmes règles de complexité
+qu'à l'inscription), incrément de
 `tokenVersion` (déconnexion de toutes les sessions).
 
 **200 OK** : message de confirmation, `data: null`.

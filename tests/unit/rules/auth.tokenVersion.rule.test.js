@@ -12,7 +12,7 @@ describe("rules/auth.tokenVersion.rule", () => {
   it.each([
     ["utilisateur introuvable", null, 2],
     ["version de jetons différente", { id: "user-1", tokenVersion: 3 }, 2],
-  ])("lève UNAUTHORIZED pour %s", (_label, user, tokenVersion) => {
+  ])("lève TOKEN_VERSION_MISMATCH pour %s", (_label, user, tokenVersion) => {
     // Act
     let thrown;
 
@@ -25,6 +25,7 @@ describe("rules/auth.tokenVersion.rule", () => {
     // Assert
     expect(thrown).toBeInstanceOf(errors.AppError);
     expect(thrown.statusCode).toBe(401);
-    expect(thrown.errorCode).toBe(errors.ERROR_CODES.UNAUTHORIZED);
+    expect(thrown.errorCode).toBe(errors.ERROR_CODES.TOKEN_VERSION_MISMATCH);
+    expect(thrown.message).toBe("Session révoquée. Veuillez vous reconnecter.");
   });
 });

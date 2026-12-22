@@ -1,41 +1,72 @@
-const errors = require('../../../src/errors');
+const errors = require("../../../src/errors");
 
-describe('errors/auth.errors', () => {
-    it.each([
-        ['emailAlreadyExistsError', 409, 'EMAIL_ALREADY_EXISTS', 'Cette adresse email est déjà utilisée.'],
-        ['invalidCredentialsError', 401, 'INVALID_CREDENTIALS', 'Email ou mot de passe incorrect.'],
-        [
-            'emailNotVerifiedError',
-            403,
-            'EMAIL_NOT_VERIFIED',
-            "Adresse email non vérifiée. Consultez l'email envoyé à l'inscription.",
-        ],
-        ['invalidOtpError', 400, 'INVALID_OTP', 'Code de vérification invalide.'],
-        ['otpExpiredError', 400, 'OTP_EXPIRED', 'Code de vérification expiré.'],
-        [
-            'otpMaxAttemptsReachedError',
-            429,
-            'OTP_MAX_ATTEMPTS_REACHED',
-            'Nombre maximal de tentatives de vérification atteint.',
-        ],
-    ])('%s construit une AppError %i avec le code %s', (factoryName, statusCode, errorCode, defaultMessage) => {
-        // Act
-        const error = errors[factoryName]();
+describe("errors/auth.errors", () => {
+  it.each([
+    [
+      "emailAlreadyExistsError",
+      409,
+      "EMAIL_ALREADY_EXISTS",
+      "Cette adresse email est déjà utilisée.",
+    ],
+    [
+      "invalidCredentialsError",
+      401,
+      "INVALID_CREDENTIALS",
+      "Email ou mot de passe incorrect.",
+    ],
+    [
+      "emailNotVerifiedError",
+      403,
+      "EMAIL_NOT_VERIFIED",
+      "Adresse email non vérifiée. Consultez l'email envoyé à l'inscription.",
+    ],
+    ["invalidOtpError", 400, "INVALID_OTP", "Code de vérification invalide."],
+    ["otpExpiredError", 400, "OTP_EXPIRED", "Code de vérification expiré."],
+    [
+      "otpMaxAttemptsReachedError",
+      429,
+      "OTP_MAX_ATTEMPTS_REACHED",
+      "Nombre maximal de tentatives de vérification atteint.",
+    ],
+    [
+      "tokenInvalidOrExpiredError",
+      401,
+      "TOKEN_INVALID_OR_EXPIRED",
+      "Token invalide ou expiré.",
+    ],
+    [
+      "invalidTokenTypeError",
+      401,
+      "INVALID_TOKEN_TYPE",
+      "Type de token invalide.",
+    ],
+    [
+      "tokenVersionMismatchError",
+      401,
+      "TOKEN_VERSION_MISMATCH",
+      "Session révoquée. Veuillez vous reconnecter.",
+    ],
+  ])(
+    "%s construit une AppError %i avec le code %s",
+    (factoryName, statusCode, errorCode, defaultMessage) => {
+      // Act
+      const error = errors[factoryName]();
 
-        // Assert
-        expect(error).toBeInstanceOf(errors.AppError);
-        expect(error.statusCode).toBe(statusCode);
-        expect(error.errorCode).toBe(errorCode);
-        expect(error.message).toBe(defaultMessage);
-        expect(error.isOperational).toBe(true);
-    });
+      // Assert
+      expect(error).toBeInstanceOf(errors.AppError);
+      expect(error.statusCode).toBe(statusCode);
+      expect(error.errorCode).toBe(errorCode);
+      expect(error.message).toBe(defaultMessage);
+      expect(error.isOperational).toBe(true);
+    },
+  );
 
-    it('accepte un message et un code personnalisés', () => {
-        // Act
-        const error = errors.invalidOtpError('Code inconnu.', 'CUSTOM_CODE');
+  it("accepte un message et un code personnalisés", () => {
+    // Act
+    const error = errors.invalidOtpError("Code inconnu.", "CUSTOM_CODE");
 
-        // Assert
-        expect(error.message).toBe('Code inconnu.');
-        expect(error.errorCode).toBe('CUSTOM_CODE');
-    });
+    // Assert
+    expect(error.message).toBe("Code inconnu.");
+    expect(error.errorCode).toBe("CUSTOM_CODE");
+  });
 });

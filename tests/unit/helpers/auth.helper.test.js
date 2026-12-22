@@ -144,7 +144,7 @@ describe("helpers/auth.helper — vérification d’email", () => {
     });
   });
 
-  it("lève INVALID_OTP si l’email est inconnu sans chercher de code", async () => {
+  it("lève UNAUTHORIZED si l’email est inconnu sans chercher de code", async () => {
     // Arrange
     jest.spyOn(repositories, "findUserByEmail").mockResolvedValue(null);
     const findOtp = jest.spyOn(repositories, "findLatestActiveOtpCode");
@@ -157,8 +157,9 @@ describe("helpers/auth.helper — vérification d’email", () => {
 
     // Assert
     await expect(promise).rejects.toMatchObject({
-      statusCode: 400,
-      errorCode: errors.ERROR_CODES.INVALID_OTP,
+      statusCode: 401,
+      errorCode: errors.ERROR_CODES.UNAUTHORIZED,
+      message: "Utilisateur introuvable.",
     });
     expect(findOtp).not.toHaveBeenCalled();
   });
@@ -401,22 +402,6 @@ describe("helpers/auth.helper — session et connexion", () => {
     jest.restoreAllMocks();
   });
 
-  it("extrait le jeton Bearer d’un en-tête Authorization", () => {
-    // Act & Assert
-    expect(helpers.extractBearerToken("Bearer abc.def.ghi")).toBe(
-      "abc.def.ghi",
-    );
-    expect(helpers.extractBearerToken("bearer abc")).toBe("abc");
-  });
-
-  it.each([undefined, null, "", "Basic abc", "Bearer", "Bearer   "])(
-    "renvoie null pour un en-tête Authorization invalide (%p)",
-    (authorization) => {
-      // Act & Assert
-      expect(helpers.extractBearerToken(authorization)).toBeNull();
-    },
-  );
-
   it("émet une session sans exposer le hash ni la version de jetons", () => {
     // Arrange
     const user = authUser();
@@ -440,92 +425,60 @@ describe("helpers/auth.helper — session et connexion", () => {
     expect(session.user).not.toHaveProperty("passwordHash");
     expect(session.user).not.toHaveProperty("tokenVersion");
   });
+});
 
-  it("résout l’utilisateur depuis un access token valide", async () => {
-    // Arrange
-    const user = authUser();
-    jest
-      .spyOn(utils, "verifyAccessToken")
-      .mockReturnValue({ userId: user.id, tokenVersion: 0, type: "access" });
-    const find = jest
-      .spyOn(repositories, "findUserById")
-      .mockResolvedValue(user);
-
-    // Act
-    const result = await helpers.resolveUserFromAccessToken("access-jwt");
-
-    // Assert
-    expect(find).toHaveBeenCalledWith(user.id, views.USER_AUTH_VIEW);
-    expect(result).toBe(user);
+describe("helpers/auth.helper — déconnexion", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
   });
 
-  it("lève UNAUTHORIZED si l’access token est absent ou invalide", async () => {
+  it("préfère l'access token valide pour résoudre l'utilisateur", async () => {
     // Arrange
+    const user = { id: "user-1", tokenVersion: 0 };
+    const verifyAccess = jest
+      .spyOn(utils, "verifyAccessToken")
+      .mockReturnValue({ userId: user.id, tokenVersion: 0 });
+    const verifyRefresh = jest.spyOn(utils, "verifyRefreshToken");
+    jest.spyOn(repositories, "findUserById").mockResolvedValue(user);
+
+    // Act
+    const result = await helpers.resolveLogoutUser({
+      accessToken: "access",
+      refreshToken: "refresh",
+    });
+
+    // Assert
+    expect(result).toBe(user);
+    expect(verifyAccess).toHaveBeenCalledWith("access");
+    expect(verifyRefresh).not.toHaveBeenCalled();
+  });
+
+  it("se rabat sur le cookie refresh si l'access token est invalide", async () => {
+    // Arrange
+    const user = { id: "user-1", tokenVersion: 0 };
     jest.spyOn(utils, "verifyAccessToken").mockImplementation(() => {
       throw new Error("invalid");
     });
-
-    // Act & Assert
-    await expect(
-      helpers.resolveUserFromAccessToken(null),
-    ).rejects.toMatchObject({
-      statusCode: 401,
-      errorCode: errors.ERROR_CODES.UNAUTHORIZED,
-    });
-    await expect(
-      helpers.resolveUserFromAccessToken("bad"),
-    ).rejects.toMatchObject({
-      statusCode: 401,
-      errorCode: errors.ERROR_CODES.UNAUTHORIZED,
-    });
-  });
-
-  it("lève UNAUTHORIZED si la version de jetons ne correspond plus", async () => {
-    // Arrange
-    jest
-      .spyOn(utils, "verifyAccessToken")
-      .mockReturnValue({ userId: "user-1", tokenVersion: 0, type: "access" });
-    jest
-      .spyOn(repositories, "findUserById")
-      .mockResolvedValue({ ...authUser(), tokenVersion: 1 });
-
-    // Act & Assert
-    await expect(
-      helpers.resolveUserFromAccessToken("access-jwt"),
-    ).rejects.toMatchObject({
-      statusCode: 401,
-      errorCode: errors.ERROR_CODES.UNAUTHORIZED,
-    });
-  });
-
-  it("résout l’utilisateur depuis un refresh token valide", async () => {
-    // Arrange
-    const user = authUser();
-    jest
+    const verifyRefresh = jest
       .spyOn(utils, "verifyRefreshToken")
-      .mockReturnValue({ userId: user.id, tokenVersion: 0, type: "refresh" });
-    const find = jest
-      .spyOn(repositories, "findUserById")
-      .mockResolvedValue(user);
+      .mockReturnValue({ userId: user.id, tokenVersion: 0 });
+    jest.spyOn(repositories, "findUserById").mockResolvedValue(user);
 
     // Act
-    const result = await helpers.resolveUserFromRefreshToken("refresh-jwt");
+    const result = await helpers.resolveLogoutUser({
+      accessToken: "invalid",
+      refreshToken: "refresh",
+    });
 
     // Assert
-    expect(find).toHaveBeenCalledWith(user.id, views.USER_AUTH_VIEW);
     expect(result).toBe(user);
+    expect(verifyRefresh).toHaveBeenCalledWith("refresh");
   });
 
-  it("lève UNAUTHORIZED si l’utilisateur du refresh token est introuvable", async () => {
-    // Arrange
-    jest
-      .spyOn(utils, "verifyRefreshToken")
-      .mockReturnValue({ userId: "user-1", tokenVersion: 0, type: "refresh" });
-    jest.spyOn(repositories, "findUserById").mockResolvedValue(null);
-
+  it("lève UNAUTHORIZED sans jeton valide", async () => {
     // Act & Assert
     await expect(
-      helpers.resolveUserFromRefreshToken("refresh-jwt"),
+      helpers.resolveLogoutUser({ accessToken: null, refreshToken: null }),
     ).rejects.toMatchObject({
       statusCode: 401,
       errorCode: errors.ERROR_CODES.UNAUTHORIZED,

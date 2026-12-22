@@ -52,12 +52,17 @@ exports.loginUser = async ({ email, password }) => {
 };
 
 /** Charge la projection publique de l'utilisateur courant ou refuse la session. */
-exports.getCurrentUser = async (userId) => {
-  const user = await repositories.findUserById(userId, views.USER_PUBLIC_VIEW);
+exports.getCurrentUser = async (userId, tokenVersion) => {
+  const user = await repositories.findUserById(userId, {
+    ...views.USER_PUBLIC_VIEW,
+    tokenVersion: true,
+  });
 
   rules.ensureUserExists(user);
+  rules.ensureTokenVersionMatches(user, tokenVersion);
 
-  return user;
+  const { tokenVersion: _version, ...publicUser } = user;
+  return publicUser;
 };
 
 /** Vérifie le refresh token puis émet une nouvelle paire de jetons. */
@@ -75,6 +80,8 @@ exports.refreshSession = async (refreshToken) => {
 };
 
 /** Révoque toutes les sessions de l'utilisateur en incrémentant sa version de jetons. */
-exports.logoutUser = async (userId) => {
-  await repositories.incrementTokenVersion(userId);
+exports.logoutUser = async ({ accessToken, refreshToken }) => {
+  const user = await helpers.resolveLogoutUser({ accessToken, refreshToken });
+
+  await repositories.incrementTokenVersion(user.id);
 };
