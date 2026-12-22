@@ -12,6 +12,9 @@ correspondante ; ce document présente l'impact par version.
 
 ### Ajouté
 
+- **[Sécurité]** Paramètres Argon2 explicites et configurables via `ARGON2_MEMORY_COST`
+  (défaut `65536`), `ARGON2_TIME_COST` (`3`), `ARGON2_PARALLELISM` (`4`) et
+  `ARGON2_HASH_LENGTH` (`32`), utilisés pour hacher les mots de passe et les codes OTP.
 - **[API]** Connexion : `POST /api/v1/auth/login` renvoie un access token et l'utilisateur
   public, et pose le refresh token dans un cookie `httpOnly` (`REFRESH_COOKIE_NAME`,
   `Path=/api/v1/auth`, `SameSite=Lax`, `Secure` en production) ; erreurs

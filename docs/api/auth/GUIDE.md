@@ -10,6 +10,7 @@
 - Une base PostgreSQL accessible (`DATABASE_URL`)
 - `JWT_ACCESS_SECRET` et `JWT_REFRESH_SECRET` (>= 32 caractères chacun), validés au démarrage
 - La configuration email validée (`EMAIL_*`) pour l'envoi du code de vérification
+- Les variables `ARGON2_*` (valeurs par défaut de la librairie argon2)
 - Les variables `OTP_*` et `RATE_LIMIT_*` (défauts : code à 6 chiffres, 5 tentatives, TTL
   10 minutes, 10 requêtes / 15 minutes par IP)
 - `REFRESH_COOKIE_NAME` (défaut `refreshToken`) pour le cookie `httpOnly` du refresh token
@@ -178,6 +179,22 @@ curl -i -b cookies.txt -X POST http://localhost:3000/api/v1/auth/logout
 ---
 
 ## Seed du premier administrateur
+
+---
+
+## Configuration Argon2
+
+Le hachage des mots de passe et des codes OTP utilise argon2 avec des paramètres
+explicites, validés au démarrage :
+
+| Variable             | Défaut  | Rôle                       |
+| -------------------- | ------- | -------------------------- |
+| `ARGON2_MEMORY_COST` | `65536` | Coût mémoire en KiB        |
+| `ARGON2_TIME_COST`   | `3`     | Nombre d'itérations        |
+| `ARGON2_PARALLELISM` | `4`     | Degré de parallélisme      |
+| `ARGON2_HASH_LENGTH` | `32`    | Longueur du hash en octets |
+
+Les valeurs par défaut correspondent à celles de la librairie `argon2`.
 
 ---
 

@@ -58,7 +58,8 @@ Crée un utilisateur (`User`) pour le personnel.
 ### Règles de validation
 
 - `email` est nettoyé et passé en minuscules.
-- `password` est haché avec **argon2** ; il n'est jamais stocké en clair.
+- `password` est haché avec **argon2** (paramètres `ARGON2_*`, voir le
+  [guide](./GUIDE.md#configuration-argon2)) ; il n'est jamais stocké en clair.
 - `role` n'est pas accepté : la valeur par défaut est `LIBRARIAN`.
 - Un seul compte par email (`@unique` + règle applicative).
 
