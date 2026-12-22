@@ -21,7 +21,7 @@ exports.authenticate = (req, res, next) => {
     const authHeader = req.headers.authorization;
 
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return next(errors.unauthorizedError());
+      return next(errors.tokenInvalidOrExpiredError());
     }
 
     // Extraction et vérification du token
@@ -29,30 +29,31 @@ exports.authenticate = (req, res, next) => {
 
     const payload = jwt.verify(token, config.jwt.accessSecret);
 
-    // Vérifier la présence des champs requis du payload
-    if (
-      !payload.userId ||
-      payload.tokenVersion === undefined ||
-      payload.tokenVersion === null
-    ) {
-      return next(errors.unauthorizedError());
+    // Vérifier la présence de tous les champs du payload
+    const requiredFields = ["userId", "tokenVersion", "type"];
+
+    for (const field of requiredFields) {
+      if (payload[field] === undefined || payload[field] === null) {
+        return next(errors.tokenInvalidOrExpiredError());
+      }
     }
 
-    // Vérifier le type de token
+    // Vérification du type de token
     if (payload.type !== "access") {
-      return next(errors.unauthorizedError());
+      return next(errors.invalidTokenTypeError());
     }
 
     // Mise à disposition des données du token
     req.user = {
       userId: payload.userId,
       tokenVersion: payload.tokenVersion,
+      type: payload.type,
     };
 
     next();
   } catch (error) {
     // Token invalide, expiré ou mal formé
-    return next(errors.unauthorizedError());
+    return next(errors.tokenInvalidOrExpiredError());
   }
 };
 

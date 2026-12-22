@@ -1,47 +1,75 @@
-const { createError } = require('../errorFactory.error');
-const ERROR_CODES = require('../codes');
-const { HTTP_STATUS } = require('../../constants');
+const { createError } = require("../errorFactory.error");
+const ERROR_CODES = require("../codes");
+const { HTTP_STATUS } = require("../../constants");
 
 /**
  * Erreur 409 — email déjà utilisé lors de l'inscription.
  */
 exports.emailAlreadyExistsError = (
-    message = 'Cette adresse email est déjà utilisée.',
-    errorCode = ERROR_CODES.EMAIL_ALREADY_EXISTS,
+  message = "Cette adresse email est déjà utilisée.",
+  errorCode = ERROR_CODES.EMAIL_ALREADY_EXISTS,
 ) => createError(message, HTTP_STATUS.CONFLICT, errorCode);
 
 /**
  * Erreur 401 — email inconnu ou mot de passe incorrect à la connexion.
  */
 exports.invalidCredentialsError = (
-    message = 'Email ou mot de passe incorrect.',
-    errorCode = ERROR_CODES.INVALID_CREDENTIALS,
+  message = "Email ou mot de passe incorrect.",
+  errorCode = ERROR_CODES.INVALID_CREDENTIALS,
 ) => createError(message, HTTP_STATUS.UNAUTHORIZED, errorCode);
 
 /**
  * Erreur 403 — connexion refusée avant vérification de l'adresse email.
  */
 exports.emailNotVerifiedError = (
-    message = "Adresse email non vérifiée. Consultez l'email envoyé à l'inscription.",
-    errorCode = ERROR_CODES.EMAIL_NOT_VERIFIED,
+  message = "Adresse email non vérifiée. Consultez l'email envoyé à l'inscription.",
+  errorCode = ERROR_CODES.EMAIL_NOT_VERIFIED,
 ) => createError(message, HTTP_STATUS.FORBIDDEN, errorCode);
 
 /**
  * Erreur 400 — code OTP absent, déjà consommé ou incorrect.
  */
-exports.invalidOtpError = (message = 'Code de vérification invalide.', errorCode = ERROR_CODES.INVALID_OTP) =>
-    createError(message, HTTP_STATUS.BAD_REQUEST, errorCode);
+exports.invalidOtpError = (
+  message = "Code de vérification invalide.",
+  errorCode = ERROR_CODES.INVALID_OTP,
+) => createError(message, HTTP_STATUS.BAD_REQUEST, errorCode);
 
 /**
  * Erreur 400 — code OTP expiré.
  */
-exports.otpExpiredError = (message = 'Code de vérification expiré.', errorCode = ERROR_CODES.OTP_EXPIRED) =>
-    createError(message, HTTP_STATUS.BAD_REQUEST, errorCode);
+exports.otpExpiredError = (
+  message = "Code de vérification expiré.",
+  errorCode = ERROR_CODES.OTP_EXPIRED,
+) => createError(message, HTTP_STATUS.BAD_REQUEST, errorCode);
 
 /**
  * Erreur 429 — nombre maximal de tentatives de vérification atteint.
  */
 exports.otpMaxAttemptsReachedError = (
-    message = 'Nombre maximal de tentatives de vérification atteint.',
-    errorCode = ERROR_CODES.OTP_MAX_ATTEMPTS_REACHED,
+  message = "Nombre maximal de tentatives de vérification atteint.",
+  errorCode = ERROR_CODES.OTP_MAX_ATTEMPTS_REACHED,
 ) => createError(message, HTTP_STATUS.TOO_MANY_REQUESTS, errorCode);
+
+/**
+ * Erreur 401 — token JWT invalide, expiré ou mal formé.
+ */
+exports.tokenInvalidOrExpiredError = (
+  message = "Token invalide ou expiré.",
+  errorCode = ERROR_CODES.TOKEN_INVALID_OR_EXPIRED,
+) => createError(message, HTTP_STATUS.UNAUTHORIZED, errorCode);
+
+/**
+ * Erreur 401 — type de token incorrect (refresh utilisé à la place d'access ou vice versa).
+ */
+exports.invalidTokenTypeError = (
+  message = "Type de token invalide.",
+  errorCode = ERROR_CODES.INVALID_TOKEN_TYPE,
+) => createError(message, HTTP_STATUS.UNAUTHORIZED, errorCode);
+
+/**
+ * Erreur 401 — version de token ne correspond pas (tokens révoqués).
+ */
+exports.tokenVersionMismatchError = (
+  message = "Session révoquée. Veuillez vous reconnecter.",
+  errorCode = ERROR_CODES.TOKEN_VERSION_MISMATCH,
+) => createError(message, HTTP_STATUS.UNAUTHORIZED, errorCode);
