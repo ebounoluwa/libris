@@ -584,9 +584,10 @@ route → authenticate → verifyUserExists → verifySession → controller
 2. `verifyUserExists` charge l'utilisateur (`USER_SESSION_VIEW`), applique
    `ensureUserExists` puis `ensureTokenVersionMatches`, et attache `req.currentUser` sans
    `tokenVersion`.
-3. `verifySession` appelle `helpers.findActiveSession(sessionId)` : hash SHA-256,
-   recherche par `sessionIdHash`, puis règles `ensureSessionExists` et
-   `ensureSessionIsValid` (`SESSION_*`). La session est attachée à `req.currentSession`.
+3. `verifySession` calcule le hash SHA-256 de `sessionId`, recherche la session par
+   `sessionIdHash` via `repositories.findSessionBySessionId`, puis applique
+   `ensureSessionExists` et `ensureSessionIsValid` (`SESSION_*`). La session est attachée
+   à `req.currentSession`.
 4. Le **controller** renvoie `req.currentUser`.
 
 ### Rafraîchissement

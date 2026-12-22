@@ -1,19 +1,31 @@
 const middlewares = require("../../../src/middlewares");
-const helpers = require("../../../src/helpers");
+const repositories = require("../../../src/repositories");
+const utils = require("../../../src/utils");
 const errors = require("../../../src/errors");
 
 describe("middlewares/session.middleware", () => {
+  const activeSession = {
+    id: "session-row-1",
+    sessionIdHash: "session-hash",
+    expiresAt: new Date("2999-01-01T00:00:00.000Z"),
+    revokedAt: null,
+  };
+
+  const prepareSession = (userSession) => {
+    jest.spyOn(utils, "hashSha256").mockReturnValue("session-hash");
+    jest
+      .spyOn(repositories, "findSessionBySessionId")
+      .mockResolvedValue(userSession);
+  };
+
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
   describe("verifySession", () => {
-    it("attache la session active et poursuit", async () => {
+    it("retrouve la session par son hash et l'attache à la requête", async () => {
       // Arrange
-      const userSession = { id: "session-row-1", revokedAt: null };
-      const find = jest
-        .spyOn(helpers, "findActiveSession")
-        .mockResolvedValue(userSession);
+      prepareSession(activeSession);
       const req = { user: { sessionId: "session-id" } };
       const next = jest.fn();
 
@@ -21,15 +33,17 @@ describe("middlewares/session.middleware", () => {
       await middlewares.verifySession(req, {}, next);
 
       // Assert
-      expect(find).toHaveBeenCalledWith("session-id");
-      expect(req.currentSession).toBe(userSession);
+      expect(utils.hashSha256).toHaveBeenCalledWith("session-id");
+      expect(repositories.findSessionBySessionId).toHaveBeenCalledWith(
+        "session-hash",
+      );
+      expect(req.currentSession).toBe(activeSession);
       expect(next).toHaveBeenCalledWith();
     });
 
-    it("transmet l'erreur de session inactive", async () => {
+    it("transmet SESSION_NOT_FOUND si la session est absente", async () => {
       // Arrange
-      const error = errors.sessionExpiredError();
-      jest.spyOn(helpers, "findActiveSession").mockRejectedValue(error);
+      prepareSession(null);
       const req = { user: { sessionId: "session-id" } };
       const next = jest.fn();
 
@@ -37,7 +51,48 @@ describe("middlewares/session.middleware", () => {
       await middlewares.verifySession(req, {}, next);
 
       // Assert
-      expect(next).toHaveBeenCalledWith(error);
+      const error = next.mock.calls[0][0];
+      expect(error).toBeInstanceOf(errors.AppError);
+      expect(error.statusCode).toBe(401);
+      expect(error.errorCode).toBe(errors.ERROR_CODES.SESSION_NOT_FOUND);
+      expect(req.currentSession).toBeUndefined();
+    });
+
+    it("transmet SESSION_EXPIRED si la session est expirée", async () => {
+      // Arrange
+      prepareSession({
+        ...activeSession,
+        expiresAt: new Date("2020-01-01T00:00:00.000Z"),
+      });
+      const req = { user: { sessionId: "session-id" } };
+      const next = jest.fn();
+
+      // Act
+      await middlewares.verifySession(req, {}, next);
+
+      // Assert
+      const error = next.mock.calls[0][0];
+      expect(error.statusCode).toBe(401);
+      expect(error.errorCode).toBe(errors.ERROR_CODES.SESSION_EXPIRED);
+      expect(req.currentSession).toBeUndefined();
+    });
+
+    it("transmet SESSION_REVOKED si la session est révoquée", async () => {
+      // Arrange
+      prepareSession({
+        ...activeSession,
+        revokedAt: new Date("2026-12-22T12:00:00.000Z"),
+      });
+      const req = { user: { sessionId: "session-id" } };
+      const next = jest.fn();
+
+      // Act
+      await middlewares.verifySession(req, {}, next);
+
+      // Assert
+      const error = next.mock.calls[0][0];
+      expect(error.statusCode).toBe(401);
+      expect(error.errorCode).toBe(errors.ERROR_CODES.SESSION_REVOKED);
       expect(req.currentSession).toBeUndefined();
     });
   });
