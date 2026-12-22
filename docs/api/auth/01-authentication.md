@@ -11,20 +11,23 @@ l'utilisateur créé, sans mot de passe. Un code OTP `EMAIL_VERIFICATION` est en
 email ; l'adresse est ensuite vérifiée avec `POST /verify-email`. Tant que le compte
 n'est pas vérifié, `POST /resend-otp` permet de demander un nouveau code.
 
-Une fois l'email vérifié, `POST /login` ouvre une session : l'access token est renvoyé
-dans le corps de la réponse et le refresh token est stocké dans un cookie `httpOnly`.
-`GET /me` expose le profil courant, `POST /refresh` fait tourner la session et
-`POST /logout` révoque toutes les sessions de l'utilisateur.
+Une fois l'email vérifié, `POST /login` ouvre une session persistée (`UserSession`) :
+l'access token est renvoyé dans le corps de la réponse et le refresh token est stocké
+dans un cookie `httpOnly`. Les deux jetons portent le `sessionId` de la session, dont
+seul le hash SHA-256 est conservé en base. `GET /me` expose le profil courant après
+vérification de l'utilisateur et de sa session, `POST /refresh` émet un nouvel access
+token pour la même session sans reposer le cookie, et `POST /logout` révoque la session
+courante.
 
-| Endpoint                         | Accès                  | Rôle                                               |
-| -------------------------------- | ---------------------- | -------------------------------------------------- |
-| `POST /api/v1/auth/register`     | Public                 | Créer un compte et envoyer le code de vérification |
-| `POST /api/v1/auth/verify-email` | Public                 | Vérifier l'adresse email avec le code OTP          |
-| `POST /api/v1/auth/resend-otp`   | Public                 | Renvoyer un code de vérification                   |
-| `POST /api/v1/auth/login`        | Public                 | Ouvrir une session (access token + cookie refresh) |
-| `GET /api/v1/auth/me`            | Authentifié            | Renvoyer le profil courant                         |
-| `POST /api/v1/auth/refresh`      | Cookie refresh         | Rafraîchir la session et faire tourner les jetons  |
-| `POST /api/v1/auth/logout`       | Access token ou cookie | Révoquer les sessions et effacer le cookie refresh |
+| Endpoint                         | Accès                  | Rôle                                                                  |
+| -------------------------------- | ---------------------- | --------------------------------------------------------------------- |
+| `POST /api/v1/auth/register`     | Public                 | Créer un compte et envoyer le code de vérification                    |
+| `POST /api/v1/auth/verify-email` | Public                 | Vérifier l'adresse email avec le code OTP                             |
+| `POST /api/v1/auth/resend-otp`   | Public                 | Renvoyer un code de vérification                                      |
+| `POST /api/v1/auth/login`        | Public                 | Ouvrir une session persistée (access token + cookie refresh)          |
+| `GET /api/v1/auth/me`            | Authentifié            | Renvoyer le profil courant si l'utilisateur et la session sont actifs |
+| `POST /api/v1/auth/refresh`      | Cookie refresh         | Émettre un nouvel access token pour la session active                 |
+| `POST /api/v1/auth/logout`       | Access token ou cookie | Révoquer la session courante et effacer le cookie refresh             |
 
 Les routes publiques d'authentification (`register`, `verify-email`, `resend-otp`,
 `login`, `refresh`) partagent le même rate limiter par IP
@@ -113,7 +116,7 @@ Détail : [annexes du domaine](./99-annexes.md) · [référence des erreurs](../
   `OtpCode` ; le code en clair est envoyé par email via le notifier de vérification.
 - Si l'envoi de l'email échoue, l'échec est journalisé et la création du compte reste
   effective ; le contrat de réponse est inchangé.
-- L'inscription ne délivre aucun token : la connexion sera ajoutée ultérieurement.
+- L'inscription ne délivre aucun jeton : la session est ouverte par la connexion.
 - La réponse utilise `USER_PUBLIC_VIEW`.
 
 ---
@@ -321,9 +324,13 @@ Le cookie est `Secure` en production, et `Max-Age` est aligné sur
 1. Email inconnu ou mot de passe incorrect → même erreur `INVALID_CREDENTIALS` (`401`)
    et même message (anti-énumération). Le mot de passe est vérifié avec argon2.
 2. Compte dont l'email n'est pas vérifié → `EMAIL_NOT_VERIFIED` (`403`).
-3. Émission d'une paire access + refresh (`{ userId, tokenVersion, type }`) avec les
-   secrets et durées configurés.
-4. Seul l'access token est renvoyé dans le corps ; le refresh token reste dans le cookie.
+3. Création d'une session persistée (`UserSession`) : génération d'un `sessionId` UUID,
+   stockage de son hash SHA-256 (`sessionIdHash`), de `userId` et de `expiresAt`
+   (`now + SESSION_EXPIRES_IN`, défaut `12h`).
+4. Émission d'une paire access + refresh (`{ userId, sessionId, tokenVersion, type }`)
+   avec les secrets et durées configurés.
+5. Seul l'access token est renvoyé dans le corps ; le refresh token reste dans le cookie.
+   Les deux jetons référencent la même session via `sessionId`.
 
 **❌ Erreurs**
 
@@ -340,7 +347,8 @@ Le cookie est `Secure` en production, et `Max-Age` est aligné sur
 
 **GET** `/api/v1/auth/me`
 
-Renvoie la projection publique de l'utilisateur authentifié.
+Renvoie la projection publique de l'utilisateur authentifié, après vérification de
+l'utilisateur et de sa session persistée.
 
 ### Requête
 
@@ -374,13 +382,21 @@ Authorization: Bearer <accessToken>
 
 ### Règles
 
-- Le token doit être un access token valide signé avec `JWT_ACCESS_SECRET`.
-- L'utilisateur doit exister et `tokenVersion` doit correspondre à celle du token.
-- Absence, format ou signature invalide, expiration ou champ manquant →
-  `TOKEN_INVALID_OR_EXPIRED` (`401`).
-- Type de jeton autre que `access` → `INVALID_TOKEN_TYPE` (`401`).
-- Utilisateur introuvable → `UNAUTHORIZED` (`401`).
-- `tokenVersion` différente de celle du jeton → `TOKEN_VERSION_MISMATCH` (`401`).
+La route enchaîne `authenticate` → `verifyUserExists` → `verifySession` avant le
+contrôleur :
+
+- `authenticate` exige un access token valide signé avec `JWT_ACCESS_SECRET`, portant
+  les champs `userId`, `sessionId`, `tokenVersion` et `type: "access"`.
+- `verifyUserExists` charge l'utilisateur (`USER_SESSION_VIEW`, sans `passwordHash`),
+  attache sa projection publique dans `req.currentUser`, vérifie son existence puis que
+  sa `tokenVersion` correspond à celle du jeton.
+- `verifySession` retrouve la session par le hash SHA-256 de `sessionId` et vérifie
+  qu'elle existe, n'est pas expirée (`expiresAt`) et n'est pas révoquée (`revokedAt`).
+
+Absence, format ou signature invalide, expiration ou champ manquant →
+`TOKEN_INVALID_OR_EXPIRED` (`401`) ; type de jeton autre que `access` →
+`INVALID_TOKEN_TYPE` (`401`) ; utilisateur introuvable → `UNAUTHORIZED` (`401`) ;
+`tokenVersion` différente → `TOKEN_VERSION_MISMATCH` (`401`).
 
 **❌ Erreurs**
 
@@ -389,7 +405,10 @@ Authorization: Bearer <accessToken>
 | 401       | `TOKEN_INVALID_OR_EXPIRED` | Token absent, invalide, expiré ou incomplet        |
 | 401       | `INVALID_TOKEN_TYPE`       | Refresh token utilisé à la place d'un access token |
 | 401       | `UNAUTHORIZED`             | Utilisateur introuvable                            |
-| 401       | `TOKEN_VERSION_MISMATCH`   | Session révoquée (`tokenVersion` obsolète)         |
+| 401       | `TOKEN_VERSION_MISMATCH`   | Version de jetons obsolète                         |
+| 401       | `SESSION_NOT_FOUND`        | Session absente de la base                         |
+| 401       | `SESSION_EXPIRED`          | Session expirée (`expiresAt <= now`)               |
+| 401       | `SESSION_REVOKED`          | Session révoquée (`revokedAt` renseignée)          |
 
 ---
 
@@ -397,7 +416,8 @@ Authorization: Bearer <accessToken>
 
 **POST** `/api/v1/auth/refresh`
 
-Lit le cookie refresh, vérifie la session puis émet une nouvelle paire de jetons.
+Lit le cookie refresh, vérifie l'utilisateur et la session persistée puis émet un
+nouvel access token pour cette même session, sans rotation ni nouveau cookie.
 
 ### Requête
 
@@ -407,7 +427,7 @@ Cookie: refreshToken=<jwt>
 
 ### Réponse
 
-**✅ 200 OK** (même forme que `/login`, avec un nouveau cookie `Set-Cookie`)
+**✅ 200 OK** (même forme que `/login`, sans nouveau cookie `Set-Cookie`)
 
 ```json
 {
@@ -429,19 +449,27 @@ Cookie: refreshToken=<jwt>
 
 ### Règles métier
 
-1. Cookie absent → `UNAUTHORIZED` (`401`).
-2. Signature vérifiée avec `JWT_REFRESH_SECRET` et `type === 'refresh'` → sinon
-   `UNAUTHORIZED` (`401`).
-3. Utilisateur introuvable → `UNAUTHORIZED` (`401`) ; `tokenVersion` différente →
+1. Cookie absent, signature invalide avec `JWT_REFRESH_SECRET`, type différent de
+   `refresh` ou champ `sessionId` manquant → `UNAUTHORIZED` (`401`).
+2. Utilisateur introuvable → `UNAUTHORIZED` (`401`) ; `tokenVersion` différente →
    `TOKEN_VERSION_MISMATCH` (`401`).
-4. Rotation : une nouvelle paire access + refresh est émise et le cookie est reposé.
+3. Session retrouvée par le hash SHA-256 du `sessionId` : absente →
+   `SESSION_NOT_FOUND` (`401`), expirée → `SESSION_EXPIRED` (`401`), révoquée →
+   `SESSION_REVOKED` (`401`).
+4. Un nouvel access token est émis avec le même `sessionId`, la même `tokenVersion` et
+   `type: "access"`. Le refresh token et le cookie ne sont pas modifiés, le cookie n'est
+   pas reposé et l'expiration de la session n'est pas prolongée.
 
 **❌ Erreurs**
 
 | Code HTTP | Code                     | Description                                            |
 | --------- | ------------------------ | ------------------------------------------------------ |
 | 401       | `UNAUTHORIZED`           | Cookie absent, invalide, expiré ou utilisateur inconnu |
-| 401       | `TOKEN_VERSION_MISMATCH` | Session révoquée (`tokenVersion` obsolète)             |
+| 401       | `INVALID_TOKEN_TYPE`     | Access token utilisé à la place d'un refresh token     |
+| 401       | `TOKEN_VERSION_MISMATCH` | Version de jetons obsolète                             |
+| 401       | `SESSION_NOT_FOUND`      | Session absente de la base                             |
+| 401       | `SESSION_EXPIRED`        | Session expirée (`expiresAt <= now`)                   |
+| 401       | `SESSION_REVOKED`        | Session révoquée (`revokedAt` renseignée)              |
 | 429       | `TOO_MANY_REQUESTS`      | Rate limiting dépassé                                  |
 
 ---
@@ -450,7 +478,8 @@ Cookie: refreshToken=<jwt>
 
 **POST** `/api/v1/auth/logout`
 
-Révoque toutes les sessions de l'utilisateur et efface le cookie refresh.
+Révoque la session courante et efface le cookie refresh. Les autres sessions actives de
+l'utilisateur ne sont pas affectées.
 
 ### Requête
 
@@ -463,10 +492,14 @@ par un cookie refresh valide (`Cookie: refreshToken=<jwt>`).
 
 ### Règles métier
 
-1. L'utilisateur est résolu depuis l'access token s'il est valide, sinon depuis le
-   cookie refresh valide ; sans jeton valide → `UNAUTHORIZED` (`401`).
-2. `User.tokenVersion` est incrémenté : tous les access et refresh tokens déjà émis
-   deviennent invalides.
+1. La session est résolue depuis l'access token s'il est valide, sinon depuis le cookie
+   refresh valide : le jeton est vérifié, l'utilisateur et sa `tokenVersion` sont
+   contrôlés, puis la session active correspondante est chargée via le hash SHA-256 du
+   `sessionId`. Sans jeton valide ou session active → `UNAUTHORIZED` (`401`).
+2. La session courante est révoquée en renseignant `revokedAt` ; `User.tokenVersion`
+   n'est pas incrémentée. Les jetons associés à cette session sont refusés par
+   `verifySession` ou `refresh` (`SESSION_REVOKED`), tandis que les autres sessions restent
+   valides.
 3. Le cookie refresh est effacé avec le même chemin (`/api/v1/auth`).
 
 **❌ Erreurs**
@@ -525,52 +558,87 @@ route → rate limiter → validator → controller → service → helper → r
 ### Connexion
 
 ```text
-route → rate limiter → validator → controller → service → helper → rule/utilisateur → utils JWT
+route → rate limiter → validator → controller → service → helper → rules/repositories → utils JWT
 ```
 
 1. Le **validator** normalise l'email et exige un mot de passe non vide.
 2. Le **service** charge l'utilisateur par email (projection `USER_AUTH_VIEW`), vérifie le
    mot de passe argon2 puis applique les règles `ensureCredentialsValid` (même erreur que
    l'email soit inconnu ou non) et `ensureEmailVerified` (`403 EMAIL_NOT_VERIFIED`).
-3. Le **helper** émet la paire access + refresh (`utils.generateAuthTokens`) et retire
-   `passwordHash`/`tokenVersion` de l'utilisateur renvoyé.
-4. Le **controller** pose le cookie refresh `httpOnly` et renvoie l'access token.
+3. Le **helper** crée la session via `createSession` : `sessionId` UUID, hash SHA-256,
+   `expiresAt` calculée avec `utils.addDuration(now, config.session.expiresIn)` puis
+   persistance par `repositories.createUserSession`.
+4. Le **helper** émet la paire access + refresh (`utils.generateAuthTokens(user, sessionId)`)
+   et retire `passwordHash`/`tokenVersion` de l'utilisateur renvoyé.
+5. Le **controller** pose le cookie refresh `httpOnly` et renvoie l'access token.
 
 ### Profil courant
 
 ```text
-route → middleware authenticate → controller → service → repository → Prisma
+route → authenticate → verifyUserExists → verifySession → controller
 ```
 
 1. `authenticate` extrait le Bearer, vérifie localement signature, expiration, champs
-   requis et type `access`, puis attache `req.user` (`userId`, `tokenVersion`, `type`).
-2. Le **service** charge l'utilisateur (projection publique enrichie de `tokenVersion`),
-   applique `ensureUserExists` (`UNAUTHORIZED` si l'utilisateur a disparu) puis
-   `ensureTokenVersionMatches` (`TOKEN_VERSION_MISMATCH` si la session est révoquée), et
-   renvoie la projection publique sans `tokenVersion`.
+   requis (`userId`, `sessionId`, `tokenVersion`, `type`) et type `access`, puis attache
+   `req.user`.
+2. `verifyUserExists` charge l'utilisateur (`USER_SESSION_VIEW`), applique
+   `ensureUserExists` puis `ensureTokenVersionMatches`, et attache `req.currentUser` sans
+   `tokenVersion`.
+3. `verifySession` appelle `helpers.findActiveSession(sessionId)` : hash SHA-256,
+   recherche par `sessionIdHash`, puis règles `ensureSessionExists` et
+   `ensureSessionIsValid` (`SESSION_*`). La session est attachée à `req.currentSession`.
+4. Le **controller** renvoie `req.currentUser`.
 
 ### Rafraîchissement
 
 ```text
-route → rate limiter → controller → service → helper → repository → utils JWT
+route → rate limiter → controller → service → helper → repositories → utils JWT
 ```
 
 1. Le **controller** lit le cookie `REFRESH_COOKIE_NAME`.
 2. Le **service** vérifie signature et type `refresh` (`utils.verifyRefreshToken`), charge
-   l'utilisateur puis applique `ensureUserExists` et `ensureTokenVersionMatches`.
-3. Le **service** réémet une session fraîche et le **controller** repose le cookie.
+   l'utilisateur (`USER_SESSION_VIEW`) puis applique `ensureUserExists` et
+   `ensureTokenVersionMatches`.
+3. Le **service** vérifie la session active via `helpers.findActiveSession(payload.sessionId)`.
+4. Le **service** émet uniquement un nouvel access token pour le même `sessionId`
+   (`helpers.issueAccessToken`) ; le **controller** ne repose pas le cookie.
 
 ### Déconnexion
 
 ```text
-route → controller → service → helper → repository → Prisma
+route → controller → service → helper → repositories → Prisma
 ```
 
 1. Le **controller** extrait l'access token éventuel et le cookie refresh.
 2. Le **helper** retient le premier jeton valide (`access` ou `refresh`) dont
-   l'utilisateur et la `tokenVersion` correspondent, sinon lève `UNAUTHORIZED`.
-3. Le **service** incrémente `tokenVersion` via le repository ; le **controller** efface
-   le cookie et répond `204`.
+   l'utilisateur, la `tokenVersion` et la session active correspondent, sinon lève
+   `UNAUTHORIZED`.
+3. Le **service** révoque la session avec `builders.buildSessionRevokedData()` et
+   `repositories.updateUserSession(session.sessionIdHash, { revokedAt })` ; le
+   **controller** efface le cookie et répond `204`.
+
+---
+
+## 1.9 Modèle de session et évolutions futures
+
+Le modèle `UserSession` conserve uniquement `id`, `sessionIdHash` (`@unique`), `userId`
+(relation `User.sessions`, suppression en cascade), `expiresAt`, `revokedAt` et
+`createdAt`. Le `sessionId` en clair n'est jamais persisté : seuls les JWT le portent.
+`User.tokenVersion` est conservé pour permettre une future révocation globale, mais
+`logout` ne l'incrémente plus.
+
+Cette version allégée laisse volontairement hors périmètre, pour des évolutions futures :
+
+- le suivi d'activité (`lastActivityAt`), le délai d'inactivité (`SESSION_INACTIVE_IN`) et
+  la révocation pour inactivité ;
+- les métadonnées d'appareil (`ipAddress`, `userAgent`), la raison de révocation
+  (`revokedReason`) et la révocation par appareil ou au re-login ;
+- la purge périodique des sessions expirées, la rétention (`SESSION_RETENTION_DAYS`), les
+  jobs planifiés et l'arrêt gracieux associé ;
+- la rotation du refresh token et la détection de réutilisation ;
+- la révocation globale des sessions d'un utilisateur (`tokenVersion` incrémentée) et les
+  endpoints de gestion ou de liste des sessions ;
+- le mot de passe oublié et la réinitialisation du mot de passe.
 
 ---
 
@@ -584,4 +652,4 @@ route → controller → service → helper → repository → Prisma
 
 ---
 
-**Dernière mise à jour** : 21 décembre 2026
+**Dernière mise à jour** : 22 décembre 2026
