@@ -45,19 +45,21 @@ Crée un utilisateur (`User`) pour le personnel.
 {
   "name": "Ada Lovelace",
   "email": "ada@example.com",
-  "password": "motdepasse-solide"
+  "password": "Motdepasse-solide1!"
 }
 ```
 
-| Champ    | Type   | Requis | Validation                                 |
-| -------- | ------ | ------ | ------------------------------------------ |
-| name     | string | ✅     | 2 à 100 caractères                         |
-| email    | string | ✅     | email valide, normalisé (trim + minuscule) |
-| password | string | ✅     | 8 caractères minimum                       |
+| Champ    | Type   | Requis | Validation                                                               |
+| -------- | ------ | ------ | ------------------------------------------------------------------------ |
+| name     | string | ✅     | 2 à 100 caractères                                                       |
+| email    | string | ✅     | email valide, normalisé (trim + minuscule)                               |
+| password | string | ✅     | 8 caractères minimum, majuscule, minuscule, chiffre et caractère spécial |
 
 ### Règles de validation
 
 - `email` est nettoyé et passé en minuscules.
+- `password` doit contenir au moins 8 caractères, une majuscule, une minuscule, un
+  chiffre et un caractère spécial (validation à l'inscription uniquement).
 - `password` est haché avec **argon2** (paramètres `ARGON2_*`, voir le
   [guide](./GUIDE.md#configuration-argon2)) ; il n'est jamais stocké en clair.
 - `role` n'est pas accepté : la valeur par défaut est `LIBRARIAN`.
@@ -96,11 +98,11 @@ Crée un utilisateur (`User`) pour le personnel.
 
 **❌ Erreurs**
 
-| Code HTTP | Code                   | Description                                                               |
-| --------- | ---------------------- | ------------------------------------------------------------------------- |
-| 400       | `VALIDATION_ERROR`     | Corps invalide (champ manquant, email mal formé, mot de passe trop court) |
-| 409       | `EMAIL_ALREADY_EXISTS` | Email déjà utilisé                                                        |
-| 429       | `TOO_MANY_REQUESTS`    | Rate limiting dépassé                                                     |
+| Code HTTP | Code                   | Description                                                                |
+| --------- | ---------------------- | -------------------------------------------------------------------------- |
+| 400       | `VALIDATION_ERROR`     | Corps invalide (champ manquant, email mal formé, mot de passe trop faible) |
+| 409       | `EMAIL_ALREADY_EXISTS` | Email déjà utilisé                                                         |
+| 429       | `TOO_MANY_REQUESTS`    | Rate limiting dépassé                                                      |
 
 Détail : [annexes du domaine](./99-annexes.md) · [référence des erreurs](../../errors/reference-erreurs.md).
 
@@ -271,7 +273,7 @@ token dans un cookie `httpOnly`.
 ```json
 {
   "email": "ada@example.com",
-  "password": "motdepasse-solide"
+  "password": "Motdepasse-solide1!"
 }
 ```
 

@@ -36,9 +36,12 @@ curl -X POST http://localhost:3000/api/v1/auth/register \
   -d '{
     "name": "Ada Lovelace",
     "email": "ada@example.com",
-    "password": "motdepasse-solide"
+    "password": "Motdepasse-solide1!"
   }'
 ```
+
+Le mot de passe doit contenir au moins 8 caractères, avec une majuscule, une minuscule,
+un chiffre et un caractère spécial.
 
 **Réponse attendue (`201`)** :
 
@@ -121,7 +124,7 @@ curl -i -X POST http://localhost:3000/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{
     "email": "ada@example.com",
-    "password": "motdepasse-solide"
+    "password": "Motdepasse-solide1!"
   }'
 ```
 

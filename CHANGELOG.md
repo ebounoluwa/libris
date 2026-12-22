@@ -12,6 +12,8 @@ correspondante ; ce document présente l'impact par version.
 
 ### Ajouté
 
+- **[Sécurité]** Inscription : le mot de passe doit désormais contenir au moins 8
+  caractères, dont une majuscule, une minuscule, un chiffre et un caractère spécial.
 - **[Sécurité]** Paramètres Argon2 explicites et configurables via `ARGON2_MEMORY_COST`
   (défaut `65536`), `ARGON2_TIME_COST` (`3`), `ARGON2_PARALLELISM` (`4`) et
   `ARGON2_HASH_LENGTH` (`32`), utilisés pour hacher les mots de passe et les codes OTP.
