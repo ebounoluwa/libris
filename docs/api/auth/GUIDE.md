@@ -13,8 +13,6 @@
 - Les variables `OTP_*` et `RATE_LIMIT_*` (défauts : code à 6 chiffres, 5 tentatives, TTL
   10 minutes, 10 requêtes / 15 minutes par IP)
 - `REFRESH_COOKIE_NAME` (défaut `refreshToken`) pour le cookie `httpOnly` du refresh token
-- Pour le seed : `ADMIN_EMAIL`, `ADMIN_PASSWORD` (minimum 8 caractères) et `ADMIN_NAME`
-  (défaut `Administrateur`)
 
 ---
 
@@ -24,7 +22,6 @@
 cp .env.example .env
 npm install
 npm run db:migrate
-npm run db:seed           # optionnel : crée le premier compte ADMIN vérifié
 npm run dev               # http://localhost:3000
 ```
 
@@ -181,18 +178,6 @@ curl -i -b cookies.txt -X POST http://localhost:3000/api/v1/auth/logout
 
 ## Seed du premier administrateur
 
-```bash
-ADMIN_EMAIL=admin@example.com \
-ADMIN_PASSWORD=motdepasse-solide \
-ADMIN_NAME="Administrateur" \
-npm run db:seed
-```
-
-Le script `prisma/seed.js` valide ces variables, hache le mot de passe avec argon2 et crée
-un compte `ADMIN` avec `emailVerified: true`. Il est idempotent : si un compte existe déjà
-pour `ADMIN_EMAIL`, il n'est ni modifié ni dupliqué. Le script n'est pas appelé par
-l'application ; il se lance manuellement (`npm run db:seed`).
-
 ---
 
 ## Rate limiting
@@ -241,12 +226,12 @@ node -e "require('./src/app')"
 Pour un test de validation complet (`400`), utiliser Supertest :
 
 ```js
-const request = require('supertest');
-const app = require('./src/app');
+const request = require("supertest");
+const app = require("./src/app");
 
 request(app)
-  .post('/api/v1/auth/register')
-  .send({ email: 'bad' })
+  .post("/api/v1/auth/register")
+  .send({ email: "bad" })
   .then((res) => console.log(res.status)); // 400
 ```
 
