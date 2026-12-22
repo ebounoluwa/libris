@@ -11,7 +11,7 @@ const utils = require("../utils");
 exports.verifySession = async (req, res, next) => {
   try {
     const sessionId = req.user.sessionId;
-    const sessionIdHash = utils.hashSha256(sessionId);
+    const sessionIdHash = utils.hashInSha(sessionId);
 
     const userSession =
       await repositories.findSessionBySessionId(sessionIdHash);

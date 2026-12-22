@@ -24,7 +24,7 @@ describe("helpers/auth.helper", () => {
     const find = jest
       .spyOn(repositories, "findUserByEmail")
       .mockResolvedValue(null);
-    const hash = jest.spyOn(utils, "hash").mockResolvedValue("hashed");
+    const hash = jest.spyOn(utils, "hashPassword").mockResolvedValue("hashed");
     const build = jest
       .spyOn(builders, "buildUserCreatePayload")
       .mockReturnValue(hashedPayload);
@@ -49,7 +49,7 @@ describe("helpers/auth.helper", () => {
     jest.spyOn(repositories, "findUserByEmail").mockResolvedValue({
       id: "existing",
     });
-    const hash = jest.spyOn(utils, "hash");
+    const hash = jest.spyOn(utils, "hashPassword");
 
     // Act
     const promise = helpers.prepareRegistration(data);
@@ -414,9 +414,7 @@ describe("helpers/auth.helper — sessions et connexion", () => {
     const uuid = jest
       .spyOn(utils, "generateUuid")
       .mockReturnValue("session-id");
-    const hash = jest
-      .spyOn(utils, "hashSha256")
-      .mockReturnValue("session-hash");
+    const hash = jest.spyOn(utils, "hashInSha").mockReturnValue("session-hash");
     const build = jest
       .spyOn(builders, "buildSessionData")
       .mockReturnValue(payload);
@@ -492,9 +490,7 @@ describe("helpers/auth.helper — sessions et connexion", () => {
       expiresAt: new Date("2026-12-23T00:00:00.000Z"),
       revokedAt: null,
     };
-    const hash = jest
-      .spyOn(utils, "hashSha256")
-      .mockReturnValue("session-hash");
+    const hash = jest.spyOn(utils, "hashInSha").mockReturnValue("session-hash");
     const find = jest
       .spyOn(repositories, "findSessionBySessionId")
       .mockResolvedValue(userSession);
@@ -532,7 +528,7 @@ describe("helpers/auth.helper — sessions et connexion", () => {
     "refuse une session %s via la règle adaptée",
     async (_label, userSession, errorCode, statusCode) => {
       // Arrange
-      jest.spyOn(utils, "hashSha256").mockReturnValue("session-hash");
+      jest.spyOn(utils, "hashInSha").mockReturnValue("session-hash");
       jest
         .spyOn(repositories, "findSessionBySessionId")
         .mockResolvedValue(userSession);
@@ -577,7 +573,7 @@ describe("helpers/auth.helper — déconnexion", () => {
   });
 
   const mockActiveSession = (payload) => {
-    jest.spyOn(utils, "hashSha256").mockReturnValue("session-hash");
+    jest.spyOn(utils, "hashInSha").mockReturnValue("session-hash");
     jest
       .spyOn(repositories, "findSessionBySessionId")
       .mockResolvedValue(activeSession);

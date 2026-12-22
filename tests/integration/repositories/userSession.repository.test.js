@@ -29,7 +29,7 @@ describe("repositories/userSession.repository (intégration)", () => {
   it("crée puis retrouve une session par le hash de son identifiant", async () => {
     // Arrange
     const user = await createUser();
-    const sessionIdHash = utils.hashSha256(utils.generateUuid());
+    const sessionIdHash = utils.hashInSha(utils.generateUuid());
     const expiresAt = new Date(Date.now() + 12 * 60 * 60 * 1000);
     const payload = builders.buildSessionData({
       sessionIdHash,
@@ -59,7 +59,7 @@ describe("repositories/userSession.repository (intégration)", () => {
   it("renvoie null pour un hash de session inconnu", async () => {
     // Act
     const found = await repositories.findSessionBySessionId(
-      utils.hashSha256(utils.generateUuid()),
+      utils.hashInSha(utils.generateUuid()),
     );
 
     // Assert
@@ -69,7 +69,7 @@ describe("repositories/userSession.repository (intégration)", () => {
   it("révoque une session en renseignant revokedAt", async () => {
     // Arrange
     const user = await createUser();
-    const sessionIdHash = utils.hashSha256(utils.generateUuid());
+    const sessionIdHash = utils.hashInSha(utils.generateUuid());
     const payload = builders.buildSessionData({
       sessionIdHash,
       userId: user.id,
