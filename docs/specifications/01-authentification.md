@@ -223,8 +223,8 @@ qu'à l'inscription), incrément de
 
 ## Middlewares d'authentification et d'autorisation
 
-Fichiers : `src/middlewares/auth.middleware.js` et `src/middlewares/session.middleware.js`
-(exportés par `src/middlewares/index.js`).
+Fichiers : `src/middlewares/auth.middleware.js`, `src/middlewares/user.middleware.js` et
+`src/middlewares/session.middleware.js` (exportés par `src/middlewares/index.js`).
 
 | Middleware            | Comportement                                                                                                                                                                                                                                                                                 |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -263,7 +263,7 @@ Codes partagés utilisés : `VALIDATION_ERROR` (`400`), `UNAUTHORIZED` (`401`),
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Prisma       | `prisma/schema.prisma` (+ migration `UserSession`), `prisma/seed.js` (à venir)                                                                                                                                                |
 | Config       | `src/config/env.js` (`REFRESH_COOKIE_NAME`, `SESSION_EXPIRES_IN`), `.env.example`, `.env.test.example`                                                                                                                        |
-| Middlewares  | `src/middlewares/auth.middleware.js`, `src/middlewares/session.middleware.js`, `src/middlewares/rateLimit.middleware.js`                                                                                                      |
+| Middlewares  | `src/middlewares/auth.middleware.js`, `src/middlewares/user.middleware.js`, `src/middlewares/session.middleware.js`, `src/middlewares/rateLimit.middleware.js`                                                                |
 | Validators   | `src/validators/auth.validator.js` (login, verifyEmail, resendOtp, forgotPassword, resetPassword)                                                                                                                             |
 | Routes       | `src/routes/auth.routes.js`                                                                                                                                                                                                   |
 | Controllers  | `src/controllers/auth.controller.js`                                                                                                                                                                                          |
