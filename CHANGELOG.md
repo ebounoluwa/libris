@@ -10,6 +10,8 @@ correspondante ; ce document présente l'impact par version.
 
 ## [Non publié]
 
+## [0.3.0] - 2026-12-22
+
 ### Ajouté
 
 - **[Sécurité]** Inscription : le mot de passe doit désormais contenir au moins 8
@@ -58,6 +60,11 @@ correspondante ; ce document présente l'impact par version.
 
 ### Modifié
 
+- **[Interne]** Code des utils aligné sur le style d'ebulletin-backend : regroupement des
+  fonctions crypto/password/argon2 dans `crypto.util.js`, utilisation de la lib `ms` pour
+  le parsing de durées, ajout de `formatDateFR`, `getExpirationDate`, `getDurationInMs`,
+  `getDateBeforeDuration`, renommages `hashSha256` → `hashInSha`, `hash` → `hashPassword`,
+  `verify` → `verifyPassword`, suppression de `password.util.js` et `argon2.util.js`.
 - **[Interne]** Refactors auth : middleware `authenticate` autonome, règles renommées
   `ensure*`, helpers redondants supprimés et erreurs JWT spécifiques
   (`TOKEN_INVALID_OR_EXPIRED`, `INVALID_TOKEN_TYPE`, `TOKEN_VERSION_MISMATCH`).
@@ -156,6 +163,7 @@ correspondante ; ce document présente l'impact par version.
   remplacés par la nouvelle organisation (`docs/api/conventions.md`,
   `docs/errors/reference-erreurs.md`).
 
-[non publié]: https://github.com/aristide-ghd/layered-backend-architecture/compare/v0.2.0...HEAD
+[non publié]: https://github.com/aristide-ghd/layered-backend-architecture/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/aristide-ghd/layered-backend-architecture/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/aristide-ghd/layered-backend-architecture/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/aristide-ghd/layered-backend-architecture/releases/tag/v0.1.0
