@@ -40,8 +40,14 @@ router.post(
   controllers.login,
 );
 
-/** Déclare GET /auth/me pour l'utilisateur authentifié. */
-router.get("/me", middlewares.authenticate, controllers.getCurrentUser);
+/** Déclare GET /auth/me pour l'utilisateur authentifié et sa session active. */
+router.get(
+  "/me",
+  middlewares.authenticate,
+  middlewares.verifyUserExists,
+  middlewares.verifySession,
+  controllers.getCurrentUser,
+);
 
 /** Déclare POST /auth/refresh (cookie refresh) et le branche sur le contrôleur auth. */
 router.post("/refresh", middlewares.authOtpRateLimiter, controllers.refresh);

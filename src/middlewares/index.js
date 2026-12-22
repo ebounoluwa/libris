@@ -2,18 +2,20 @@
  * Réexporte tous les middlewares de l'application.
  */
 
-const errorHandlerMiddleware = require('./errorHandler.middleware');
-const errorNormalizerMiddleware = require('./errorNormalizer.middleware');
-const authMiddleware = require('./auth.middleware');
-const notFoundMiddleware = require('./notFound.middleware');
-const joiMiddleware = require('./joi.middleware');
-const rateLimitMiddleware = require('./rateLimit.middleware');
+const errorHandlerMiddleware = require("./errorHandler.middleware");
+const errorNormalizerMiddleware = require("./errorNormalizer.middleware");
+const authMiddleware = require("./auth.middleware");
+const sessionMiddleware = require("./session.middleware");
+const notFoundMiddleware = require("./notFound.middleware");
+const joiMiddleware = require("./joi.middleware");
+const rateLimitMiddleware = require("./rateLimit.middleware");
 
 module.exports = {
-    ...errorHandlerMiddleware,
-    ...errorNormalizerMiddleware,
-    ...authMiddleware,
-    ...notFoundMiddleware,
-    ...rateLimitMiddleware,
-    validate: joiMiddleware,
+  ...errorHandlerMiddleware,
+  ...errorNormalizerMiddleware,
+  ...authMiddleware,
+  ...sessionMiddleware,
+  ...notFoundMiddleware,
+  ...rateLimitMiddleware,
+  validate: joiMiddleware,
 };

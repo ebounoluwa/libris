@@ -3,6 +3,7 @@ const helpers = require("../helpers");
 const utils = require("../utils");
 const rules = require("../rules/auth.rules");
 const views = require("../views");
+const builders = require("../builders");
 const notifications = require("./notifications");
 
 /** Enchaîne l'inscription, la création du code de vérification puis son envoi par email. */
@@ -41,47 +42,42 @@ exports.resendOtp = async (data) => {
   await notifications.notifyEmailVerificationCode(verification);
 };
 
-/** Vérifie les identifiants puis émet une nouvelle session. */
+/** Vérifie les identifiants, crée une session puis émet les jetons associés. */
 exports.loginUser = async ({ email, password }) => {
   const user = await repositories.findUserByEmail(email, views.USER_AUTH_VIEW);
 
   await rules.ensureCredentialsValid(user, password);
   rules.ensureEmailVerified(user);
 
-  return helpers.issueSession(user);
+  const sessionId = await helpers.createSession(user.id);
+
+  return helpers.issueSession(user, sessionId);
 };
 
-/** Charge la projection publique de l'utilisateur courant ou refuse la session. */
-exports.getCurrentUser = async (userId, tokenVersion) => {
-  const user = await repositories.findUserById(userId, {
-    ...views.USER_PUBLIC_VIEW,
-    tokenVersion: true,
-  });
-
-  rules.ensureUserExists(user);
-  rules.ensureTokenVersionMatches(user, tokenVersion);
-
-  const { tokenVersion: _version, ...publicUser } = user;
-  return publicUser;
-};
-
-/** Vérifie le refresh token puis émet une nouvelle paire de jetons. */
+/** Vérifie le refresh token et sa session puis émet uniquement un nouvel access token. */
 exports.refreshSession = async (refreshToken) => {
   const payload = utils.verifyRefreshToken(refreshToken);
   const user = await repositories.findUserById(
     payload.userId,
-    views.USER_AUTH_VIEW,
+    views.USER_SESSION_VIEW,
   );
 
   rules.ensureUserExists(user);
   rules.ensureTokenVersionMatches(user, payload.tokenVersion);
+  await helpers.findActiveSession(payload.sessionId);
 
-  return helpers.issueSession(user);
+  return helpers.issueAccessToken(user, payload.sessionId);
 };
 
-/** Révoque toutes les sessions de l'utilisateur en incrémentant sa version de jetons. */
+/** Révoque la session courante associée à l'access token ou au refresh token. */
 exports.logoutUser = async ({ accessToken, refreshToken }) => {
-  const user = await helpers.resolveLogoutUser({ accessToken, refreshToken });
+  const session = await helpers.resolveLogoutUser({
+    accessToken,
+    refreshToken,
+  });
 
-  await repositories.incrementTokenVersion(user.id);
+  await repositories.updateUserSession(
+    session.sessionIdHash,
+    builders.buildSessionRevokedData(),
+  );
 };

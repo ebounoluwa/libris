@@ -5,7 +5,7 @@ const errors = require("../errors");
 /**
  * Authentifie la requête via l'access token JWT.
  *
- * Payload attendu : { userId, tokenVersion, type }
+ * Payload attendu : { userId, sessionId, tokenVersion, type }
  *
  * 1. Header Authorization présent et format Bearer
  * 2. JWT valide (signature + expiration)
@@ -30,7 +30,7 @@ exports.authenticate = (req, res, next) => {
     const payload = jwt.verify(token, config.jwt.accessSecret);
 
     // Vérifier la présence de tous les champs du payload
-    const requiredFields = ["userId", "tokenVersion", "type"];
+    const requiredFields = ["userId", "sessionId", "tokenVersion", "type"];
 
     for (const field of requiredFields) {
       if (payload[field] === undefined || payload[field] === null) {
@@ -46,6 +46,7 @@ exports.authenticate = (req, res, next) => {
     // Mise à disposition des données du token
     req.user = {
       userId: payload.userId,
+      sessionId: payload.sessionId,
       tokenVersion: payload.tokenVersion,
       type: payload.type,
     };
@@ -63,11 +64,11 @@ exports.authenticate = (req, res, next) => {
 exports.authorize =
   (...roles) =>
   (req, res, next) => {
-    if (!req.user) {
+    if (!req.currentUser) {
       return next(errors.unauthorizedError());
     }
 
-    if (!roles.includes(req.user.role)) {
+    if (!roles.includes(req.currentUser.role)) {
       return next(errors.forbiddenError());
     }
 

@@ -385,7 +385,7 @@ describe("helpers/auth.helper — renvoi du code de vérification", () => {
   });
 });
 
-describe("helpers/auth.helper — session et connexion", () => {
+describe("helpers/auth.helper — sessions et connexion", () => {
   const authUser = () => ({
     id: "user-1",
     name: "Alice",
@@ -399,10 +399,47 @@ describe("helpers/auth.helper — session et connexion", () => {
   });
 
   afterEach(() => {
+    jest.useRealTimers();
     jest.restoreAllMocks();
   });
 
-  it("émet une session sans exposer le hash ni la version de jetons", () => {
+  it("crée une session avec un identifiant aléatoire et un hash SHA-256", async () => {
+    // Arrange
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-22T12:00:00.000Z"));
+    const payload = {
+      sessionIdHash: "session-hash",
+      userId: "user-1",
+      expiresAt: new Date("2026-12-23T00:00:00.000Z"),
+    };
+    const uuid = jest
+      .spyOn(utils, "generateUuid")
+      .mockReturnValue("session-id");
+    const hash = jest
+      .spyOn(utils, "hashSha256")
+      .mockReturnValue("session-hash");
+    const build = jest
+      .spyOn(builders, "buildSessionData")
+      .mockReturnValue(payload);
+    const create = jest
+      .spyOn(repositories, "createUserSession")
+      .mockResolvedValue({ id: "session-row-1" });
+
+    // Act
+    const sessionId = await helpers.createSession("user-1");
+
+    // Assert
+    expect(uuid).toHaveBeenCalledWith();
+    expect(hash).toHaveBeenCalledWith("session-id");
+    expect(build).toHaveBeenCalledWith({
+      sessionIdHash: "session-hash",
+      userId: "user-1",
+      expiresAt: payload.expiresAt,
+    });
+    expect(create).toHaveBeenCalledWith(payload);
+    expect(sessionId).toBe("session-id");
+  });
+
+  it("émet une paire de jetons pour la session sans exposer le hash ni la version", () => {
     // Arrange
     const user = authUser();
     const tokens = { accessToken: "access-jwt", refreshToken: "refresh-jwt" };
@@ -411,10 +448,10 @@ describe("helpers/auth.helper — session et connexion", () => {
       .mockReturnValue(tokens);
 
     // Act
-    const session = helpers.issueSession(user);
+    const session = helpers.issueSession(user, "session-id");
 
     // Assert
-    expect(generate).toHaveBeenCalledWith(user);
+    expect(generate).toHaveBeenCalledWith(user, "session-id");
     expect(session.accessToken).toBe("access-jwt");
     expect(session.refreshToken).toBe("refresh-jwt");
     expect(session.user).toMatchObject({
@@ -425,21 +462,140 @@ describe("helpers/auth.helper — session et connexion", () => {
     expect(session.user).not.toHaveProperty("passwordHash");
     expect(session.user).not.toHaveProperty("tokenVersion");
   });
+
+  it("émet uniquement un access token pour une session existante", () => {
+    // Arrange
+    const user = authUser();
+    const generate = jest
+      .spyOn(utils, "generateAccessToken")
+      .mockReturnValue("access-jwt");
+
+    // Act
+    const session = helpers.issueAccessToken(user, "session-id");
+
+    // Assert
+    expect(generate).toHaveBeenCalledWith(user, "session-id");
+    expect(session).toMatchObject({
+      accessToken: "access-jwt",
+      user: { id: "user-1", email: user.email, role: "LIBRARIAN" },
+    });
+    expect(session).not.toHaveProperty("refreshToken");
+    expect(session.user).not.toHaveProperty("passwordHash");
+    expect(session.user).not.toHaveProperty("tokenVersion");
+  });
+
+  it("retrouve une session active par son hash", async () => {
+    // Arrange
+    const userSession = {
+      id: "session-row-1",
+      sessionIdHash: "session-hash",
+      expiresAt: new Date("2026-12-23T00:00:00.000Z"),
+      revokedAt: null,
+    };
+    const hash = jest
+      .spyOn(utils, "hashSha256")
+      .mockReturnValue("session-hash");
+    const find = jest
+      .spyOn(repositories, "findSessionBySessionId")
+      .mockResolvedValue(userSession);
+
+    // Act
+    const result = await helpers.findActiveSession("session-id");
+
+    // Assert
+    expect(hash).toHaveBeenCalledWith("session-id");
+    expect(find).toHaveBeenCalledWith("session-hash");
+    expect(result).toBe(userSession);
+  });
+
+  it.each([
+    ["session absente", null, errors.ERROR_CODES.SESSION_NOT_FOUND, 401],
+    [
+      "session expirée",
+      {
+        expiresAt: new Date("2020-01-01T00:00:00.000Z"),
+        revokedAt: null,
+      },
+      errors.ERROR_CODES.SESSION_EXPIRED,
+      401,
+    ],
+    [
+      "session révoquée",
+      {
+        expiresAt: new Date("2999-01-01T00:00:00.000Z"),
+        revokedAt: new Date("2026-12-22T12:00:00.000Z"),
+      },
+      errors.ERROR_CODES.SESSION_REVOKED,
+      401,
+    ],
+  ])(
+    "refuse une session %s via la règle adaptée",
+    async (_label, userSession, errorCode, statusCode) => {
+      // Arrange
+      jest.spyOn(utils, "hashSha256").mockReturnValue("session-hash");
+      jest
+        .spyOn(repositories, "findSessionBySessionId")
+        .mockResolvedValue(userSession);
+
+      // Act
+      const promise = helpers.findActiveSession("session-id");
+
+      // Assert
+      await expect(promise).rejects.toMatchObject({
+        statusCode,
+        errorCode,
+      });
+    },
+  );
+
+  it("refuse la recherche d'une session sans identifiant", async () => {
+    // Arrange
+    const find = jest.spyOn(repositories, "findSessionBySessionId");
+
+    // Act
+    const promise = helpers.findActiveSession(undefined);
+
+    // Assert
+    await expect(promise).rejects.toMatchObject({
+      statusCode: 401,
+      errorCode: errors.ERROR_CODES.SESSION_NOT_FOUND,
+    });
+    expect(find).not.toHaveBeenCalled();
+  });
 });
 
 describe("helpers/auth.helper — déconnexion", () => {
+  const activeSession = {
+    id: "session-row-1",
+    sessionIdHash: "session-hash",
+    expiresAt: new Date("2999-01-01T00:00:00.000Z"),
+    revokedAt: null,
+  };
+
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  it("préfère l'access token valide pour résoudre l'utilisateur", async () => {
+  const mockActiveSession = (payload) => {
+    jest.spyOn(utils, "hashSha256").mockReturnValue("session-hash");
+    jest
+      .spyOn(repositories, "findSessionBySessionId")
+      .mockResolvedValue(activeSession);
+  };
+
+  it("préfère l'access token valide pour résoudre la session", async () => {
     // Arrange
-    const user = { id: "user-1", tokenVersion: 0 };
+    const user = { id: "user-1", tokenVersion: 0, role: "LIBRARIAN" };
     const verifyAccess = jest
       .spyOn(utils, "verifyAccessToken")
-      .mockReturnValue({ userId: user.id, tokenVersion: 0 });
+      .mockReturnValue({
+        userId: user.id,
+        sessionId: "session-id",
+        tokenVersion: 0,
+      });
     const verifyRefresh = jest.spyOn(utils, "verifyRefreshToken");
     jest.spyOn(repositories, "findUserById").mockResolvedValue(user);
+    mockActiveSession();
 
     // Act
     const result = await helpers.resolveLogoutUser({
@@ -448,21 +604,30 @@ describe("helpers/auth.helper — déconnexion", () => {
     });
 
     // Assert
-    expect(result).toBe(user);
+    expect(result).toBe(activeSession);
     expect(verifyAccess).toHaveBeenCalledWith("access");
     expect(verifyRefresh).not.toHaveBeenCalled();
+    expect(repositories.findUserById).toHaveBeenCalledWith(
+      user.id,
+      views.USER_SESSION_VIEW,
+    );
   });
 
   it("se rabat sur le cookie refresh si l'access token est invalide", async () => {
     // Arrange
-    const user = { id: "user-1", tokenVersion: 0 };
+    const user = { id: "user-1", tokenVersion: 0, role: "LIBRARIAN" };
     jest.spyOn(utils, "verifyAccessToken").mockImplementation(() => {
       throw new Error("invalid");
     });
     const verifyRefresh = jest
       .spyOn(utils, "verifyRefreshToken")
-      .mockReturnValue({ userId: user.id, tokenVersion: 0 });
+      .mockReturnValue({
+        userId: user.id,
+        sessionId: "session-id",
+        tokenVersion: 0,
+      });
     jest.spyOn(repositories, "findUserById").mockResolvedValue(user);
+    mockActiveSession();
 
     // Act
     const result = await helpers.resolveLogoutUser({
@@ -471,7 +636,7 @@ describe("helpers/auth.helper — déconnexion", () => {
     });
 
     // Assert
-    expect(result).toBe(user);
+    expect(result).toBe(activeSession);
     expect(verifyRefresh).toHaveBeenCalledWith("refresh");
   });
 

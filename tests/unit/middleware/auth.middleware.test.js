@@ -13,6 +13,7 @@ describe("middlewares/auth.middleware", () => {
       jwt.sign(
         {
           userId: "user-1",
+          sessionId: "session-1",
           tokenVersion: 2,
           type: "access",
           ...payload,
@@ -33,6 +34,7 @@ describe("middlewares/auth.middleware", () => {
       // Assert
       expect(req.user).toEqual({
         userId: "user-1",
+        sessionId: "session-1",
         tokenVersion: 2,
         type: "access",
       });
@@ -80,11 +82,16 @@ describe("middlewares/auth.middleware", () => {
       expect(req.user).toBeUndefined();
     });
 
-    it.each(["userId", "tokenVersion", "type"])(
+    it.each(["userId", "sessionId", "tokenVersion", "type"])(
       "transmet TOKEN_INVALID_OR_EXPIRED si le champ %s manque",
       async (field) => {
         // Arrange
-        const payload = { userId: "user-1", tokenVersion: 2, type: "access" };
+        const payload = {
+          userId: "user-1",
+          sessionId: "session-1",
+          tokenVersion: 2,
+          type: "access",
+        };
         delete payload[field];
         const token = jwt.sign(payload, config.jwt.accessSecret);
         const req = { headers: { authorization: `Bearer ${token}` } };
@@ -123,7 +130,7 @@ describe("middlewares/auth.middleware", () => {
   describe("authorize", () => {
     it("laisse passer un rôle autorisé", () => {
       // Arrange
-      const req = { user: { role: "ADMIN" } };
+      const req = { currentUser: { role: "ADMIN" } };
       const next = jest.fn();
 
       // Act
@@ -135,7 +142,7 @@ describe("middlewares/auth.middleware", () => {
 
     it("transmet FORBIDDEN pour un rôle non autorisé", () => {
       // Arrange
-      const req = { user: { role: "LIBRARIAN" } };
+      const req = { currentUser: { role: "LIBRARIAN" } };
       const next = jest.fn();
 
       // Act
