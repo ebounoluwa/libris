@@ -105,21 +105,76 @@ exports.recreateEmailVerificationCode = async ({ email }) => {
   return { user, ...verification };
 };
 
-/**
- * Émet une paire de jetons et prépare l'utilisateur public à renvoyer au client.
- */
-exports.issueSession = (user) => {
-  const { accessToken, refreshToken } = utils.generateAuthTokens(user);
+const toPublicUser = (user) => {
   const { passwordHash, tokenVersion, ...publicUser } = user;
+
+  return publicUser;
+};
+
+/**
+ * Crée une session persistée pour l'utilisateur et renvoie son identifiant en clair.
+ */
+exports.createSession = async (userId) => {
+  const sessionId = utils.generateUuid();
+  const sessionIdHash = utils.hashSha256(sessionId);
+  const expiresAt = utils.addDuration(new Date(), config.session.expiresIn);
+
+  const payload = builders.buildSessionData({
+    sessionIdHash,
+    userId,
+    expiresAt,
+  });
+
+  await repositories.createUserSession(payload);
+
+  return sessionId;
+};
+
+/**
+ * Émet une paire de jetons pour la session et prépare l'utilisateur public.
+ */
+exports.issueSession = (user, sessionId) => {
+  const { accessToken, refreshToken } = utils.generateAuthTokens(
+    user,
+    sessionId,
+  );
 
   return {
     accessToken,
     refreshToken,
-    user: publicUser,
+    user: toPublicUser(user),
   };
 };
 
-const resolveTokenUser = async (verifier, token) => {
+/**
+ * Émet uniquement un access token pour une session existante et prépare l'utilisateur public.
+ */
+exports.issueAccessToken = (user, sessionId) => {
+  const accessToken = utils.generateAccessToken(user, sessionId);
+
+  return {
+    accessToken,
+    user: toPublicUser(user),
+  };
+};
+
+/**
+ * Retrouve une session par son identifiant en clair et vérifie qu'elle est active.
+ */
+exports.findActiveSession = async (sessionId) => {
+  const sessionIdHash =
+    typeof sessionId === "string" ? utils.hashSha256(sessionId) : null;
+  const userSession = sessionIdHash
+    ? await repositories.findSessionBySessionId(sessionIdHash)
+    : null;
+
+  rules.ensureSessionExists(userSession);
+  rules.ensureSessionIsValid(userSession);
+
+  return userSession;
+};
+
+const resolveTokenSession = async (verifier, token) => {
   let payload = null;
 
   if (token) {
@@ -134,21 +189,21 @@ const resolveTokenUser = async (verifier, token) => {
 
   const user = await repositories.findUserById(
     payload.userId,
-    views.USER_AUTH_VIEW,
+    views.USER_SESSION_VIEW,
   );
   rules.ensureUserExists(user);
   rules.ensureTokenVersionMatches(user, payload.tokenVersion);
 
-  return user;
+  return exports.findActiveSession(payload.sessionId);
 };
 
 /**
- * Résout l'utilisateur d'une déconnexion depuis l'access token ou, à défaut, le refresh token.
+ * Résout la session active associée à l'access token ou, à défaut, au refresh token.
  */
 exports.resolveLogoutUser = async ({ accessToken, refreshToken }) => {
   if (accessToken) {
     try {
-      return await resolveTokenUser(utils.verifyAccessToken, accessToken);
+      return await resolveTokenSession(utils.verifyAccessToken, accessToken);
     } catch (error) {
       if (!(error instanceof errors.AppError)) {
         throw error;
@@ -158,7 +213,7 @@ exports.resolveLogoutUser = async ({ accessToken, refreshToken }) => {
 
   if (refreshToken) {
     try {
-      return await resolveTokenUser(utils.verifyRefreshToken, refreshToken);
+      return await resolveTokenSession(utils.verifyRefreshToken, refreshToken);
     } catch (error) {
       if (!(error instanceof errors.AppError)) {
         throw error;

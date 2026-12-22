@@ -35,6 +35,7 @@ const envSchema = Joi.object({
   JWT_ACCESS_EXPIRES_IN: Joi.string().default("15m"),
   JWT_REFRESH_EXPIRES_IN: Joi.string().default("7d"),
   REFRESH_COOKIE_NAME: Joi.string().trim().min(1).default("refreshToken"),
+  SESSION_EXPIRES_IN: Joi.string().default("12h"),
 
   // Argon2
   ARGON2_MEMORY_COST: Joi.number().integer().min(8).default(65536),
@@ -131,6 +132,10 @@ module.exports = {
     accessExpiresIn: envVars.JWT_ACCESS_EXPIRES_IN,
     refreshExpiresIn: envVars.JWT_REFRESH_EXPIRES_IN,
     refreshCookieName: envVars.REFRESH_COOKIE_NAME,
+  },
+
+  session: {
+    expiresIn: envVars.SESSION_EXPIRES_IN,
   },
 
   rateLimit: {

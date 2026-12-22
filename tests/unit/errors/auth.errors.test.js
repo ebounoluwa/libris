@@ -46,6 +46,24 @@ describe("errors/auth.errors", () => {
       "TOKEN_VERSION_MISMATCH",
       "Session révoquée. Veuillez vous reconnecter.",
     ],
+    [
+      "sessionNotFoundError",
+      401,
+      "SESSION_NOT_FOUND",
+      "Session introuvable. Veuillez vous reconnecter.",
+    ],
+    [
+      "sessionExpiredError",
+      401,
+      "SESSION_EXPIRED",
+      "Session expirée. Veuillez vous reconnecter.",
+    ],
+    [
+      "sessionRevokedError",
+      401,
+      "SESSION_REVOKED",
+      "Session révoquée. Veuillez vous reconnecter.",
+    ],
   ])(
     "%s construit une AppError %i avec le code %s",
     (factoryName, statusCode, errorCode, defaultMessage) => {

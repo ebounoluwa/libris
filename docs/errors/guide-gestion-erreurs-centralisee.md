@@ -115,7 +115,7 @@ Toutes les erreurs applicatives doivent partager la même forme.
 class AppError extends Error {
   constructor(message, statusCode, errorCode) {
     super(message);
-    this.name = 'AppError';
+    this.name = "AppError";
     this.statusCode = statusCode;
     this.errorCode = errorCode;
     this.isOperational = true;
@@ -143,33 +143,36 @@ Les codes doivent être des constantes, jamais des chaînes écrites à plusieur
 
 ```js
 // src/errors/codes/user.codes.js
-exports.USER_NOT_FOUND = 'USER_NOT_FOUND';
-exports.USER_ALREADY_EXISTS = 'USER_ALREADY_EXISTS';
-exports.USER_INVALID_DATA = 'USER_INVALID_DATA';
+exports.USER_NOT_FOUND = "USER_NOT_FOUND";
+exports.USER_ALREADY_EXISTS = "USER_ALREADY_EXISTS";
+exports.USER_INVALID_DATA = "USER_INVALID_DATA";
 ```
 
 La factory évite de répéter `new AppError(...)` :
 
 ```js
 // src/errors/errorFactory.error.js
-const { AppError } = require('./appError.error');
+const { AppError } = require("./appError.error");
 
-exports.createError = (message, statusCode, errorCode) => new AppError(message, statusCode, errorCode);
+exports.createError = (message, statusCode, errorCode) =>
+  new AppError(message, statusCode, errorCode);
 ```
 
 Chaque domaine expose ensuite des fonctions expressives :
 
 ```js
 // src/errors/domains/user.error.js
-const { createError } = require('../errorFactory.error');
-const { HTTP_STATUS } = require('../../constants');
-const ERROR_CODES = require('../codes');
+const { createError } = require("../errorFactory.error");
+const { HTTP_STATUS } = require("../../constants");
+const ERROR_CODES = require("../codes");
 
-exports.userNotFoundError = (message = 'Utilisateur introuvable.', errorCode = ERROR_CODES.USER_NOT_FOUND) =>
-  createError(message, HTTP_STATUS.NOT_FOUND, errorCode);
+exports.userNotFoundError = (
+  message = "Utilisateur introuvable.",
+  errorCode = ERROR_CODES.USER_NOT_FOUND,
+) => createError(message, HTTP_STATUS.NOT_FOUND, errorCode);
 
 exports.userAlreadyExistsError = (
-  message = 'Cet utilisateur existe déjà.',
+  message = "Cet utilisateur existe déjà.",
   errorCode = ERROR_CODES.USER_ALREADY_EXISTS,
 ) => createError(message, HTTP_STATUS.CONFLICT, errorCode);
 ```
@@ -203,23 +206,26 @@ propres erreurs. Le normaliseur les convertit vers `AppError`.
 
 ```js
 // src/middlewares/errorNormalizer.middleware.js
-const errors = require('../errors');
+const errors = require("../errors");
 
 const normalizeError = (err) => {
   if (err instanceof errors.AppError) {
     return err;
   }
 
-  if (err.name === 'CastError') {
-    return errors.invalidFormatError(err.path, `Valeur invalide pour le champ "${err.path}".`);
+  if (err.name === "CastError") {
+    return errors.invalidFormatError(
+      err.path,
+      `Valeur invalide pour le champ "${err.path}".`,
+    );
   }
 
-  if (err.name === 'ValidationError') {
-    return errors.validationError('Erreur de validation.');
+  if (err.name === "ValidationError") {
+    return errors.validationError("Erreur de validation.");
   }
 
-  if (err.code === 11000 || err.code === 'P2002') {
-    return errors.resourceAlreadyExistsError('Cette ressource existe déjà.');
+  if (err.code === 11000 || err.code === "P2002") {
+    return errors.resourceAlreadyExistsError("Cette ressource existe déjà.");
   }
 
   return err;
@@ -241,8 +247,8 @@ Le handler reçoit l'erreur normalisée et produit le contrat final.
 
 ```js
 // src/middlewares/errorHandler.middleware.js
-const config = require('../config/env.config');
-const { errorNormalizer } = require('./errorNormalizer.middleware');
+const config = require("../config/env.config");
+const { errorNormalizer } = require("./errorNormalizer.middleware");
 
 exports.errorHandler = (err, req, res, next) => {
   if (res.headersSent) {
@@ -254,19 +260,19 @@ exports.errorHandler = (err, req, res, next) => {
   const isOperational = error.isOperational === true;
 
   if (!isOperational) {
-    console.error('Erreur inattendue', err);
+    console.error("Erreur inattendue", err);
   }
 
   const response = {
     success: false,
     statusCode,
-    message: isOperational ? error.message : 'Erreur serveur interne',
+    message: isOperational ? error.message : "Erreur serveur interne",
     data: null,
   };
 
-  if (config.nodeEnv === 'development') {
+  if (config.nodeEnv === "development") {
     response.debug = {
-      code: error.errorCode || 'SERVER_ERROR',
+      code: error.errorCode || "SERVER_ERROR",
       timestamp: new Date().toISOString(),
       path: req.originalUrl,
       stack: error.stack,
@@ -301,10 +307,15 @@ Une route inconnue doit passer par le même circuit :
 
 ```js
 // src/middlewares/notFound.middleware.js
-const errors = require('../errors');
+const errors = require("../errors");
 
 exports.notFound = (req, res, next) => {
-  next(errors.resourceNotFoundError('La ressource demandée est introuvable.', errors.ROUTE_NOT_FOUND));
+  next(
+    errors.resourceNotFoundError(
+      "La ressource demandée est introuvable.",
+      errors.ROUTE_NOT_FOUND,
+    ),
+  );
 };
 ```
 
@@ -313,7 +324,7 @@ exports.notFound = (req, res, next) => {
 L'ordre est important : le 404 et le handler doivent être déclarés **après toutes les routes**.
 
 ```js
-app.use('/api/v1', routes);
+app.use("/api/v1", routes);
 
 app.use(notFound);
 app.use(errorHandler);
@@ -327,7 +338,7 @@ Le service métier lève une erreur de domaine :
 
 ```js
 // src/services/users/user.service.js
-const { userNotFoundError } = require('../../errors');
+const { userNotFoundError } = require("../../errors");
 
 exports.getById = async function getById(id) {
   const user = await userRepository.findById(id);
@@ -357,9 +368,10 @@ exports.getById = async (req, res, next) => {
 Il est aussi possible d'utiliser un wrapper asynchrone pour éviter les `try/catch` répétitifs :
 
 ```js
-const asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const asyncHandler = (fn) => (req, res, next) =>
+  Promise.resolve(fn(req, res, next)).catch(next);
 
-router.get('/:id', asyncHandler(userController.getById));
+router.get("/:id", asyncHandler(userController.getById));
 ```
 
 Règles :

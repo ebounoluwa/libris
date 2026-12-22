@@ -1,83 +1,103 @@
-const { prisma } = require('../../../lib/prisma');
-const repositories = require('../../../src/repositories');
-const views = require('../../../src/views');
-const { uniqueEmail } = require('../../fixtures/users.fixture');
-const { deleteUsers } = require('../../helpers/db.helper');
+const { prisma } = require("../../../lib/prisma");
+const repositories = require("../../../src/repositories");
+const views = require("../../../src/views");
+const { uniqueEmail } = require("../../fixtures/users.fixture");
+const { deleteUsers } = require("../../helpers/db.helper");
 
-describe('repositories/user.repository (intégration)', () => {
-    const createdIds = [];
+describe("repositories/user.repository (intégration)", () => {
+  const createdIds = [];
 
-    afterEach(async () => {
-        await deleteUsers(createdIds);
+  afterEach(async () => {
+    await deleteUsers(createdIds);
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  it("crée puis retrouve un utilisateur par email", async () => {
+    // Arrange
+    const email = uniqueEmail();
+
+    // Act
+    const created = await repositories.createUser(
+      { name: "Test User", email, passwordHash: "hash" },
+      views.USER_PUBLIC_VIEW,
+    );
+    createdIds.push(created.id);
+
+    const found = await repositories.findUserByEmail(
+      email,
+      views.USER_PUBLIC_VIEW,
+    );
+
+    // Assert
+    expect(created).toMatchObject({ name: "Test User", email });
+    expect(created.id).toBeDefined();
+    expect(created).not.toHaveProperty("passwordHash");
+    expect(found).toMatchObject({ id: created.id, email });
+    expect(found).not.toHaveProperty("passwordHash");
+  });
+
+  it("renvoie null pour un email inconnu", async () => {
+    // Act
+    const found = await repositories.findUserByEmail(
+      uniqueEmail(),
+      views.USER_PUBLIC_VIEW,
+    );
+
+    // Assert
+    expect(found).toBeNull();
+  });
+
+  it("retrouve un utilisateur par son identifiant avec la projection demandée", async () => {
+    // Arrange
+    const email = uniqueEmail();
+    const created = await repositories.createUser(
+      { name: "Test User", email, passwordHash: "hash" },
+      views.USER_PUBLIC_VIEW,
+    );
+    createdIds.push(created.id);
+
+    // Act
+    const publicUser = await repositories.findUserById(
+      created.id,
+      views.USER_PUBLIC_VIEW,
+    );
+    const authUser = await repositories.findUserById(
+      created.id,
+      views.USER_AUTH_VIEW,
+    );
+
+    // Assert
+    expect(publicUser).toMatchObject({ id: created.id, email });
+    expect(publicUser).not.toHaveProperty("passwordHash");
+    expect(authUser).toMatchObject({
+      id: created.id,
+      email,
+      passwordHash: "hash",
+      tokenVersion: 0,
     });
+  });
 
-    afterAll(async () => {
-        await prisma.$disconnect();
-    });
+  it("incrémente la version des jetons et renvoie la nouvelle valeur", async () => {
+    // Arrange
+    const email = uniqueEmail();
+    const created = await repositories.createUser(
+      { name: "Test User", email, passwordHash: "hash" },
+      views.USER_PUBLIC_VIEW,
+    );
+    createdIds.push(created.id);
 
-    it('crée puis retrouve un utilisateur par email', async () => {
-        // Arrange
-        const email = uniqueEmail();
+    // Act
+    const tokenVersion = await repositories.incrementTokenVersion(created.id);
+    const user = await repositories.findUserById(
+      created.id,
+      views.USER_AUTH_VIEW,
+    );
 
-        // Act
-        const created = await repositories.createUser(
-            { name: 'Test User', email, passwordHash: 'hash' },
-            views.USER_PUBLIC_VIEW,
-        );
-        createdIds.push(created.id);
-
-        const found = await repositories.findUserByEmail(email, views.USER_PUBLIC_VIEW);
-
-        // Assert
-        expect(created).toMatchObject({ name: 'Test User', email });
-        expect(created.id).toBeDefined();
-        expect(created).not.toHaveProperty('passwordHash');
-        expect(found).toMatchObject({ id: created.id, email });
-        expect(found).not.toHaveProperty('passwordHash');
-    });
-
-    it('renvoie null pour un email inconnu', async () => {
-        // Act
-        const found = await repositories.findUserByEmail(uniqueEmail(), views.USER_PUBLIC_VIEW);
-
-        // Assert
-        expect(found).toBeNull();
-    });
-
-    it('retrouve un utilisateur par son identifiant avec la projection demandée', async () => {
-        // Arrange
-        const email = uniqueEmail();
-        const created = await repositories.createUser(
-            { name: 'Test User', email, passwordHash: 'hash' },
-            views.USER_PUBLIC_VIEW,
-        );
-        createdIds.push(created.id);
-
-        // Act
-        const publicUser = await repositories.findUserById(created.id, views.USER_PUBLIC_VIEW);
-        const authUser = await repositories.findUserById(created.id, views.USER_AUTH_VIEW);
-
-        // Assert
-        expect(publicUser).toMatchObject({ id: created.id, email });
-        expect(publicUser).not.toHaveProperty('passwordHash');
-        expect(authUser).toMatchObject({ id: created.id, email, passwordHash: 'hash', tokenVersion: 0 });
-    });
-
-    it('incrémente la version des jetons et renvoie la nouvelle valeur', async () => {
-        // Arrange
-        const email = uniqueEmail();
-        const created = await repositories.createUser(
-            { name: 'Test User', email, passwordHash: 'hash' },
-            views.USER_PUBLIC_VIEW,
-        );
-        createdIds.push(created.id);
-
-        // Act
-        const tokenVersion = await repositories.incrementTokenVersion(created.id);
-        const user = await repositories.findUserById(created.id, views.USER_AUTH_VIEW);
-
-        // Assert
-        expect(tokenVersion).toBe(1);
-        expect(user.tokenVersion).toBe(1);
-    });
+    // Assert
+    expect(tokenVersion).toBe(1);
+    expect(user.tokenVersion).toBe(1);
+  });
 });

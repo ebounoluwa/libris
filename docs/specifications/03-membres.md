@@ -76,7 +76,11 @@ Tri par défaut : `name` croissant.
 **POST** `/api/v1/members`
 
 ```json
-{ "name": "Grace Hopper", "email": "grace@example.com", "phone": "+33123456789" }
+{
+  "name": "Grace Hopper",
+  "email": "grace@example.com",
+  "phone": "+33123456789"
+}
 ```
 
 | Champ   | Validation                                                                              |

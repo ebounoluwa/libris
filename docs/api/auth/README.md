@@ -1,7 +1,7 @@
 # 🔐 Documentation — Domaine Auth
 
-Inscription, vérification d'email et sessions JWT pour le personnel de la bibliothèque
-(modèle `User`).
+Inscription, vérification d'email et sessions persistées pour le personnel de la
+bibliothèque (modèles `User` et `UserSession`).
 
 ---
 
@@ -15,7 +15,7 @@ Inscription, vérification d'email et sessions JWT pour le personnel de la bibli
 
 ### **API**
 
-- 🔐 [**01-authentication.md**](./01-authentication.md) - Inscription, vérification d'email, connexion, profil, rafraîchissement et déconnexion (7 endpoints)
+- 🔐 [**01-authentication.md**](./01-authentication.md) - Inscription, vérification d'email, connexion, profil, rafraîchissement, déconnexion et évolutions futures (7 endpoints)
 - 📚 [**99-annexes.md**](./99-annexes.md) - Erreurs propres au domaine
 
 ### **Référence**
@@ -27,7 +27,7 @@ Inscription, vérification d'email et sessions JWT pour le personnel de la bibli
 
 ## 🎯 Vue d'ensemble
 
-- **Modèle** : `User` — personnel de la bibliothèque (`ADMIN`, `LIBRARIAN`).
+- **Modèles** : `User` — personnel de la bibliothèque (`ADMIN`, `LIBRARIAN`) ; `UserSession` — sessions persistées (hash SHA-256 du `sessionId`, expiration, révocation).
 - **Endpoints implémentés** : `POST /api/v1/auth/register`,
   `POST /api/v1/auth/verify-email`, `POST /api/v1/auth/resend-otp`, `POST /api/v1/auth/login`,
   `GET /api/v1/auth/me`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`.
@@ -35,9 +35,12 @@ Inscription, vérification d'email et sessions JWT pour le personnel de la bibli
   rate limiting par IP sur les routes publiques (`429 TOO_MANY_REQUESTS`), access token
   Bearer à courte durée et refresh token dans un cookie `httpOnly`, `Secure` en production
   et limité au chemin `/api/v1/auth`.
-- **Sessions** : `login` émet un access token et pose le refresh token en cookie ; `me`
-  exige un access token valide ; `refresh` fait tourner la session ; `logout` incrémente
-  `tokenVersion` et efface le cookie, ce qui invalide tous les jetons émis.
+- **Sessions** : `login` crée une session `UserSession` (durée `SESSION_EXPIRES_IN`,
+  défaut `12h`), émet un access token et pose le refresh token en cookie ; les JWT portent
+  le `sessionId` ; `me` vérifie l'utilisateur (`tokenVersion`) puis la session active ;
+  `refresh` émet uniquement un nouvel access token pour la même session sans reposer le
+  cookie ; `logout` révoque la session courante sans incrémenter `tokenVersion` et efface
+  le cookie.
 - **Vérification email** : un code OTP `EMAIL_VERIFICATION` est généré, haché et envoyé par
   email à l'inscription ; `verify-email` le valide et marque le compte vérifié ;
   `resend-otp` invalide les anciens codes et en renvoie un nouveau avec une réponse
@@ -62,4 +65,4 @@ Inscription, vérification d'email et sessions JWT pour le personnel de la bibli
 
 ---
 
-**Dernière mise à jour** : 21 décembre 2026
+**Dernière mise à jour** : 22 décembre 2026

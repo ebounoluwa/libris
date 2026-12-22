@@ -20,6 +20,7 @@ erreurs partagées, seed, tests et documentation.
 | Variable                     | Validation Joi                              | Défaut           | Introduit à l'étape |
 | ---------------------------- | ------------------------------------------- | ---------------- | ------------------- |
 | `REFRESH_COOKIE_NAME`        | string non vide                             | `refreshToken`   | 1 — Auth            |
+| `SESSION_EXPIRES_IN`         | durée (`12h`, `1d`…)                        | `12h`            | 1 — Auth            |
 | `LOAN_DURATION_DAYS`         | entier 1–90                                 | `14`             | 4 — Prêts           |
 | `LOAN_MAX_ACTIVE_PER_MEMBER` | entier 1–20                                 | `3`              | 4 — Prêts           |
 | `FINE_PER_DAY`               | nombre ≥ 0 (2 décimales)                    | `0.50`           | 4 — Prêts           |
@@ -34,10 +35,10 @@ erreurs partagées, seed, tests et documentation.
 
 ## 2. Évolutions du schéma Prisma
 
-| Étape | Changement                                                                                                                           |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| 1     | `User.emailVerified Boolean @default(false)` + migration dédiée.                                                                     |
-| 4     | _(Optionnel, performance)_ index composite `Loan(memberId, status)` et `OtpCode(userId, purpose)` ; à créer par migration si retenu. |
+| Étape | Changement                                                                                                                                         |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | `User.emailVerified Boolean @default(false)` + migration dédiée ; table `UserSession` (session hashée, expiration, révocation) + migration dédiée. |
+| 4     | _(Optionnel, performance)_ index composite `Loan(memberId, status)` et `OtpCode(userId, purpose)` ; à créer par migration si retenu.               |
 
 Rappels : les identifiants restent des UUID générés par la base (`gen_random_uuid()`), les
 montants restent des `Decimal(10, 2)`, et les suppressions sont encadrées par les règles
@@ -82,13 +83,13 @@ construit `meta` ; les repositories reçoivent `skip`/`take`/filtres déjà calc
 
 ## 5. Codes d'erreur — synthèse prévisionnelle
 
-| Domaine  | Codes                                                                                                                                                  |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Partagés | `TOO_MANY_REQUESTS` (`429`) _(à ajouter à `common.error.codes.js` et à la référence)_                                                                  |
-| Auth     | `INVALID_CREDENTIALS` (`401`), `EMAIL_NOT_VERIFIED` (`403`), `INVALID_OTP` (`400`), `OTP_EXPIRED` (`400`), `OTP_MAX_ATTEMPTS_REACHED` (`429`)          |
-| Books    | `BOOK_NOT_FOUND` (`404`), `BOOK_ISBN_ALREADY_EXISTS` (`409`), `BOOK_COPIES_BELOW_LOANED` (`409`), `BOOK_HAS_LOANS` (`409`), `BOOK_UNAVAILABLE` (`409`) |
-| Members  | `MEMBER_NOT_FOUND` (`404`), `MEMBER_EMAIL_ALREADY_EXISTS` (`409`), `MEMBER_SUSPENDED` (`409`), `MEMBER_HAS_LOANS` (`409`)                              |
-| Loans    | `LOAN_NOT_FOUND` (`404`), `LOAN_ALREADY_RETURNED` (`409`), `LOAN_ALREADY_ACTIVE` (`409`), `LOAN_QUOTA_EXCEEDED` (`409`)                                |
+| Domaine  | Codes                                                                                                                                                                                                                                                                                                                                |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Partagés | `TOO_MANY_REQUESTS` (`429`) _(à ajouter à `common.error.codes.js` et à la référence)_                                                                                                                                                                                                                                                |
+| Auth     | `INVALID_CREDENTIALS` (`401`), `EMAIL_NOT_VERIFIED` (`403`), `INVALID_OTP` (`400`), `OTP_EXPIRED` (`400`), `OTP_MAX_ATTEMPTS_REACHED` (`429`), `TOKEN_INVALID_OR_EXPIRED` (`401`), `INVALID_TOKEN_TYPE` (`401`), `TOKEN_VERSION_MISMATCH` (`401`), `SESSION_NOT_FOUND` (`401`), `SESSION_EXPIRED` (`401`), `SESSION_REVOKED` (`401`) |
+| Books    | `BOOK_NOT_FOUND` (`404`), `BOOK_ISBN_ALREADY_EXISTS` (`409`), `BOOK_COPIES_BELOW_LOANED` (`409`), `BOOK_HAS_LOANS` (`409`), `BOOK_UNAVAILABLE` (`409`)                                                                                                                                                                               |
+| Members  | `MEMBER_NOT_FOUND` (`404`), `MEMBER_EMAIL_ALREADY_EXISTS` (`409`), `MEMBER_SUSPENDED` (`409`), `MEMBER_HAS_LOANS` (`409`)                                                                                                                                                                                                            |
+| Loans    | `LOAN_NOT_FOUND` (`404`), `LOAN_ALREADY_RETURNED` (`409`), `LOAN_ALREADY_ACTIVE` (`409`), `LOAN_QUOTA_EXCEEDED` (`409`)                                                                                                                                                                                                              |
 
 Chaque ajout de code implique la mise à jour de :
 `src/errors/codes/<domaine>.error.codes.js`, `src/errors/codes/index.js`,
@@ -157,4 +158,4 @@ Pour chaque domaine implémenté, appliquer la checklist de
 
 ---
 
-**Dernière mise à jour** : 21 décembre 2026
+**Dernière mise à jour** : 22 décembre 2026

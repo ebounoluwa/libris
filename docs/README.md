@@ -16,7 +16,7 @@ Documentation complète de l'API de gestion de prêts de bibliothèque
 ### **Architecture & Domaines**
 
 - 📐 [**architecture-projet.md**](./architecture/architecture-projet.md) - Architecture en couches (dépendances, barrels, conventions)
-- 🔐 [**auth/**](./api/auth/README.md) - Domaine d'authentification et sessions JWT
+- 🔐 [**auth/**](./api/auth/README.md) - Domaine d'authentification et sessions persistées
 - 📝 [**CHANGELOG.md**](../CHANGELOG.md) - Historique des versions
 
 ### **Spécifications MVP**
@@ -96,4 +96,4 @@ API de gestion de prêts de bibliothèque.
 
 ---
 
-**Dernière mise à jour** : 21 décembre 2026
+**Dernière mise à jour** : 22 décembre 2026

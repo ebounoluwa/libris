@@ -73,3 +73,27 @@ exports.tokenVersionMismatchError = (
   message = "Session révoquée. Veuillez vous reconnecter.",
   errorCode = ERROR_CODES.TOKEN_VERSION_MISMATCH,
 ) => createError(message, HTTP_STATUS.UNAUTHORIZED, errorCode);
+
+/**
+ * Erreur 401 — session introuvable en base.
+ */
+exports.sessionNotFoundError = (
+  message = "Session introuvable. Veuillez vous reconnecter.",
+  errorCode = ERROR_CODES.SESSION_NOT_FOUND,
+) => createError(message, HTTP_STATUS.UNAUTHORIZED, errorCode);
+
+/**
+ * Erreur 401 — session expirée.
+ */
+exports.sessionExpiredError = (
+  message = "Session expirée. Veuillez vous reconnecter.",
+  errorCode = ERROR_CODES.SESSION_EXPIRED,
+) => createError(message, HTTP_STATUS.UNAUTHORIZED, errorCode);
+
+/**
+ * Erreur 401 — session révoquée.
+ */
+exports.sessionRevokedError = (
+  message = "Session révoquée. Veuillez vous reconnecter.",
+  errorCode = ERROR_CODES.SESSION_REVOKED,
+) => createError(message, HTTP_STATUS.UNAUTHORIZED, errorCode);

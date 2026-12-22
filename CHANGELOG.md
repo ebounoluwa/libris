@@ -17,17 +17,26 @@ correspondante ; ce document présente l'impact par version.
 - **[Sécurité]** Paramètres Argon2 explicites et configurables via `ARGON2_MEMORY_COST`
   (défaut `65536`), `ARGON2_TIME_COST` (`3`), `ARGON2_PARALLELISM` (`4`) et
   `ARGON2_HASH_LENGTH` (`32`), utilisés pour hacher les mots de passe et les codes OTP.
-- **[API]** Connexion : `POST /api/v1/auth/login` renvoie un access token et l'utilisateur
-  public, et pose le refresh token dans un cookie `httpOnly` (`REFRESH_COOKIE_NAME`,
+- **[DB]** Table `UserSession` (`id`, `sessionIdHash @unique`, `userId`, `expiresAt`,
+  `revokedAt`, `createdAt`) liée à `User` avec suppression en cascade, et migration Prisma
+  dédiée.
+- **[API]** Connexion : `POST /api/v1/auth/login` crée une session persistée (`sessionId`
+  inclus dans les JWT), renvoie un access token et l'utilisateur public, et pose le
+  refresh token dans un cookie `httpOnly` (`REFRESH_COOKIE_NAME`,
   `Path=/api/v1/auth`, `SameSite=Lax`, `Secure` en production) ; erreurs
   `INVALID_CREDENTIALS` (`401`) et `EMAIL_NOT_VERIFIED` (`403`).
-- **[API]** Profil courant : `GET /api/v1/auth/me`, protégé par le middleware
-  `authenticate`, renvoie la projection publique de l'utilisateur connecté.
+- **[API]** Profil courant : `GET /api/v1/auth/me`, protégé par la chaîne
+  `authenticate` → `verifyUserExists` → `verifySession`, vérifie l'utilisateur, sa
+  `tokenVersion` et sa session active avant de renvoyer la projection publique.
 - **[API]** Rafraîchissement : `POST /api/v1/auth/refresh` lit le cookie refresh, vérifie
-  signature, type, utilisateur et `tokenVersion`, puis fait tourner la session.
+  signature, type, utilisateur, `tokenVersion` et session persistée, puis émet uniquement
+  un nouvel access token avec le même `sessionId` sans rotation ni nouveau cookie.
 - **[API]** Déconnexion : `POST /api/v1/auth/logout` accepte un access token ou un cookie
-  refresh valide, incrémente `User.tokenVersion` pour révoquer tous les jetons et efface
-  le cookie (`204`).
+  refresh valide, révoque la session courante (`revokedAt`) sans incrémenter
+  `User.tokenVersion`, laisse les autres sessions actives et efface le cookie (`204`).
+- **[Sécurité]** Session stockée sous forme de hash SHA-256, durée de vie
+  `SESSION_EXPIRES_IN` (défaut `12h`), codes d'erreur `SESSION_NOT_FOUND`,
+  `SESSION_EXPIRED` et `SESSION_REVOKED` (`401`).
 - **[Sécurité]** Middlewares `authenticate` (Bearer access token, vérification
   `tokenVersion`) et `authorize(...roles)` (`403 FORBIDDEN`), primitives cookie/JWT et
   règle `ensureEmailVerified`.
@@ -61,6 +70,10 @@ correspondante ; ce document présente l'impact par version.
 - **[Docs]** Documentation auth complétée (connexion, profil courant, rafraîchissement,
   déconnexion, cookies/JWT, erreurs, seed), conventions API, validation, implémentation
   des erreurs, tests, index et README actualisés.
+- **[Docs]** Documentation des sessions persistées : modèle `UserSession`, `sessionId`
+  dans les JWT, refresh sans rotation, révocation ciblée au logout, nouvelles erreurs et
+  évolutions futures laissées de côté (activité, appareils, purge, rotation, révocation
+  globale).
 - **[Sécurité]** Mise à jour des dépendances transitives (`glob`, `minimatch`, `effect`)
   via les overrides npm pour corriger les vulnérabilités signalées par Dependabot et
   `npm audit`.

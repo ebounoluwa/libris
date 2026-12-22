@@ -16,7 +16,10 @@
 | `EMAIL_NOT_VERIFIED`       | `403` | Connexion refusée avant vérification de l'email.        |
 | `TOKEN_INVALID_OR_EXPIRED` | `401` | Access token absent, invalide, expiré ou incomplet.     |
 | `INVALID_TOKEN_TYPE`       | `401` | Type de jeton incorrect (refresh au lieu d'access).     |
-| `TOKEN_VERSION_MISMATCH`   | `401` | Version de jeton obsolète (session révoquée).           |
+| `TOKEN_VERSION_MISMATCH`   | `401` | Version de jeton obsolète.                              |
+| `SESSION_NOT_FOUND`        | `401` | Session utilisateur absente de la base.                 |
+| `SESSION_EXPIRED`          | `401` | Session utilisateur expirée.                            |
+| `SESSION_REVOKED`          | `401` | Session utilisateur révoquée (`revokedAt` renseignée).  |
 
 ---
 
@@ -49,4 +52,4 @@ Voir les [conventions de l'API](../../api/conventions.md).
 
 ---
 
-**Dernière mise à jour** : 21 décembre 2026
+**Dernière mise à jour** : 22 décembre 2026

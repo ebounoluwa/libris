@@ -1,22 +1,22 @@
-const { emailVerificationCode, sendEmail } = require('../../integrations');
+const { emailVerificationCode, sendEmail } = require("../../integrations");
 
 /**
  * Envoie à l'utilisateur son code de vérification d'adresse email ; ne fait rien si
  * aucun compte en attente de vérification n'est fourni.
  */
 exports.notifyEmailVerificationCode = async (verification) => {
-    // resend-otp renvoie null pour un compte inconnu ou déjà vérifié.
-    if (!verification?.user || !verification.code) {
-        return false;
-    }
+  // resend-otp renvoie null pour un compte inconnu ou déjà vérifié.
+  if (!verification?.user || !verification.code) {
+    return false;
+  }
 
-    const { user, code, expiresInMinutes } = verification;
-    const html = emailVerificationCode({
-        name: user.name,
-        code,
-        expiresInMinutes,
-    });
+  const { user, code, expiresInMinutes } = verification;
+  const html = emailVerificationCode({
+    name: user.name,
+    code,
+    expiresInMinutes,
+  });
 
-    // Un échec d'envoi renvoie false sans lever d'erreur.
-    return sendEmail(user.email, 'Votre code de vérification', html);
+  // Un échec d'envoi renvoie false sans lever d'erreur.
+  return sendEmail(user.email, "Votre code de vérification", html);
 };

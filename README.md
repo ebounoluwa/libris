@@ -35,16 +35,16 @@ Guides transverses :
 
 ## Stack
 
-| Domaine         | Technologie                                    |
-| --------------- | ---------------------------------------------- |
-| Runtime         | Node.js >= 22                                  |
-| Framework       | Express 5                                      |
-| Base de données | PostgreSQL                                     |
-| ORM             | Prisma 7                                       |
-| Validation      | Joi                                            |
-| Auth            | JWT (access + refresh cookie httpOnly), argon2 |
-| Sécurité        | Helmet, CORS (whitelist), rate limiting        |
-| Tests           | Jest + Supertest                               |
+| Domaine         | Technologie                                                         |
+| --------------- | ------------------------------------------------------------------- |
+| Runtime         | Node.js >= 22                                                       |
+| Framework       | Express 5                                                           |
+| Base de données | PostgreSQL                                                          |
+| ORM             | Prisma 7                                                            |
+| Validation      | Joi                                                                 |
+| Auth            | JWT (sessions persistées, access + refresh cookie httpOnly), argon2 |
+| Sécurité        | Helmet, CORS (whitelist), rate limiting                             |
+| Tests           | Jest + Supertest                                                    |
 
 ## Démarrage
 
@@ -168,6 +168,7 @@ argon2, génération et envoi du code OTP, la vérification de l'adresse email
 la connexion (`POST /api/v1/auth/login`), le profil courant (`GET /api/v1/auth/me`), le
 rafraîchissement de session (`POST /api/v1/auth/refresh`) et la déconnexion
 (`POST /api/v1/auth/logout`), avec rate limiting sur les routes publiques, access token
-Bearer et refresh token en cookie `httpOnly`. Un seed idempotent (`npm run db:seed`) crée
-le premier compte `ADMIN` vérifié. Les autres domaines (`books`, `members`, `loans`)
-restent à implémenter.
+Bearer, refresh token en cookie `httpOnly` et sessions persistées (`UserSession`) dont le
+`sessionId` est porté par les JWT. Un seed idempotent (`npm run db:seed`) crée le premier
+compte `ADMIN` vérifié. Les autres domaines (`books`, `members`, `loans`) restent à
+implémenter.
