@@ -64,6 +64,33 @@ exports.ensureUserExists = (user, message = "Utilisateur introuvable.") => {
 };
 
 /**
+ * Lève une erreur si la session utilisateur est introuvable.
+ */
+exports.ensureSessionExists = (userSession) => {
+  if (!userSession) {
+    throw errors.sessionNotFoundError();
+  }
+};
+
+/**
+ * Lève une erreur si la session utilisateur est expirée ou révoquée.
+ */
+exports.ensureSessionIsValid = (userSession) => {
+  const now = new Date();
+
+  if (
+    !userSession.expiresAt ||
+    userSession.expiresAt.getTime() <= now.getTime()
+  ) {
+    throw errors.sessionExpiredError();
+  }
+
+  if (userSession.revokedAt !== null) {
+    throw errors.sessionRevokedError();
+  }
+};
+
+/**
  * Lève une erreur si le code OTP est absent, déjà consommé ou sans tentative restante.
  */
 exports.ensureOtpUsable = (otpCode, maxAttempts) => {
