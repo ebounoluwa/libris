@@ -53,9 +53,12 @@ exports.prepareEmailVerification = async ({ email, code }) => {
     email,
     views.USER_PUBLIC_VIEW,
   );
-  const otpCode = user
-    ? await repositories.findLatestActiveOtpCode(user.id, "EMAIL_VERIFICATION")
-    : null;
+  rules.assertUserExists(user, "Utilisateur introuvable.");
+
+  const otpCode = await repositories.findLatestActiveOtpCode(
+    user.id,
+    "EMAIL_VERIFICATION",
+  );
 
   rules.assertOtpUsable(otpCode, config.otp.maxAttempts);
   rules.assertOtpNotExpired(otpCode, now);

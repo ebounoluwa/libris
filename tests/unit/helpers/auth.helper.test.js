@@ -144,7 +144,7 @@ describe("helpers/auth.helper — vérification d’email", () => {
     });
   });
 
-  it("lève INVALID_OTP si l’email est inconnu sans chercher de code", async () => {
+  it("lève UNAUTHORIZED si l’email est inconnu sans chercher de code", async () => {
     // Arrange
     jest.spyOn(repositories, "findUserByEmail").mockResolvedValue(null);
     const findOtp = jest.spyOn(repositories, "findLatestActiveOtpCode");
@@ -157,8 +157,9 @@ describe("helpers/auth.helper — vérification d’email", () => {
 
     // Assert
     await expect(promise).rejects.toMatchObject({
-      statusCode: 400,
-      errorCode: errors.ERROR_CODES.INVALID_OTP,
+      statusCode: 401,
+      errorCode: errors.ERROR_CODES.UNAUTHORIZED,
+      message: "Utilisateur introuvable.",
     });
     expect(findOtp).not.toHaveBeenCalled();
   });
