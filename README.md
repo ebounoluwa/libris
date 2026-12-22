@@ -50,7 +50,7 @@ Guides transverses :
 
 ```bash
 cp .env.example .env      # renseigner DATABASE_URL, JWT_ACCESS_SECRET et JWT_REFRESH_SECRET
-docker compose up -d      # PostgreSQL local (optionnel si base distante type Neon)
+docker compose -f config/docker-compose.yml up -d      # PostgreSQL local (optionnel si base distante type Neon)
 npm install               # génère aussi le client Prisma (postinstall)
 npm run db:migrate        # crée/applique la première migration
 npm run db:seed           # optionnel : crée le premier compte ADMIN vérifié
@@ -58,7 +58,7 @@ npm run dev               # http://localhost:3000
 ```
 
 > Base distante (Neon, Supabase…) : remplacez simplement `DATABASE_URL` dans
-> `.env` par la chaîne de connexion fournie, et ignorez `docker compose up -d`.
+> `.env` par la chaîne de connexion fournie, et ignorez `docker compose -f config/docker-compose.yml up -d`.
 
 Le serveur expose `GET /` (« API is running ») et monte l'API sous `/api/v1`.
 
