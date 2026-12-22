@@ -3,6 +3,13 @@ const errors = require('../../../src/errors');
 describe('errors/auth.errors', () => {
     it.each([
         ['emailAlreadyExistsError', 409, 'EMAIL_ALREADY_EXISTS', 'Cette adresse email est déjà utilisée.'],
+        ['invalidCredentialsError', 401, 'INVALID_CREDENTIALS', 'Email ou mot de passe incorrect.'],
+        [
+            'emailNotVerifiedError',
+            403,
+            'EMAIL_NOT_VERIFIED',
+            "Adresse email non vérifiée. Consultez l'email envoyé à l'inscription.",
+        ],
         ['invalidOtpError', 400, 'INVALID_OTP', 'Code de vérification invalide.'],
         ['otpExpiredError', 400, 'OTP_EXPIRED', 'Code de vérification expiré.'],
         [

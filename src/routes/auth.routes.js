@@ -32,4 +32,21 @@ router.post(
     controllers.resendOtp,
 );
 
+/** Déclare POST /auth/login et le branche sur le contrôleur auth. */
+router.post(
+    '/login',
+    middlewares.authOtpRateLimiter,
+    middlewares.validate(validators.authLoginSchema),
+    controllers.login,
+);
+
+/** Déclare GET /auth/me pour l'utilisateur authentifié. */
+router.get('/me', middlewares.authenticate, controllers.getCurrentUser);
+
+/** Déclare POST /auth/refresh (cookie refresh) et le branche sur le contrôleur auth. */
+router.post('/refresh', middlewares.authOtpRateLimiter, controllers.refresh);
+
+/** Déclare POST /auth/logout (nécessite un access token valide). */
+router.post('/logout', middlewares.authenticate, controllers.logout);
+
 module.exports = router;

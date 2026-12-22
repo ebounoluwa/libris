@@ -24,6 +24,7 @@ const envSchema = Joi.object({
     JWT_REFRESH_SECRET: Joi.string().min(32).required().description('Secret JWT de refresh (32 caractères minimum)'),
     JWT_ACCESS_EXPIRES_IN: Joi.string().default('15m'),
     JWT_REFRESH_EXPIRES_IN: Joi.string().default('7d'),
+    REFRESH_COOKIE_NAME: Joi.string().trim().min(1).default('refreshToken'),
 
     // OTP
     OTP_CODE_LENGTH: Joi.number().integer().min(4).max(10).default(6),
@@ -102,6 +103,7 @@ module.exports = {
         refreshSecret: envVars.JWT_REFRESH_SECRET,
         accessExpiresIn: envVars.JWT_ACCESS_EXPIRES_IN,
         refreshExpiresIn: envVars.JWT_REFRESH_EXPIRES_IN,
+        refreshCookieName: envVars.REFRESH_COOKIE_NAME,
     },
 
     rateLimit: {

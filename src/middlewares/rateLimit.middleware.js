@@ -18,7 +18,7 @@ exports.createRateLimiter = ({ windowMs, limit }) =>
     });
 
 /**
- * Limiteur partagé des routes publiques d'authentification (inscription et OTP).
+ * Limiteur partagé des routes publiques d'authentification (inscription, OTP, connexion, rafraîchissement).
  */
 exports.authOtpRateLimiter = exports.createRateLimiter({
     windowMs: config.rateLimit.windowMinutes * 60 * 1000,

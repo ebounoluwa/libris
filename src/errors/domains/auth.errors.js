@@ -11,6 +11,22 @@ exports.emailAlreadyExistsError = (
 ) => createError(message, HTTP_STATUS.CONFLICT, errorCode);
 
 /**
+ * Erreur 401 — email inconnu ou mot de passe incorrect à la connexion.
+ */
+exports.invalidCredentialsError = (
+    message = 'Email ou mot de passe incorrect.',
+    errorCode = ERROR_CODES.INVALID_CREDENTIALS,
+) => createError(message, HTTP_STATUS.UNAUTHORIZED, errorCode);
+
+/**
+ * Erreur 403 — connexion refusée avant vérification de l'adresse email.
+ */
+exports.emailNotVerifiedError = (
+    message = "Adresse email non vérifiée. Consultez l'email envoyé à l'inscription.",
+    errorCode = ERROR_CODES.EMAIL_NOT_VERIFIED,
+) => createError(message, HTTP_STATUS.FORBIDDEN, errorCode);
+
+/**
  * Erreur 400 — code OTP absent, déjà consommé ou incorrect.
  */
 exports.invalidOtpError = (message = 'Code de vérification invalide.', errorCode = ERROR_CODES.INVALID_OTP) =>
