@@ -3,11 +3,12 @@ const views = require("../views");
 const rules = require("../rules/auth.rules");
 
 /**
- * Charge l'utilisateur du jeton et vérifie que sa version de jetons est toujours valide.
+ * Charge l'utilisateur depuis la base et vérifie
+ * que la version du token est toujours valide.
  *
  *   - Requête DB : USER_SESSION_VIEW.
- *   - Vérifie user.tokenVersion === decoded.tokenVersion.
- *   - Set req.currentUser.
+ *   - Vérifie user.tokenVersion === decoded.tokenVersion
+ *   - Set req.currentUser
  */
 exports.verifyUserExists = async (req, res, next) => {
   try {
@@ -18,13 +19,13 @@ exports.verifyUserExists = async (req, res, next) => {
       views.USER_SESSION_VIEW,
     );
 
-    // Vérification de l'existence de l'utilisateur.
+    // Vérification de l'existence de l'utilisateur
     rules.ensureUserExists(user);
 
-    // Vérification de la version des jetons.
+    // Vérification de la version du token
     rules.ensureTokenVersionMatches(user, req.user.tokenVersion);
 
-    // Mise à disposition de l'utilisateur connecté, sans champ technique.
+    // Mise à disposition de l'utilisateur connecté, sans champ technique
     const { tokenVersion: _tokenVersion, ...currentUser } = user;
     req.currentUser = currentUser;
 
