@@ -16,7 +16,7 @@ Documentation complète de l'API de gestion de prêts de bibliothèque
 ### **Architecture & Domaines**
 
 - 📐 [**architecture-projet.md**](./architecture/architecture-projet.md) - Architecture en couches (dépendances, barrels, conventions)
-- 🔐 [**auth/**](./api/auth/README.md) - Domaine d'authentification, sessions JWT et seed du personnel
+- 🔐 [**auth/**](./api/auth/README.md) - Domaine d'authentification et sessions JWT
 - 📝 [**CHANGELOG.md**](../CHANGELOG.md) - Historique des versions
 
 ### **Spécifications MVP**

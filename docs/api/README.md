@@ -8,9 +8,9 @@ un fichier par section d'API.
 
 ## Domaines
 
-| Domaine                  | Description                                                                                 | Endpoints implémentés                                                                                                                                                                                         |
-| ------------------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [auth](./auth/README.md) | Inscription, vérification d'email, sessions JWT et seed du personnel (`ADMIN`, `LIBRARIAN`) | 7 (`POST /api/v1/auth/register`, `POST /api/v1/auth/verify-email`, `POST /api/v1/auth/resend-otp`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`) |
+| Domaine                  | Description                                       | Endpoints implémentés                                                                                                                                                                                         |
+| ------------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [auth](./auth/README.md) | Inscription, vérification d'email et sessions JWT | 7 (`POST /api/v1/auth/register`, `POST /api/v1/auth/verify-email`, `POST /api/v1/auth/resend-otp`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`) |
 
 ## Organisation d'un domaine
 
