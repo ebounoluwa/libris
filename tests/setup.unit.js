@@ -5,18 +5,22 @@
  * s'exécuter sans base de données ni accès réseau.
  */
 const unitEnv = {
-    NODE_ENV: 'test',
-    PORT: '3000',
-    DATABASE_URL: 'postgresql://user:pass@localhost:5432/unit_tests',
-    JWT_ACCESS_SECRET: 'u'.repeat(32),
-    JWT_REFRESH_SECRET: 'r'.repeat(32),
-    OTP_CODE_LENGTH: '6',
-    OTP_MAX_ATTEMPTS: '5',
-    OTP_TTL_MINUTES: '10',
-    EMAIL_PROVIDER: 'fake',
-    EMAIL_FROM: 'test@example.com',
-    EMAIL_SENDER_NAME: 'API Bibliothèque',
-    ALLOWED_ORIGINS: 'http://localhost:3000',
+  NODE_ENV: "test",
+  PORT: "3000",
+  DATABASE_URL: "postgresql://user:pass@localhost:5432/unit_tests",
+  JWT_ACCESS_SECRET: "u".repeat(32),
+  JWT_REFRESH_SECRET: "r".repeat(32),
+  ARGON2_MEMORY_COST: "65536",
+  ARGON2_TIME_COST: "3",
+  ARGON2_PARALLELISM: "4",
+  ARGON2_HASH_LENGTH: "32",
+  OTP_CODE_LENGTH: "6",
+  OTP_MAX_ATTEMPTS: "5",
+  OTP_TTL_MINUTES: "10",
+  EMAIL_PROVIDER: "fake",
+  EMAIL_FROM: "test@example.com",
+  EMAIL_SENDER_NAME: "API Bibliothèque",
+  ALLOWED_ORIGINS: "http://localhost:3000",
 };
 
 Object.assign(process.env, unitEnv);
