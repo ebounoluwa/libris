@@ -1,4 +1,4 @@
-const baseConfig = require('./jest.config.base');
+const baseConfig = require('../jest.config.base');
 
 /**
  * Projet Jest des tests unitaires (sans I/O réelles ni base de données).
@@ -6,6 +6,7 @@ const baseConfig = require('./jest.config.base');
 module.exports = {
     ...baseConfig,
     displayName: 'unit',
+    rootDir: '..',
     roots: ['<rootDir>/tests/unit'],
     testMatch: ['**/*.test.js', '**/*.spec.js'],
     setupFilesAfterEnv: ['<rootDir>/tests/setup.unit.js'],
