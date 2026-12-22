@@ -549,7 +549,7 @@ describe("API intégration (Neon dev)", () => {
       });
 
       const userSession = await prisma.userSession.findUnique({
-        where: { sessionIdHash: utils.hashSha256(accessPayload.sessionId) },
+        where: { sessionIdHash: utils.hashInSha(accessPayload.sessionId) },
       });
       expect(userSession).toMatchObject({
         userId: user.id,
@@ -752,7 +752,7 @@ describe("API intégration (Neon dev)", () => {
       );
       await prisma.userSession.update({
         where: {
-          sessionIdHash: utils.hashSha256(refreshPayload.sessionId),
+          sessionIdHash: utils.hashInSha(refreshPayload.sessionId),
         },
         data: { expiresAt: new Date(Date.now() - 1000) },
       });
@@ -803,7 +803,7 @@ describe("API intégration (Neon dev)", () => {
       }
 
       const userSession = await prisma.userSession.findUnique({
-        where: { sessionIdHash: utils.hashSha256(accessPayload.sessionId) },
+        where: { sessionIdHash: utils.hashInSha(accessPayload.sessionId) },
       });
       expect(userSession.revokedAt).not.toBeNull();
 
@@ -831,7 +831,7 @@ describe("API intégration (Neon dev)", () => {
       // Assert
       expect(res.status).toBe(204);
       const userSession = await prisma.userSession.findUnique({
-        where: { sessionIdHash: utils.hashSha256(refreshPayload.sessionId) },
+        where: { sessionIdHash: utils.hashInSha(refreshPayload.sessionId) },
       });
       expect(userSession.revokedAt).not.toBeNull();
 
