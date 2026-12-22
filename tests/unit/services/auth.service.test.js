@@ -325,7 +325,6 @@ describe("services/auth.service", () => {
     const promise = services.refreshSession("bad-refresh");
 
     // Assert
-    expect(() => promise).toThrow(error);
     await expect(promise).rejects.toBe(error);
     expect(find).not.toHaveBeenCalled();
     expect(issue).not.toHaveBeenCalled();
