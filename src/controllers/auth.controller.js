@@ -1,96 +1,103 @@
-const services = require('../services');
-const utils = require('../utils');
-const helpers = require('../helpers');
-const config = require('../config');
-const { HTTP_STATUS } = require('../constants');
+const services = require("../services");
+const utils = require("../utils");
+const helpers = require("../helpers");
+const config = require("../config");
+const { HTTP_STATUS } = require("../constants");
 
 /** Adaptation HTTP de l'inscription : lit la requête, appelle le service, répond. */
 exports.registerUser = async (req, res) => {
-    // Le corps a déjà été validé et normalisé par le middleware Joi.
-    const user = await services.registerUser(req.body);
+  // Le corps a déjà été validé et normalisé par le middleware Joi.
+  const user = await services.registerUser(req.body);
 
-    return res.status(HTTP_STATUS.CREATED).json({
-        success: true,
-        statusCode: HTTP_STATUS.CREATED,
-        message: 'Utilisateur créé avec succès.',
-        data: user,
-    });
+  return res.status(HTTP_STATUS.CREATED).json({
+    success: true,
+    statusCode: HTTP_STATUS.CREATED,
+    message: "Utilisateur créé avec succès.",
+    data: user,
+  });
 };
 
 /** Adaptation HTTP de la vérification d'email : lit la requête, appelle le service, répond. */
 exports.verifyEmail = async (req, res) => {
-    const user = await services.verifyEmail(req.body);
+  const user = await services.verifyEmail(req.body);
 
-    return res.status(HTTP_STATUS.OK).json({
-        success: true,
-        statusCode: HTTP_STATUS.OK,
-        message: 'Adresse email vérifiée avec succès.',
-        data: user,
-    });
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    statusCode: HTTP_STATUS.OK,
+    message: "Adresse email vérifiée avec succès.",
+    data: user,
+  });
 };
 
 /** Adaptation HTTP du renvoi de code : répond de façon générique sans révéler le compte. */
 exports.resendOtp = async (req, res) => {
-    // Le résultat n'est pas exposé : la réponse reste identique pour tous les emails.
-    await services.resendOtp(req.body);
+  // Le résultat n'est pas exposé : la réponse reste identique pour tous les emails.
+  await services.resendOtp(req.body);
 
-    return res.status(HTTP_STATUS.OK).json({
-        success: true,
-        statusCode: HTTP_STATUS.OK,
-        message: 'Si un compte non vérifié existe pour cette adresse, un nouveau code de vérification a été envoyé.',
-        data: null,
-    });
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    statusCode: HTTP_STATUS.OK,
+    message:
+      "Si un compte non vérifié existe pour cette adresse, un nouveau code de vérification a été envoyé.",
+    data: null,
+  });
 };
 
 /** Adaptation HTTP de la connexion : pose le cookie refresh et renvoie l'access token. */
 exports.login = async (req, res) => {
-    const { accessToken, refreshToken, user } = await services.loginUser(req.body);
-    utils.setRefreshCookie(res, refreshToken);
+  const { accessToken, refreshToken, user } = await services.loginUser(
+    req.body,
+  );
+  utils.setRefreshCookie(res, refreshToken);
 
-    return res.status(HTTP_STATUS.OK).json({
-        success: true,
-        statusCode: HTTP_STATUS.OK,
-        message: 'Connexion réussie.',
-        data: {
-            accessToken,
-            user,
-        },
-    });
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    statusCode: HTTP_STATUS.OK,
+    message: "Connexion réussie.",
+    data: {
+      accessToken,
+      user,
+    },
+  });
 };
 
 /** Adaptation HTTP du profil courant : renvoie la projection publique de l'utilisateur. */
 exports.getCurrentUser = async (req, res) => {
-    const user = await services.getCurrentUser(req.user.id);
+  const user = await services.getCurrentUser(req.user.userId);
 
-    return res.status(HTTP_STATUS.OK).json({
-        success: true,
-        statusCode: HTTP_STATUS.OK,
-        message: 'Profil récupéré avec succès.',
-        data: user,
-    });
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    statusCode: HTTP_STATUS.OK,
+    message: "Profil récupéré avec succès.",
+    data: user,
+  });
 };
 
 /** Adaptation HTTP du rafraîchissement : lit le cookie, fait tourner la session et repose le cookie. */
 exports.refresh = async (req, res) => {
-    const refreshToken = req.cookies?.[config.jwt.refreshCookieName];
-    const { accessToken, refreshToken: newRefreshToken, user } = await services.refreshSession(refreshToken);
-    utils.setRefreshCookie(res, newRefreshToken);
+  const refreshToken = req.cookies?.[config.jwt.refreshCookieName];
+  const {
+    accessToken,
+    refreshToken: newRefreshToken,
+    user,
+  } = await services.refreshSession(refreshToken);
+  utils.setRefreshCookie(res, newRefreshToken);
 
-    return res.status(HTTP_STATUS.OK).json({
-        success: true,
-        statusCode: HTTP_STATUS.OK,
-        message: 'Session rafraîchie avec succès.',
-        data: {
-            accessToken,
-            user,
-        },
-    });
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    statusCode: HTTP_STATUS.OK,
+    message: "Session rafraîchie avec succès.",
+    data: {
+      accessToken,
+      user,
+    },
+  });
 };
 
 /** Adaptation HTTP de la déconnexion : révoque les sessions de l'utilisateur et efface le cookie. */
 exports.logout = async (req, res) => {
-    await services.logoutUser(req.user.id);
-    utils.clearRefreshCookie(res);
+  await services.logoutUser(req.user.userId);
+  utils.clearRefreshCookie(res);
 
-    return res.status(HTTP_STATUS.NO_CONTENT).end();
+  return res.status(HTTP_STATUS.NO_CONTENT).end();
 };
