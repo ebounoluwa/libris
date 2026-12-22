@@ -1,43 +1,46 @@
-const repositories = require('../repositories');
-const utils = require('../utils');
-const rules = require('../rules');
-const builders = require('../builders');
-const views = require('../views');
-const errors = require('../errors');
-const config = require('../config');
+const repositories = require("../repositories");
+const utils = require("../utils");
+const rules = require("../rules/auth.rules");
+const builders = require("../builders");
+const views = require("../views");
+const errors = require("../errors");
+const config = require("../config");
 
 /** Prépare l'inscription : vérifie l'email, hache le mot de passe et assemble le payload. */
 exports.prepareRegistration = async ({ name, email, password }) => {
-    const existingUser = await repositories.findUserByEmail(email, views.USER_PUBLIC_VIEW);
-    rules.assertEmailAvailable(existingUser);
+  const existingUser = await repositories.findUserByEmail(
+    email,
+    views.USER_PUBLIC_VIEW,
+  );
+  rules.assertEmailAvailable(existingUser);
 
-    const passwordHash = await utils.hash(password);
+  const passwordHash = await utils.hash(password);
 
-    return builders.buildUserCreatePayload({ name, email, passwordHash });
+  return builders.buildUserCreatePayload({ name, email, passwordHash });
 };
 
 /**
  * Génère, hache et persiste un code de vérification email pour l'utilisateur.
  */
 exports.createEmailVerificationCode = async ({ user }) => {
-    // Le code en clair reste en mémoire ; seul son hash est stocké en base.
-    const code = utils.generateOtpCode(config.otp.codeLength);
-    const codeHash = await utils.hashOtpCode(code);
-    const expiresAt = utils.addMinutes(new Date(), config.otp.ttlMinutes);
+  // Le code en clair reste en mémoire ; seul son hash est stocké en base.
+  const code = utils.generateOtpCode(config.otp.codeLength);
+  const codeHash = await utils.hashOtpCode(code);
+  const expiresAt = utils.addMinutes(new Date(), config.otp.ttlMinutes);
 
-    const payload = builders.buildOtpCodeCreatePayload({
-        userId: user.id,
-        codeHash,
-        purpose: 'EMAIL_VERIFICATION',
-        expiresAt,
-    });
+  const payload = builders.buildOtpCodeCreatePayload({
+    userId: user.id,
+    codeHash,
+    purpose: "EMAIL_VERIFICATION",
+    expiresAt,
+  });
 
-    await repositories.createOtpCode(payload);
+  await repositories.createOtpCode(payload);
 
-    return {
-        code,
-        expiresInMinutes: config.otp.ttlMinutes,
-    };
+  return {
+    code,
+    expiresInMinutes: config.otp.ttlMinutes,
+  };
 };
 
 /**
@@ -45,28 +48,33 @@ exports.createEmailVerificationCode = async ({ user }) => {
  * vérification de l'utilisateur.
  */
 exports.prepareEmailVerification = async ({ email, code }) => {
-    const now = new Date();
-    const user = await repositories.findUserByEmail(email, views.USER_PUBLIC_VIEW);
-    const otpCode = user ? await repositories.findLatestActiveOtpCode(user.id, 'EMAIL_VERIFICATION') : null;
+  const now = new Date();
+  const user = await repositories.findUserByEmail(
+    email,
+    views.USER_PUBLIC_VIEW,
+  );
+  const otpCode = user
+    ? await repositories.findLatestActiveOtpCode(user.id, "EMAIL_VERIFICATION")
+    : null;
 
-    rules.assertOtpUsable(otpCode, config.otp.maxAttempts);
-    rules.assertOtpNotExpired(otpCode, now);
+  rules.assertOtpUsable(otpCode, config.otp.maxAttempts);
+  rules.assertOtpNotExpired(otpCode, now);
 
-    const isCodeValid = await utils.verifyOtpCode(code, otpCode.codeHash);
+  const isCodeValid = await utils.verifyOtpCode(code, otpCode.codeHash);
 
-    if (!isCodeValid) {
-        // Chaque code erroné consomme une tentative avant de contrôler le quota.
-        const attempts = await repositories.incrementOtpAttempts(otpCode.id);
+  if (!isCodeValid) {
+    // Chaque code erroné consomme une tentative avant de contrôler le quota.
+    const attempts = await repositories.incrementOtpAttempts(otpCode.id);
 
-        rules.assertOtpAttemptsRemaining(attempts, config.otp.maxAttempts);
-        rules.assertOtpCodeMatches(isCodeValid);
-    }
+    rules.assertOtpAttemptsRemaining(attempts, config.otp.maxAttempts);
+    rules.assertOtpCodeMatches(isCodeValid);
+  }
 
-    return builders.buildEmailVerificationPayload({
-        otpCodeId: otpCode.id,
-        userId: user.id,
-        consumedAt: now,
-    });
+  return builders.buildEmailVerificationPayload({
+    otpCodeId: otpCode.id,
+    userId: user.id,
+    consumedAt: now,
+  });
 };
 
 /**
@@ -74,106 +82,119 @@ exports.prepareEmailVerification = async ({ email, code }) => {
  * non vérifié ; renvoie `null` si le compte n'existe pas ou est déjà vérifié.
  */
 exports.recreateEmailVerificationCode = async ({ email }) => {
-    const user = await repositories.findUserByEmail(email, views.USER_PUBLIC_VIEW);
+  const user = await repositories.findUserByEmail(
+    email,
+    views.USER_PUBLIC_VIEW,
+  );
 
-    if (!user || user.emailVerified) {
-        return null;
-    }
+  if (!user || user.emailVerified) {
+    return null;
+  }
 
-    // Un seul code actif : les précédents sont invalidés avant d'en créer un nouveau.
-    await repositories.invalidateOtpCodes(user.id, 'EMAIL_VERIFICATION', new Date());
-    const verification = await exports.createEmailVerificationCode({ user });
+  // Un seul code actif : les précédents sont invalidés avant d'en créer un nouveau.
+  await repositories.invalidateOtpCodes(
+    user.id,
+    "EMAIL_VERIFICATION",
+    new Date(),
+  );
+  const verification = await exports.createEmailVerificationCode({ user });
 
-    return { user, ...verification };
+  return { user, ...verification };
 };
 
 /**
  * Extrait le jeton Bearer d'un en-tête Authorization ; renvoie `null` si absent ou mal formé.
  */
 exports.extractBearerToken = (authorization) => {
-    if (typeof authorization !== 'string') {
-        return null;
-    }
+  if (typeof authorization !== "string") {
+    return null;
+  }
 
-    const [scheme, token] = authorization.trim().split(/\s+/);
+  const [scheme, token] = authorization.trim().split(/\s+/);
 
-    if (scheme?.toLowerCase() !== 'bearer' || !token) {
-        return null;
-    }
+  if (scheme?.toLowerCase() !== "bearer" || !token) {
+    return null;
+  }
 
-    return token;
+  return token;
 };
 
 /**
  * Vérifie un access token et renvoie son payload ; passe par la règle en cas de jeton invalide.
  */
 exports.verifyAccessToken = (token) => {
-    const payload = decodeToken(utils.verifyAccessToken, token);
+  const payload = decodeToken(utils.verifyAccessToken, token);
 
-    rules.assertTokenValid(payload);
+  rules.assertTokenValid(payload);
 
-    return payload;
+  return payload;
 };
 
 /**
  * Vérifie un refresh token et renvoie son payload ; passe par la règle en cas de jeton invalide.
  */
 exports.verifyRefreshToken = (token) => {
-    const payload = decodeToken(utils.verifyRefreshToken, token);
+  const payload = decodeToken(utils.verifyRefreshToken, token);
 
-    rules.assertTokenValid(payload);
+  rules.assertTokenValid(payload);
 
-    return payload;
+  return payload;
 };
 
 /**
  * Émet une paire de jetons et prépare l'utilisateur public à renvoyer au client.
  */
 exports.issueSession = (user) => {
-    const { accessToken, refreshToken } = utils.generateAuthTokens(user);
-    const { passwordHash, tokenVersion, ...publicUser } = user;
+  const { accessToken, refreshToken } = utils.generateAuthTokens(user);
+  const { passwordHash, tokenVersion, ...publicUser } = user;
 
-    return {
-        accessToken,
-        refreshToken,
-        user: publicUser,
-    };
+  return {
+    accessToken,
+    refreshToken,
+    user: publicUser,
+  };
 };
 
 const decodeToken = (verifier, token) => {
-    if (!token) {
-        return null;
-    }
+  if (!token) {
+    return null;
+  }
 
-    try {
-        return verifier(token);
-    } catch (error) {
-        return null;
-    }
+  try {
+    return verifier(token);
+  } catch (error) {
+    return null;
+  }
 };
 
 /**
  * Vérifie un access token et charge l'utilisateur dont la version de jetons correspond.
  */
 exports.resolveUserFromAccessToken = async (token) => {
-    const payload = exports.verifyAccessToken(token);
-    const user = await repositories.findUserById(payload.userId, views.USER_AUTH_VIEW);
+  const payload = exports.verifyAccessToken(token);
+  const user = await repositories.findUserById(
+    payload.userId,
+    views.USER_AUTH_VIEW,
+  );
 
-    rules.assertUserExists(user);
-    rules.assertTokenVersionMatches(user, payload.tokenVersion);
+  rules.assertUserExists(user);
+  rules.assertTokenVersionMatches(user, payload.tokenVersion);
 
-    return user;
+  return user;
 };
 
 /**
  * Vérifie un refresh token et charge l'utilisateur dont la version de jetons correspond.
  */
 exports.resolveUserFromRefreshToken = async (token) => {
-    const payload = exports.verifyRefreshToken(token);
-    const user = await repositories.findUserById(payload.userId, views.USER_AUTH_VIEW);
+  const payload = exports.verifyRefreshToken(token);
+  const user = await repositories.findUserById(
+    payload.userId,
+    views.USER_AUTH_VIEW,
+  );
 
-    rules.assertUserExists(user);
-    rules.assertTokenVersionMatches(user, payload.tokenVersion);
+  rules.assertUserExists(user);
+  rules.assertTokenVersionMatches(user, payload.tokenVersion);
 
-    return user;
+  return user;
 };
