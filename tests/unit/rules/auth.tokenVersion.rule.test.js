@@ -5,7 +5,7 @@ describe("rules/auth.tokenVersion.rule", () => {
   it("ne lève rien quand la version de jetons correspond", () => {
     // Act & Assert
     expect(() =>
-      rules.assertTokenVersionMatches({ id: "user-1", tokenVersion: 2 }, 2),
+      rules.ensureTokenVersionMatches({ id: "user-1", tokenVersion: 2 }, 2),
     ).not.toThrow();
   });
 
@@ -17,7 +17,7 @@ describe("rules/auth.tokenVersion.rule", () => {
     let thrown;
 
     try {
-      rules.assertTokenVersionMatches(user, tokenVersion);
+      rules.ensureTokenVersionMatches(user, tokenVersion);
     } catch (error) {
       thrown = error;
     }

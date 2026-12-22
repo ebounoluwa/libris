@@ -5,7 +5,7 @@ describe("rules/auth.tokenValid.rule", () => {
   it("ne lève rien pour un payload de jeton valide", () => {
     // Act & Assert
     expect(() =>
-      rules.assertTokenValid({ userId: "user-1", tokenVersion: 0 }),
+      rules.ensureTokenValid({ userId: "user-1", tokenVersion: 0 }),
     ).not.toThrow();
   });
 
@@ -14,7 +14,7 @@ describe("rules/auth.tokenValid.rule", () => {
     let thrown;
 
     try {
-      rules.assertTokenValid(null);
+      rules.ensureTokenValid(null);
     } catch (error) {
       thrown = error;
     }

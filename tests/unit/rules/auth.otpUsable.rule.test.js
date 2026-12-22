@@ -26,13 +26,13 @@ const expectAppError = (fn, statusCode, errorCode) => {
 describe("rules/auth.otpUsable.rule", () => {
   it("ne lève rien pour un code actif avec des tentatives restantes", () => {
     // Act & Assert
-    expect(() => rules.assertOtpUsable(buildOtpCode(), 5)).not.toThrow();
+    expect(() => rules.ensureOtpUsable(buildOtpCode(), 5)).not.toThrow();
   });
 
   it("lève INVALID_OTP si aucun code n’existe", () => {
     // Act & Assert
     expectAppError(
-      () => rules.assertOtpUsable(null, 5),
+      () => rules.ensureOtpUsable(null, 5),
       400,
       errors.ERROR_CODES.INVALID_OTP,
     );
@@ -46,7 +46,7 @@ describe("rules/auth.otpUsable.rule", () => {
 
     // Act & Assert
     expectAppError(
-      () => rules.assertOtpUsable(otpCode, 5),
+      () => rules.ensureOtpUsable(otpCode, 5),
       400,
       errors.ERROR_CODES.INVALID_OTP,
     );
@@ -58,7 +58,7 @@ describe("rules/auth.otpUsable.rule", () => {
 
     // Act & Assert
     expectAppError(
-      () => rules.assertOtpUsable(otpCode, 5),
+      () => rules.ensureOtpUsable(otpCode, 5),
       429,
       errors.ERROR_CODES.OTP_MAX_ATTEMPTS_REACHED,
     );

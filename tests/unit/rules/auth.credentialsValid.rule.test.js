@@ -13,7 +13,7 @@ describe("rules/auth.credentialsValid.rule", () => {
 
     // Act & Assert
     await expect(
-      rules.assertCredentialsValid(
+      rules.ensureCredentialsValid(
         { id: "user-1", passwordHash: "hash" },
         "secret123",
       ),
@@ -26,7 +26,7 @@ describe("rules/auth.credentialsValid.rule", () => {
 
     // Act & Assert
     await expect(
-      rules.assertCredentialsValid(null, "secret123"),
+      rules.ensureCredentialsValid(null, "secret123"),
     ).rejects.toMatchObject({
       statusCode: 401,
       errorCode: errors.ERROR_CODES.INVALID_CREDENTIALS,
@@ -41,7 +41,7 @@ describe("rules/auth.credentialsValid.rule", () => {
 
     // Act & Assert
     await expect(
-      rules.assertCredentialsValid(
+      rules.ensureCredentialsValid(
         { id: "user-1", passwordHash: "hash" },
         "mauvais",
       ),
