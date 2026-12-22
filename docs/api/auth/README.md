@@ -1,7 +1,7 @@
 # 🔐 Documentation — Domaine Auth
 
-Inscription, vérification d'email, sessions JWT et seed administrateur pour le personnel
-de la bibliothèque (modèle `User`).
+Inscription, vérification d'email et sessions JWT pour le personnel de la bibliothèque
+(modèle `User`).
 
 ---
 
@@ -42,8 +42,6 @@ de la bibliothèque (modèle `User`).
   email à l'inscription ; `verify-email` le valide et marque le compte vérifié ;
   `resend-otp` invalide les anciens codes et en renvoie un nouveau avec une réponse
   générique anti-énumération.
-- **Seed** : `npm run db:seed` crée de façon idempotente le premier compte `ADMIN` vérifié
-  à partir de `ADMIN_EMAIL`, `ADMIN_PASSWORD` et `ADMIN_NAME`.
 
 ---
 
