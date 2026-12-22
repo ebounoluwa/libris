@@ -88,12 +88,12 @@ Une réponse standardisée est produite par le gestionnaire d'erreurs :
 Exemple :
 
 ```js
-const Joi = require('joi');
+const Joi = require("joi");
 
 exports.connexionDto = Joi.object({
   email: Joi.string().trim().email().required().messages({
-    'any.required': "L'email est requis",
-    'string.email': "L'email est invalide",
+    "any.required": "L'email est requis",
+    "string.email": "L'email est invalide",
   }),
   motDePasse: Joi.string().min(6).required(),
 });
@@ -106,13 +106,21 @@ exports.connexionDto = Joi.object({
 3. L'appliquer dans la route, avant le contrôleur :
 
 ```js
-router.post('/login', validationMiddleware(validators.connexionDto), controller.connexion);
+router.post(
+  "/login",
+  validationMiddleware(validators.connexionDto),
+  controller.connexion,
+);
 ```
 
 4. Pour la query ou les params, passer le second argument :
 
 ```js
-router.get('/users/:id', validationMiddleware(validators.idDto, 'params'), controller.getUser);
+router.get(
+  "/users/:id",
+  validationMiddleware(validators.idDto, "params"),
+  controller.getUser,
+);
 ```
 
 ## 6. Pièges à éviter

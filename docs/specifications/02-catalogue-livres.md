@@ -84,7 +84,12 @@ Tri par défaut : `title` croissant.
 **POST** `/api/v1/books`
 
 ```json
-{ "title": "Clean Code", "author": "Robert C. Martin", "isbn": "978-0132350884", "copiesTotal": 3 }
+{
+  "title": "Clean Code",
+  "author": "Robert C. Martin",
+  "isbn": "978-0132350884",
+  "copiesTotal": 3
+}
 ```
 
 | Champ         | Validation                                              |
