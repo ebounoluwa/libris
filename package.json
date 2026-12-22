@@ -6,10 +6,10 @@
   "engines": {
     "node": ">=22.0.0"
   },
-  "main": "server.js",
+  "main": "scripts/server.js",
   "scripts": {
-    "dev": "node --watch server.js",
-    "start": "node server.js",
+    "dev": "node --watch scripts/server.js",
+    "start": "node scripts/server.js",
     "build": "prisma generate && prisma migrate deploy",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",

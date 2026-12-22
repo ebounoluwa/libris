@@ -6,8 +6,8 @@
  */
 module.exports = {
   projects: [
-    "<rootDir>/config/jest.config.unit.js",
-    "<rootDir>/config/jest.config.integration.js",
+    "<rootDir>/jest.config.unit.js",
+    "<rootDir>/jest.config.integration.js",
   ],
   collectCoverageFrom: [
     "src/**/*.js",
