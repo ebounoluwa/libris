@@ -11,14 +11,19 @@
 > `develop`.** Toute tâche passe par une branche dédiée, créée depuis `develop`, puis est
 > mergée. Les trois branches permanentes ne reçoivent que des merges.
 
-1. Créer une branche depuis `develop` (ex. `feat/…`, `fix/…`, `docs/…`, `chore/…`, avec un nom court et descriptif de la tâche).
-2. Effectuer la tâche sur cette branche.
-3. Créer **des commits atomiques** : un commit par changement distinct et cohérent (messages conventionnels de type `type(scope): description`), sans mélanger plusieurs tâches ou changements de nature différente dans un même commit.
-4. **Ajouter systématiquement** `Co-authored-by: AI Assistant <ai@kiro.dev>` (ou un autre email choisi par l'agent) dans le corps de chaque commit pour tracer la contribution de l'IA.
-5. Vérifier le formatage et relancer les tests avant de committer.
-6. **Pousser** la branche sur le remote (avec `-u` à la première publication) une fois les commits de la tâche effectués.
-7. Proposer l'intégration de la branche et **attendre la confirmation explicite** de l'utilisateur avant tout merge (voir la section suivante).
-8. Ne jamais merger, supprimer une branche ou créer un tag sans confirmation.
+1. **Créer une issue GitHub** pour la tâche en utilisant `gh issue create` (titre descriptif, labels appropriés, description claire de ce qui sera fait). Récupérer le numéro de l'issue créée.
+2. Créer une branche depuis `develop` (ex. `feat/…`, `fix/…`, `docs/…`, `chore/…`, avec un nom court et descriptif de la tâche).
+3. Effectuer la tâche sur cette branche.
+4. Créer **des commits atomiques** : un commit par changement distinct et cohérent (messages conventionnels de type `type(scope): description`), sans mélanger plusieurs tâches ou changements de nature différente dans un même commit.
+5. **Référencer l'issue** dans chaque commit en ajoutant `Refs #<numéro>` dans le corps du commit (ex. : `Refs #42`).
+6. **Ajouter systématiquement** une ligne `Co-authored-by:` dans le corps de chaque commit pour tracer la contribution de l'IA. L'agent choisit lui-même son identité (ex. : `Co-authored-by: Claude AI Assistant <claude@anthropic.com>`, `Co-authored-by: GPT Assistant <gpt@openai.com>`, etc.) selon le modèle utilisé.
+7. Vérifier le formatage et relancer les tests avant de committer.
+8. **Pousser** la branche sur le remote (avec `-u` à la première publication) une fois les commits de la tâche effectués.
+9. Proposer l'intégration de la branche et **attendre la confirmation explicite** de l'utilisateur avant tout merge (voir la section suivante).
+10. Ne jamais merger, supprimer une branche ou créer un tag sans confirmation.
+
+> [!NOTE]
+> **Interactions GitHub** : Pour toute action sur GitHub (créer/fermer une issue, gérer les labels, créer une pull request, etc.), utiliser exclusivement la CLI `gh` (GitHub CLI). Ne jamais utiliser l'interface web manuellement.
 
 ---
 
@@ -79,13 +84,15 @@ git push origin develop staging main
 - Si le push est refusé (protection de branche, droits insuffisants), s'arrêter, expliquer
   et attendre une consigne.
 
-### Étape 3 — Suppression de la branche
+### Étape 3 — Suppression de la branche et fermeture de l'issue
 
 ```bash
 git branch -D <branche>
 git push origin --delete <branche>
 git fetch --prune
 ```
+
+Puis fermer l'issue GitHub associée en utilisant `gh issue close <numéro> -c "Résolu dans <hash-du-commit>"` pour tracer la résolution.
 
 ### Étape 4 — Demander la confirmation du tag
 
