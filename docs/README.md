@@ -16,7 +16,7 @@ Documentation complète de l'API de gestion de prêts de bibliothèque
 ### **Architecture & Domaines**
 
 - 📐 [**architecture-projet.md**](./architecture/architecture-projet.md) - Architecture en couches (dépendances, barrels, conventions)
-- 🔐 [**auth/**](./api/auth/README.md) - Domaine d'authentification et inscription du personnel
+- 🔐 [**auth/**](./api/auth/README.md) - Domaine d'authentification, sessions JWT et seed du personnel
 - 📝 [**CHANGELOG.md**](../CHANGELOG.md) - Historique des versions
 
 ### **Spécifications MVP**
@@ -73,7 +73,7 @@ API de gestion de prêts de bibliothèque.
 
 ## 📊 Statistiques
 
-- **Total endpoints :** 3
+- **Total endpoints :** 7
 - **Domaines :** 1 (`auth`)
 - **Dossiers transverses :** 9 (`api`, `architecture`, `email`, `errors`, `internal`, `specifications`, `testing`, `tooling`, `validation`)
 

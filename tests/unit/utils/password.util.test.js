@@ -33,4 +33,15 @@ describe('utils/password.util', () => {
         // Assert
         expect(result).toBe(false);
     });
+
+    it('vérifie un mot de passe via verifyPassword', async () => {
+        // Arrange
+        const hash = await password.hash(plainPassword);
+
+        // Act
+        const result = await password.verifyPassword(plainPassword, hash);
+
+        // Assert
+        expect(result).toBe(true);
+    });
 });

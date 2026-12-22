@@ -12,6 +12,9 @@
 - La configuration email validée (`EMAIL_*`) pour l'envoi du code de vérification
 - Les variables `OTP_*` et `RATE_LIMIT_*` (défauts : code à 6 chiffres, 5 tentatives, TTL
   10 minutes, 10 requêtes / 15 minutes par IP)
+- `REFRESH_COOKIE_NAME` (défaut `refreshToken`) pour le cookie `httpOnly` du refresh token
+- Pour le seed : `ADMIN_EMAIL`, `ADMIN_PASSWORD` (minimum 8 caractères) et `ADMIN_NAME`
+  (défaut `Administrateur`)
 
 ---
 
@@ -21,6 +24,7 @@
 cp .env.example .env
 npm install
 npm run db:migrate
+npm run db:seed           # optionnel : crée le premier compte ADMIN vérifié
 npm run dev               # http://localhost:3000
 ```
 
@@ -109,10 +113,92 @@ email n'est envoyé.
 
 ---
 
+## Se connecter
+
+Une fois l'adresse vérifiée :
+
+```bash
+curl -i -X POST http://localhost:3000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "ada@example.com",
+    "password": "motdepasse-solide"
+  }'
+```
+
+**Réponse attendue (`200`)** : l'access token dans `data.accessToken` et l'utilisateur
+public dans `data.user`. Le refresh token n'apparaît pas dans le corps : il est posé dans
+le cookie `httpOnly` `REFRESH_COOKIE_NAME` (par défaut `refreshToken`), avec
+`Path=/api/v1/auth`, `SameSite=Lax`, et `Secure` en production. Un compte non vérifié est
+refusé avec `403 EMAIL_NOT_VERIFIED` ; un email inconnu et un mot de passe incorrect
+renvoient la même erreur `401 INVALID_CREDENTIALS`.
+
+---
+
+## Consulter le profil courant
+
+```bash
+curl http://localhost:3000/api/v1/auth/me \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+```
+
+**Réponse attendue (`200`)** : la projection publique de l'utilisateur, sans
+`passwordHash` ni `tokenVersion`. Sans access token valide : `401 UNAUTHORIZED`.
+
+---
+
+## Rafraîchir la session
+
+Le refresh token est lu dans le cookie posé par `login` (ou par le précédent `refresh`).
+
+```bash
+curl -i -c cookies.txt -b cookies.txt \
+  -X POST http://localhost:3000/api/v1/auth/refresh
+```
+
+**Réponse attendue (`200`)** : un nouvel access token et un nouveau cookie refresh
+(rotation). Un cookie absent, invalide ou révoqué produit `401 UNAUTHORIZED`.
+
+---
+
+## Se déconnecter
+
+Un access token valide ou un cookie refresh valide suffit :
+
+```bash
+curl -i -X POST http://localhost:3000/api/v1/auth/logout \
+  -H "Authorization: Bearer $ACCESS_TOKEN"
+
+# ou avec le cookie refresh uniquement
+curl -i -b cookies.txt -X POST http://localhost:3000/api/v1/auth/logout
+```
+
+**Réponse attendue (`204`)** sans corps, avec effacement du cookie refresh. La
+`tokenVersion` de l'utilisateur est incrémentée : tous les access et refresh tokens déjà
+émis deviennent invalides (`401`). Sans jeton valide : `401 UNAUTHORIZED`.
+
+---
+
+## Seed du premier administrateur
+
+```bash
+ADMIN_EMAIL=admin@example.com \
+ADMIN_PASSWORD=motdepasse-solide \
+ADMIN_NAME="Administrateur" \
+npm run db:seed
+```
+
+Le script `prisma/seed.js` valide ces variables, hache le mot de passe avec argon2 et crée
+un compte `ADMIN` avec `emailVerified: true`. Il est idempotent : si un compte existe déjà
+pour `ADMIN_EMAIL`, il n'est ni modifié ni dupliqué. Le script n'est pas appelé par
+l'application ; il se lance manuellement (`npm run db:seed`).
+
+---
+
 ## Rate limiting
 
-Les routes publiques d'authentification (`register`, `verify-email`, `resend-otp`)
-partagent un limiteur par IP :
+Les routes publiques d'authentification (`register`, `verify-email`, `resend-otp`, `login`,
+`refresh`) partagent un limiteur par IP :
 
 - `RATE_LIMIT_WINDOW_MINUTES` (défaut `15`) : fenêtre de comptage ;
 - `RATE_LIMIT_AUTH_MAX` (défaut `10`) : nombre maximal de requêtes par fenêtre et par IP.
@@ -125,14 +211,19 @@ dépassement produit `429 TOO_MANY_REQUESTS`. En test, `.env.test.example` posit
 
 ## Cas d'erreur
 
-| Situation                              | Réponse                        |
-| -------------------------------------- | ------------------------------ |
-| Email déjà utilisé                     | `409 EMAIL_ALREADY_EXISTS`     |
-| Corps invalide                         | `400 VALIDATION_ERROR`         |
-| Code OTP absent, consommé ou incorrect | `400 INVALID_OTP`              |
-| Code OTP expiré                        | `400 OTP_EXPIRED`              |
-| Tentatives maximales atteintes         | `429 OTP_MAX_ATTEMPTS_REACHED` |
-| Trop de requêtes (rate limiting)       | `429 TOO_MANY_REQUESTS`        |
+| Situation                               | Réponse                        |
+| --------------------------------------- | ------------------------------ |
+| Email déjà utilisé                      | `409 EMAIL_ALREADY_EXISTS`     |
+| Corps invalide                          | `400 VALIDATION_ERROR`         |
+| Code OTP absent, consommé ou incorrect  | `400 INVALID_OTP`              |
+| Code OTP expiré                         | `400 OTP_EXPIRED`              |
+| Tentatives maximales atteintes          | `429 OTP_MAX_ATTEMPTS_REACHED` |
+| Email inconnu ou mot de passe incorrect | `401 INVALID_CREDENTIALS`      |
+| Email non vérifié à la connexion        | `403 EMAIL_NOT_VERIFIED`       |
+| Jeton absent, invalide ou révoqué       | `401 UNAUTHORIZED`             |
+| Jeton expiré                            | `401 UNAUTHORIZED`             |
+| Rôle non autorisé                       | `403 FORBIDDEN`                |
+| Trop de requêtes (rate limiting)        | `429 TOO_MANY_REQUESTS`        |
 
 Détail : [annexes du domaine](./99-annexes.md) et
 [référence des erreurs](../../errors/reference-erreurs.md).
@@ -158,13 +249,6 @@ request(app)
   .send({ email: 'bad' })
   .then((res) => console.log(res.status)); // 400
 ```
-
----
-
-## Étapes suivantes
-
-- Connexion et session JWT (`POST /api/v1/auth/login`, `refresh`, `logout`, `GET /me`) à
-  venir.
 
 ---
 

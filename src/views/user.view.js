@@ -8,3 +8,10 @@ exports.USER_PUBLIC_VIEW = {
     createdAt: true,
     updatedAt: true,
 };
+
+/** Projection d'authentification : champs publics enrichis des données de session. */
+exports.USER_AUTH_VIEW = {
+    ...exports.USER_PUBLIC_VIEW,
+    passwordHash: true,
+    tokenVersion: true,
+};

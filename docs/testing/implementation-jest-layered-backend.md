@@ -141,15 +141,16 @@ tests/
 └── integration/
     ├── app.routes.test.js
     ├── auth.routes.test.js
+    ├── seed.test.js
     └── repositories/
         └── user.repository.test.js
 ```
 
 Inventaire à la dernière vérification (21 décembre 2026) :
 
-- **31 suites unitaires**, 134 tests ;
-- **3 suites d'intégration**, 22 tests ;
-- **34 suites et 156 tests au total**.
+- **39 suites unitaires**, 220 tests ;
+- **4 suites d'intégration**, 43 tests ;
+- **43 suites et 263 tests au total**.
 
 ## 6. Environnement des tests
 
@@ -233,7 +234,7 @@ son hash argon2 sans contacter de serveur SMTP ou Brevo.
 | Parallélisme                    | `--runInBand` pour les suites complètes et d'intégration          |
 | Tests unitaires                 | Exécutables sans `.env.test`, mais initialisent la config via Joi |
 | Vérification email / renvoi OTP | Implémentés et couverts (unitaires + intégration)                 |
-| Connexion / session JWT         | Non implémentées, donc non testées                                |
+| Connexion / session JWT / seed  | Implémentés et couverts (unitaires + intégration)                 |
 
 ## 11. Checklist de maintenance
 

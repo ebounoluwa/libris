@@ -8,6 +8,7 @@ const ENV_KEYS = [
     'JWT_REFRESH_SECRET',
     'JWT_ACCESS_EXPIRES_IN',
     'JWT_REFRESH_EXPIRES_IN',
+    'REFRESH_COOKIE_NAME',
     'OTP_CODE_LENGTH',
     'OTP_MAX_ATTEMPTS',
     'OTP_TTL_MINUTES',
@@ -85,6 +86,7 @@ describe('config/env', () => {
         expect(config.port).toBe(3000);
         expect(config.jwt.accessExpiresIn).toBe('15m');
         expect(config.jwt.refreshExpiresIn).toBe('7d');
+        expect(config.jwt.refreshCookieName).toBe('refreshToken');
         expect(config.otp).toEqual({
             codeLength: 6,
             maxAttempts: 5,
@@ -131,6 +133,14 @@ describe('config/env', () => {
 
         // Act & Assert
         expect(() => loadConfig()).toThrow(/JWT_REFRESH_SECRET/);
+    });
+
+    it('refuse un nom de cookie refresh vide', () => {
+        // Arrange
+        process.env.REFRESH_COOKIE_NAME = '';
+
+        // Act & Assert
+        expect(() => loadConfig()).toThrow(/REFRESH_COOKIE_NAME/);
     });
 
     it('échoue si NODE_ENV est invalide', () => {

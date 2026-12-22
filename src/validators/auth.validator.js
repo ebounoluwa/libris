@@ -59,3 +59,19 @@ exports.authVerifyEmailSchema = Joi.object({
             'string.pattern.base': `Le code de vérification doit contenir ${config.otp.codeLength} chiffres.`,
         }),
 });
+
+/** Schéma Joi du corps de connexion (email, password). */
+exports.authLoginSchema = Joi.object({
+    email: Joi.string().trim().lowercase().email().required().messages({
+        'any.required': "L'email est requis.",
+        'string.base': "L'email doit être une chaîne de caractères.",
+        'string.empty': "L'email est requis.",
+        'string.email': "L'email doit être une adresse email valide.",
+    }),
+
+    password: Joi.string().required().messages({
+        'any.required': 'Le mot de passe est requis.',
+        'string.base': 'Le mot de passe doit être une chaîne de caractères.',
+        'string.empty': 'Le mot de passe est requis.',
+    }),
+});
