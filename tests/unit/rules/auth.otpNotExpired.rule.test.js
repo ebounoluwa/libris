@@ -8,7 +8,7 @@ describe("rules/auth.otpNotExpired.rule", () => {
     const now = new Date("2026-12-21T12:00:00.000Z");
 
     // Act & Assert
-    expect(() => rules.assertOtpNotExpired(otpCode, now)).not.toThrow();
+    expect(() => rules.ensureOtpNotExpired(otpCode, now)).not.toThrow();
   });
 
   it("lève OTP_EXPIRED à la date d’expiration exacte", () => {
@@ -20,7 +20,7 @@ describe("rules/auth.otpNotExpired.rule", () => {
     let thrown;
 
     try {
-      rules.assertOtpNotExpired(otpCode, date);
+      rules.ensureOtpNotExpired(otpCode, date);
     } catch (error) {
       thrown = error;
     }
@@ -36,7 +36,7 @@ describe("rules/auth.otpNotExpired.rule", () => {
     const now = new Date("2026-12-21T12:00:00.000Z");
 
     // Act & Assert
-    expect(() => rules.assertOtpNotExpired(otpCode, now)).toThrow(
+    expect(() => rules.ensureOtpNotExpired(otpCode, now)).toThrow(
       errors.AppError,
     );
   });

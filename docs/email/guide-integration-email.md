@@ -228,18 +228,18 @@ Exemple de fichier de configuration :
 
 ```js
 // src/config/email.config.js
-require('dotenv').config();
+require("dotenv").config();
 
-const providerName = process.env.EMAIL_PROVIDER || 'smtp';
+const providerName = process.env.EMAIL_PROVIDER || "smtp";
 
 module.exports = {
   provider: providerName,
   from: process.env.EMAIL_FROM,
-  senderName: process.env.EMAIL_SENDER_NAME || 'MonApp',
+  senderName: process.env.EMAIL_SENDER_NAME || "MonApp",
   smtp: {
     host: process.env.EMAIL_HOST,
     port: Number(process.env.EMAIL_PORT) || 587,
-    secure: process.env.EMAIL_SECURE === 'true',
+    secure: process.env.EMAIL_SECURE === "true",
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS,
   },
@@ -263,8 +263,8 @@ uniquement `{ from: { name, email }, to, subject, html }` et implémente `sendMa
 
 ```js
 // src/integrations/email/providers/smtp.provider.js
-const nodemailer = require('nodemailer');
-const emailConfig = require('../../../config/email.config');
+const nodemailer = require("nodemailer");
+const emailConfig = require("../../../config/email.config");
 
 let transporter = null;
 
@@ -309,14 +309,14 @@ EMAIL_PASS=mot_de_passe
 
 ```js
 // src/integrations/email/providers/brevo.provider.js
-const emailConfig = require('../../../config/email.config');
+const emailConfig = require("../../../config/email.config");
 
 exports.sendMail = async ({ from, to, subject, html }) => {
-  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
+  const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+    method: "POST",
     headers: {
-      'api-key': emailConfig.apiKey,
-      'Content-Type': 'application/json',
+      "api-key": emailConfig.apiKey,
+      "Content-Type": "application/json",
     },
     body: JSON.stringify({
       sender: { name: from.name, email: from.email },
@@ -354,8 +354,8 @@ EMAIL_API_KEY=cle_api_brevo
 
 ```js
 // src/integrations/email/providers/index.js
-const smtp = require('./smtp.provider');
-const brevo = require('./brevo.provider');
+const smtp = require("./smtp.provider");
+const brevo = require("./brevo.provider");
 
 module.exports = { smtp, brevo };
 ```
@@ -364,8 +364,8 @@ Le mailer sélectionne ensuite le provider selon `EMAIL_PROVIDER` :
 
 ```js
 // src/integrations/email/mailer.js
-const emailConfig = require('../../config/email.config');
-const providers = require('./providers');
+const emailConfig = require("../../config/email.config");
+const providers = require("./providers");
 
 const provider = providers[emailConfig.provider];
 
@@ -452,17 +452,17 @@ Le service métier contient le cas d'usage et appelle le notifier :
 
 ```js
 // src/services/accounts/account.service.js
-const accountRepository = require('../../repositories/account.repository');
-const notifications = require('../notifications');
+const accountRepository = require("../../repositories/account.repository");
+const notifications = require("../notifications");
 
 exports.activateAccount = async function activateAccount({ accountId }) {
   const account = await accountRepository.findById(accountId);
 
   if (!account) {
-    throw new Error('Compte introuvable');
+    throw new Error("Compte introuvable");
   }
 
-  account.status = 'active';
+  account.status = "active";
   await accountRepository.save(account);
 
   // Le service décide du moment ; le notifier décide du message.
@@ -476,13 +476,15 @@ Le controller devient un simple adaptateur HTTP :
 
 ```js
 // src/controllers/account.controller.js
-const accountService = require('../services/accounts/account.service');
+const accountService = require("../services/accounts/account.service");
 
 exports.activateAccount = async (req, res) => {
-  const account = await accountService.activateAccount({ accountId: req.params.id });
+  const account = await accountService.activateAccount({
+    accountId: req.params.id,
+  });
 
   res.status(200).json({
-    message: 'Compte activé avec succès',
+    message: "Compte activé avec succès",
     accountId: account.id,
   });
 };
@@ -513,13 +515,13 @@ Fichier concerné :
 `src/integrations/email/templates/account/accountSuspended.template.js`
 
 ```js
-const { escapeHtml } = require('../../../../utils/escapeHtml.util');
-const { layout } = require('../layout');
+const { escapeHtml } = require("../../../../utils/escapeHtml.util");
+const { layout } = require("../layout");
 
 exports.accountSuspended = function accountSuspended({ name, reason }) {
   return layout({
-    title: 'Suspension de votre compte',
-    titleColor: 'red',
+    title: "Suspension de votre compte",
+    titleColor: "red",
     children: `
             <p>Bonjour <strong>${escapeHtml(name)}</strong>,</p>
             <p>Votre compte a été suspendu pour le motif suivant :</p>
@@ -536,7 +538,7 @@ Rôle : produire uniquement du HTML à partir de données déjà validées.
 Fichier à modifier : `src/integrations/email/templates/index.js`
 
 ```js
-const accountSuspended = require('./account/accountSuspended.template');
+const accountSuspended = require("./account/accountSuspended.template");
 
 module.exports = {
   // ...
@@ -549,7 +551,7 @@ module.exports = {
 Fichier à modifier : `src/services/notifications/account.notifier.js`
 
 ```js
-const { accountSuspended, sendEmail } = require('../../integrations');
+const { accountSuspended, sendEmail } = require("../../integrations");
 
 exports.notifySuspended = async function notifySuspended({ account, reason }) {
   const html = accountSuspended({
@@ -557,7 +559,7 @@ exports.notifySuspended = async function notifySuspended({ account, reason }) {
     reason,
   });
 
-  return sendEmail(account.email, 'Suspension de votre compte', html);
+  return sendEmail(account.email, "Suspension de votre compte", html);
 };
 ```
 
@@ -568,17 +570,17 @@ Rôle : choisir le destinataire, le sujet et le template. Aucune règle métier,
 Fichier à modifier : `src/services/accounts/account.service.js`
 
 ```js
-const accountRepository = require('../../repositories/account.repository');
-const notifications = require('../notifications');
+const accountRepository = require("../../repositories/account.repository");
+const notifications = require("../notifications");
 
 exports.suspendAccount = async function suspendAccount({ accountId, reason }) {
   const account = await accountRepository.findById(accountId);
 
   if (!account) {
-    throw new Error('Compte introuvable');
+    throw new Error("Compte introuvable");
   }
 
-  account.status = 'suspended';
+  account.status = "suspended";
   await accountRepository.save(account);
 
   await notifications.notifySuspended({ account, reason });
@@ -591,7 +593,10 @@ exports.suspendAccount = async function suspendAccount({ accountId, reason }) {
 
 ```js
 // src/controllers/account.controller.js
-await accountService.suspendAccount({ accountId: req.params.id, reason: 'Impayé' });
+await accountService.suspendAccount({
+  accountId: req.params.id,
+  reason: "Impayé",
+});
 ```
 
 Résumé des fichiers touchés : **1 template créé, 1 barrel modifié, 1 notifier complété,
@@ -629,12 +634,12 @@ et l'enregistrer uniquement dans l'environnement de test :
 ```js
 // src/integrations/email/providers/index.js
 const providers = {
-  smtp: require('./smtp.provider'),
-  brevo: require('./brevo.provider'),
+  smtp: require("./smtp.provider"),
+  brevo: require("./brevo.provider"),
 };
 
-if (process.env.NODE_ENV === 'test') {
-  providers.fake = require('../../../../tests/fakes/fake.provider');
+if (process.env.NODE_ENV === "test") {
+  providers.fake = require("../../../../tests/fakes/fake.provider");
 }
 ```
 

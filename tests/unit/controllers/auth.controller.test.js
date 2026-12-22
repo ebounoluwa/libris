@@ -163,20 +163,16 @@ describe("controllers/auth.controller", () => {
     expect(res.cookie).not.toHaveBeenCalled();
   });
 
-  it("répond 200 avec le profil courant", async () => {
+  it("répond 200 avec le profil courant chargé par les middlewares", async () => {
     // Arrange
     const user = buildUser();
-    const getCurrentUser = jest
-      .spyOn(services, "getCurrentUser")
-      .mockResolvedValue(user);
-    const req = { user: { id: user.id } };
+    const req = { currentUser: user };
     const res = buildRes();
 
     // Act
     await controllers.getCurrentUser(req, res);
 
     // Assert
-    expect(getCurrentUser).toHaveBeenCalledWith(user.id);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
       success: true,
@@ -186,27 +182,11 @@ describe("controllers/auth.controller", () => {
     });
   });
 
-  it("propage le rejet du service de profil courant (Express 5)", async () => {
-    // Arrange
-    const error = new Error("boom");
-    jest.spyOn(services, "getCurrentUser").mockRejectedValue(error);
-
-    // Act
-    const promise = controllers.getCurrentUser(
-      { user: { id: "user-1" } },
-      buildRes(),
-    );
-
-    // Assert
-    await expect(promise).rejects.toBe(error);
-  });
-
-  it("lit le cookie refresh, fait tourner la session et repose le cookie", async () => {
+  it("lit le cookie refresh et renvoie uniquement un nouvel access token sans reposer le cookie", async () => {
     // Arrange
     const user = buildUser({ emailVerified: true });
     const session = {
       accessToken: "new-access",
-      refreshToken: "new-refresh",
       user,
     };
     const refreshSession = jest
@@ -220,11 +200,7 @@ describe("controllers/auth.controller", () => {
 
     // Assert
     expect(refreshSession).toHaveBeenCalledWith("old-refresh");
-    expect(res.cookie).toHaveBeenCalledWith(
-      config.jwt.refreshCookieName,
-      "new-refresh",
-      expect.objectContaining({ httpOnly: true, path: "/api/v1/auth" }),
-    );
+    expect(res.cookie).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
       success: true,

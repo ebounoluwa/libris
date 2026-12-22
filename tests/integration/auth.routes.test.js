@@ -5,6 +5,7 @@ const jwt = require("jsonwebtoken");
 const app = require("../../src/app");
 const config = require("../../src/config");
 const repositories = require("../../src/repositories");
+const utils = require("../../src/utils");
 const { prisma } = require("../../lib/prisma");
 const {
   uniqueEmail,
@@ -58,6 +59,14 @@ describe("API intégration (Neon dev)", () => {
     );
 
     return cookie.split(";")[0];
+  };
+
+  const extractRefreshToken = (res) => {
+    const pair = extractRefreshCookie(res);
+
+    return decodeURIComponent(
+      pair.slice(`${config.jwt.refreshCookieName}=`.length),
+    );
   };
 
   const refresh = (cookie) => {
@@ -511,13 +520,17 @@ describe("API intégration (Neon dev)", () => {
       expect(res.body.data).not.toHaveProperty("refreshToken");
       expect(res.body.data.user).not.toHaveProperty("passwordHash");
       expect(res.body.data.user).not.toHaveProperty("tokenVersion");
-      expect(
-        jwt.verify(res.body.data.accessToken, config.jwt.accessSecret),
-      ).toMatchObject({
+
+      const accessPayload = jwt.verify(
+        res.body.data.accessToken,
+        config.jwt.accessSecret,
+      );
+      expect(accessPayload).toMatchObject({
         userId: user.id,
         tokenVersion: 0,
         type: "access",
       });
+      expect(typeof accessPayload.sessionId).toBe("string");
 
       const refreshCookie = res.headers["set-cookie"].find((cookie) =>
         cookie.startsWith(`${config.jwt.refreshCookieName}=`),
@@ -526,6 +539,23 @@ describe("API intégration (Neon dev)", () => {
       expect(refreshCookie).toContain("HttpOnly");
       expect(refreshCookie).toContain("Path=/api/v1/auth");
       expect(refreshCookie).toContain("SameSite=Lax");
+      expect(
+        jwt.verify(extractRefreshToken(res), config.jwt.refreshSecret),
+      ).toMatchObject({
+        userId: user.id,
+        sessionId: accessPayload.sessionId,
+        tokenVersion: 0,
+        type: "refresh",
+      });
+
+      const userSession = await prisma.userSession.findUnique({
+        where: { sessionIdHash: utils.hashSha256(accessPayload.sessionId) },
+      });
+      expect(userSession).toMatchObject({
+        userId: user.id,
+        revokedAt: null,
+      });
+      expect(userSession.expiresAt.getTime()).toBeGreaterThan(Date.now());
     });
 
     it("refuse un email inconnu et un mot de passe incorrect avec la même erreur (401)", async () => {
@@ -628,9 +658,17 @@ describe("API intégration (Neon dev)", () => {
   });
 
   describe("POST /api/v1/auth/refresh", () => {
-    it("fait tourner la session avec le cookie refresh valide (200)", async () => {
+    it("renvoie un nouvel access token avec le même sessionId sans reposer le cookie (200)", async () => {
       // Arrange
       const session = await establishSession({ email: uniqueEmail("refresh") });
+      const refreshPayload = jwt.verify(
+        decodeURIComponent(
+          session.refreshCookie.slice(
+            `${config.jwt.refreshCookieName}=`.length,
+          ),
+        ),
+        config.jwt.refreshSecret,
+      );
 
       // Act
       const res = await refresh(session.refreshCookie);
@@ -657,15 +695,17 @@ describe("API intégration (Neon dev)", () => {
         jwt.verify(res.body.data.accessToken, config.jwt.accessSecret),
       ).toMatchObject({
         userId: session.user.id,
+        sessionId: refreshPayload.sessionId,
         tokenVersion: 0,
         type: "access",
       });
+      expect(res.headers["set-cookie"]).toBeUndefined();
 
-      const rotatedCookie = res.headers["set-cookie"].find((cookie) =>
-        cookie.startsWith(`${config.jwt.refreshCookieName}=`),
-      );
-      expect(rotatedCookie).toContain("HttpOnly");
-      expect(rotatedCookie).toContain("Path=/api/v1/auth");
+      const sessions = await prisma.userSession.findMany({
+        where: { userId: session.user.id },
+      });
+      expect(sessions).toHaveLength(1);
+      expect(sessions[0].revokedAt).toBeNull();
     });
 
     it("refuse un cookie absent ou invalide (401)", async () => {
@@ -698,12 +738,42 @@ describe("API intégration (Neon dev)", () => {
       expect(res.status).toBe(401);
       expect(res.body).toMatchObject({ success: false, statusCode: 401 });
     });
+
+    it("refuse un refresh token dont la session est expirée (401)", async () => {
+      // Arrange
+      const session = await establishSession({ email: uniqueEmail("refresh") });
+      const refreshPayload = jwt.verify(
+        decodeURIComponent(
+          session.refreshCookie.slice(
+            `${config.jwt.refreshCookieName}=`.length,
+          ),
+        ),
+        config.jwt.refreshSecret,
+      );
+      await prisma.userSession.update({
+        where: {
+          sessionIdHash: utils.hashSha256(refreshPayload.sessionId),
+        },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      });
+
+      // Act
+      const res = await refresh(session.refreshCookie);
+
+      // Assert
+      expect(res.status).toBe(401);
+      expect(res.body).toMatchObject({ success: false, statusCode: 401 });
+    });
   });
 
   describe("POST /api/v1/auth/logout", () => {
-    it("révoque les sessions, efface le cookie et invalide les anciens jetons (204)", async () => {
+    it("révoque la session courante, efface le cookie et invalide les jetons associés (204)", async () => {
       // Arrange
       const session = await establishSession({ email: uniqueEmail("logout") });
+      const accessPayload = jwt.verify(
+        session.accessToken,
+        config.jwt.accessSecret,
+      );
 
       // Act
       const res = await logout({
@@ -732,25 +802,63 @@ describe("API intégration (Neon dev)", () => {
         });
       }
 
+      const userSession = await prisma.userSession.findUnique({
+        where: { sessionIdHash: utils.hashSha256(accessPayload.sessionId) },
+      });
+      expect(userSession.revokedAt).not.toBeNull();
+
       const user = await prisma.user.findUnique({
         where: { email: session.user.email },
       });
-      expect(user.tokenVersion).toBe(1);
+      expect(user.tokenVersion).toBe(0);
     });
 
     it("accepte une déconnexion avec le seul cookie refresh valide (204)", async () => {
       // Arrange
       const session = await establishSession({ email: uniqueEmail("logout") });
+      const refreshPayload = jwt.verify(
+        decodeURIComponent(
+          session.refreshCookie.slice(
+            `${config.jwt.refreshCookieName}=`.length,
+          ),
+        ),
+        config.jwt.refreshSecret,
+      );
 
       // Act
       const res = await logout({ cookie: session.refreshCookie });
 
       // Assert
       expect(res.status).toBe(204);
+      const userSession = await prisma.userSession.findUnique({
+        where: { sessionIdHash: utils.hashSha256(refreshPayload.sessionId) },
+      });
+      expect(userSession.revokedAt).not.toBeNull();
+
       const user = await prisma.user.findUnique({
         where: { email: session.user.email },
       });
-      expect(user.tokenVersion).toBe(1);
+      expect(user.tokenVersion).toBe(0);
+    });
+
+    it("ne révoque que la session courante et laisse les autres sessions actives (204)", async () => {
+      // Arrange
+      const first = await establishSession({ email: uniqueEmail("logout") });
+      const secondLogin = await login({
+        email: first.user.email,
+        password: "Secret123!",
+      });
+      const secondAccessToken = secondLogin.body.data.accessToken;
+
+      // Act
+      const res = await logout({ accessToken: first.accessToken });
+      const firstMe = await getMe(first.accessToken);
+      const secondMe = await getMe(secondAccessToken);
+
+      // Assert
+      expect(res.status).toBe(204);
+      expect(firstMe.status).toBe(401);
+      expect(secondMe.status).toBe(200);
     });
 
     it("refuse une déconnexion sans jeton valide (401)", async () => {

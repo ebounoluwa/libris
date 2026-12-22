@@ -47,7 +47,8 @@ En développement (`NODE_ENV=development`), une clé `debug` est ajoutée :
 | `TOO_MANY_REQUESTS`       | `429` | Trop de requêtes par IP.     |
 
 > Les codes propres à un domaine sont documentés dans
-> `docs/<domaine>/api/99-annexes.md`.
+> `docs/api/<domaine>/99-annexes.md` (par exemple les codes de session
+> `SESSION_NOT_FOUND`, `SESSION_EXPIRED` et `SESSION_REVOKED` dans les annexes auth).
 
 ---
 
@@ -82,4 +83,4 @@ réponse HTTP :
 
 ---
 
-**Dernière mise à jour** : 21 décembre 2026
+**Dernière mise à jour** : 22 décembre 2026

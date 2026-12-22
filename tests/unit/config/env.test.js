@@ -9,6 +9,7 @@ const ENV_KEYS = [
   "JWT_ACCESS_EXPIRES_IN",
   "JWT_REFRESH_EXPIRES_IN",
   "REFRESH_COOKIE_NAME",
+  "SESSION_EXPIRES_IN",
   "ARGON2_MEMORY_COST",
   "ARGON2_TIME_COST",
   "ARGON2_PARALLELISM",
@@ -94,6 +95,7 @@ describe("config/env", () => {
     expect(config.jwt.accessExpiresIn).toBe("15m");
     expect(config.jwt.refreshExpiresIn).toBe("7d");
     expect(config.jwt.refreshCookieName).toBe("refreshToken");
+    expect(config.session).toEqual({ expiresIn: "12h" });
     expect(config.argon2).toEqual({
       memoryCost: 65536,
       timeCost: 3,
@@ -130,6 +132,17 @@ describe("config/env", () => {
 
     // Act & Assert
     expect(() => loadConfig()).toThrow(/DATABASE_URL/);
+  });
+
+  it("convertit la durée de session", () => {
+    // Arrange
+    process.env.SESSION_EXPIRES_IN = "24h";
+
+    // Act
+    const config = loadConfig();
+
+    // Assert
+    expect(config.session).toEqual({ expiresIn: "24h" });
   });
 
   it("échoue si un secret JWT est trop court", () => {

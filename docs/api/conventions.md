@@ -38,18 +38,28 @@
 
 ## Sessions et cookies
 
+- **Session persistée** : chaque `login` crée une ligne `UserSession` (`id`,
+  `sessionIdHash`, `userId`, `expiresAt`, `revokedAt`, `createdAt`). Le `sessionId` est un
+  UUID généré au login et porté par les JWT ; seul son hash SHA-256 est stocké en base.
+  La session expire après `SESSION_EXPIRES_IN` (défaut `12h`), indépendamment de la durée
+  de vie des jetons.
 - **Access token** : JWT signé avec `JWT_ACCESS_SECRET`, durée
   `JWT_ACCESS_EXPIRES_IN` (défaut `15m`), porté par l'en-tête
-  `Authorization: Bearer <accessToken>`. Chaque jeton contient `userId`,
+  `Authorization: Bearer <accessToken>`. Chaque jeton contient `userId`, `sessionId`,
   `tokenVersion` et `type: "access"`.
 - **Refresh token** : JWT signé avec `JWT_REFRESH_SECRET`, durée
-  `JWT_REFRESH_EXPIRES_IN` (défaut `7d`), `type: "refresh"`, transmis uniquement via le
-  cookie `httpOnly` dont le nom est `REFRESH_COOKIE_NAME` (défaut `refreshToken`).
+  `JWT_REFRESH_EXPIRES_IN` (défaut `7d`), contenant `userId`, `sessionId`, `tokenVersion`
+  et `type: "refresh"`, transmis uniquement via le cookie `httpOnly` dont le nom est
+  `REFRESH_COOKIE_NAME` (défaut `refreshToken`).
 - **Cookie refresh** : `HttpOnly`, `Path=/api/v1/auth`, `SameSite=Lax`, `Secure` en
-  production, `Max-Age` aligné sur `JWT_REFRESH_EXPIRES_IN`. Il est posé par `login` et
-  `refresh`, puis effacé par `logout` avec les mêmes attributs de portée.
-- **Révocation** : `POST /api/v1/auth/logout` incrémente `User.tokenVersion` ; tout jeton
-  dont `tokenVersion` ne correspond plus est refusé (`401 UNAUTHORIZED`).
+  production, `Max-Age` aligné sur `JWT_REFRESH_EXPIRES_IN`. Il est posé par `login`
+  uniquement, puis effacé par `logout` avec les mêmes attributs de portée. `refresh`
+  n'émet qu'un nouvel access token et ne repose pas le cookie.
+- **Vérification et révocation** : les routes protégées et `refresh` vérifient
+  l'utilisateur (`tokenVersion`) puis la session (`expiresAt`, `revokedAt`). `POST
+/api/v1/auth/logout` révoque la session courante en renseignant `revokedAt`, sans
+  incrémenter `User.tokenVersion` ; les autres sessions restent actives. `tokenVersion`
+  reste contrôlé et disponible pour une future révocation globale.
 
 ---
 
@@ -114,4 +124,4 @@ Les erreurs sont décrites dans [errors.md](../errors/reference-erreurs.md).
 
 ---
 
-**Dernière mise à jour** : 21 décembre 2026
+**Dernière mise à jour** : 22 décembre 2026

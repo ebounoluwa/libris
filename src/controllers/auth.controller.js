@@ -1,6 +1,5 @@
 const services = require("../services");
 const utils = require("../utils");
-const helpers = require("../helpers");
 const config = require("../config");
 const { HTTP_STATUS } = require("../constants");
 
@@ -61,27 +60,19 @@ exports.login = async (req, res) => {
   });
 };
 
-/** Adaptation HTTP du profil courant : renvoie la projection publique de l'utilisateur. */
-exports.getCurrentUser = async (req, res) => {
-  const user = await services.getCurrentUser(req.user.id);
-
-  return res.status(HTTP_STATUS.OK).json({
+/** Adaptation HTTP du profil courant : renvoie l'utilisateur public chargé par les middlewares. */
+exports.getCurrentUser = async (req, res) =>
+  res.status(HTTP_STATUS.OK).json({
     success: true,
     statusCode: HTTP_STATUS.OK,
     message: "Profil récupéré avec succès.",
-    data: user,
+    data: req.currentUser,
   });
-};
 
-/** Adaptation HTTP du rafraîchissement : lit le cookie, fait tourner la session et repose le cookie. */
+/** Adaptation HTTP du rafraîchissement : lit le cookie et émet uniquement un nouvel access token. */
 exports.refresh = async (req, res) => {
   const refreshToken = req.cookies?.[config.jwt.refreshCookieName];
-  const {
-    accessToken,
-    refreshToken: newRefreshToken,
-    user,
-  } = await services.refreshSession(refreshToken);
-  utils.setRefreshCookie(res, newRefreshToken);
+  const { accessToken, user } = await services.refreshSession(refreshToken);
 
   return res.status(HTTP_STATUS.OK).json({
     success: true,
@@ -94,9 +85,17 @@ exports.refresh = async (req, res) => {
   });
 };
 
-/** Adaptation HTTP de la déconnexion : révoque les sessions, efface le cookie et répond 204. */
+const extractBearerToken = (authorization) => {
+  if (!authorization || !authorization.startsWith("Bearer ")) {
+    return null;
+  }
+
+  return authorization.slice("Bearer ".length).trim() || null;
+};
+
+/** Adaptation HTTP de la déconnexion : révoque la session courante, efface le cookie et répond 204. */
 exports.logout = async (req, res) => {
-  const accessToken = helpers.extractBearerToken(req.headers?.authorization);
+  const accessToken = extractBearerToken(req.headers?.authorization);
   const refreshToken = req.cookies?.[config.jwt.refreshCookieName];
 
   await services.logoutUser({ accessToken, refreshToken });

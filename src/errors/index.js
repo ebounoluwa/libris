@@ -5,12 +5,12 @@
  * Les couches métier lèvent ces erreurs ; seule la frontière HTTP les traduit.
  */
 
-const AppError = require('./appError.error');
-const ERROR_CODES = require('./codes');
-const domainErrors = require('./domains');
+const AppError = require("./appError.error");
+const ERROR_CODES = require("./codes");
+const domainErrors = require("./domains");
 
 module.exports = {
-    AppError,
-    ERROR_CODES,
-    ...domainErrors,
+  AppError,
+  ERROR_CODES,
+  ...domainErrors,
 };

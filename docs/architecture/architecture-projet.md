@@ -110,9 +110,9 @@ Chaque couche (`config`, `controllers`, `services`, `repositories`, `rules`, `he
 
 ```js
 // src/services/auth.service.js
-const repositories = require('../repositories');
-const helpers = require('../helpers');
-const views = require('../views');
+const repositories = require("../repositories");
+const helpers = require("../helpers");
+const views = require("../views");
 
 exports.registerUser = async (data) => {
   const payload = await helpers.prepareRegistration(data);
@@ -141,7 +141,8 @@ fait** (son intention), pas sa signature.
 /**
  * Crée un utilisateur, avec la projection fournie.
  */
-exports.createUser = (data, views) => prisma.user.create({ data, select: views });
+exports.createUser = (data, views) =>
+  prisma.user.create({ data, select: views });
 ```
 
 ---

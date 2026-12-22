@@ -111,7 +111,7 @@ Créer `jest.config.base.js` :
  * Options Jest partagées par tous les projets de test.
  */
 module.exports = {
-  testEnvironment: 'node',
+  testEnvironment: "node",
   clearMocks: true,
   restoreMocks: true,
   testTimeout: 30000,
@@ -141,14 +141,14 @@ zéro.
 `jest.config.unit.js` :
 
 ```js
-const baseConfig = require('./jest.config.base');
+const baseConfig = require("./jest.config.base");
 
 module.exports = {
   ...baseConfig,
-  displayName: 'unit',
-  roots: ['<rootDir>/tests/unit'],
-  testMatch: ['**/*.test.js', '**/*.spec.js'],
-  setupFilesAfterEnv: ['<rootDir>/tests/setup.unit.js'],
+  displayName: "unit",
+  roots: ["<rootDir>/tests/unit"],
+  testMatch: ["**/*.test.js", "**/*.spec.js"],
+  setupFilesAfterEnv: ["<rootDir>/tests/setup.unit.js"],
 };
 ```
 
@@ -157,14 +157,14 @@ module.exports = {
 `jest.config.integration.js` :
 
 ```js
-const baseConfig = require('./jest.config.base');
+const baseConfig = require("./jest.config.base");
 
 module.exports = {
   ...baseConfig,
-  displayName: 'integration',
-  roots: ['<rootDir>/tests/integration'],
-  testMatch: ['**/*.test.js', '**/*.spec.js'],
-  setupFilesAfterEnv: ['<rootDir>/tests/setup.integration.js'],
+  displayName: "integration",
+  roots: ["<rootDir>/tests/integration"],
+  testMatch: ["**/*.test.js", "**/*.spec.js"],
+  setupFilesAfterEnv: ["<rootDir>/tests/setup.integration.js"],
 };
 ```
 
@@ -174,10 +174,13 @@ module.exports = {
 
 ```js
 module.exports = {
-  projects: ['<rootDir>/jest.config.unit.js', '<rootDir>/jest.config.integration.js'],
-  collectCoverageFrom: ['src/**/*.js', '!src/**/index.js', '!**/*.routes.js'],
-  coverageDirectory: 'coverage',
-  coverageReporters: ['text', 'lcov', 'html'],
+  projects: [
+    "<rootDir>/jest.config.unit.js",
+    "<rootDir>/jest.config.integration.js",
+  ],
+  collectCoverageFrom: ["src/**/*.js", "!src/**/index.js", "!**/*.routes.js"],
+  coverageDirectory: "coverage",
+  coverageReporters: ["text", "lcov", "html"],
   coverageThreshold: {
     global: {
       branches: 70,
@@ -239,12 +242,12 @@ Le setup unitaire injecte un environnement factice avant le chargement du code a
 ```js
 // tests/setup.unit.js
 Object.assign(process.env, {
-  NODE_ENV: 'test',
-  DATABASE_URL: 'postgresql://user:pass@localhost:5432/unit_tests',
-  JWT_ACCESS_SECRET: 'u'.repeat(32),
-  JWT_REFRESH_SECRET: 'r'.repeat(32),
-  EMAIL_PROVIDER: 'fake',
-  EMAIL_FROM: 'test@example.com',
+  NODE_ENV: "test",
+  DATABASE_URL: "postgresql://user:pass@localhost:5432/unit_tests",
+  JWT_ACCESS_SECRET: "u".repeat(32),
+  JWT_REFRESH_SECRET: "r".repeat(32),
+  EMAIL_PROVIDER: "fake",
+  EMAIL_FROM: "test@example.com",
 });
 
 jest.setTimeout(30000);
@@ -264,12 +267,12 @@ Principes :
 
 ```js
 // tests/setup.integration.js
-const fs = require('fs');
-const path = require('path');
+const fs = require("fs");
+const path = require("path");
 
-const envTestPath = path.resolve(process.cwd(), '.env.test');
+const envTestPath = path.resolve(process.cwd(), ".env.test");
 if (fs.existsSync(envTestPath)) {
-  require('dotenv').config({ path: envTestPath });
+  require("dotenv").config({ path: envTestPath });
 }
 
 if (!process.env.DATABASE_URL) {
@@ -301,7 +304,7 @@ Principes :
 ### Structure AAA
 
 ```js
-it('calcule le total avec une remise', () => {
+it("calcule le total avec une remise", () => {
   // Arrange
   const panier = buildPanier({ montant: 100 });
 
@@ -347,12 +350,12 @@ Un test doit rester lisible sans connaître les détails de ses voisins.
 Importer l'application assemblée (`app`) sans appeler `listen()` :
 
 ```js
-const request = require('supertest');
-const app = require('../../src/app');
+const request = require("supertest");
+const app = require("../../src/app");
 
-it('renvoie 404 sur une route inconnue', async () => {
+it("renvoie 404 sur une route inconnue", async () => {
   // Act
-  const res = await request(app).get('/api/v1/inconnue');
+  const res = await request(app).get("/api/v1/inconnue");
 
   // Assert
   expect(res.status).toBe(404);
@@ -380,7 +383,7 @@ base.
 ## 12. Couverture
 
 ```js
-collectCoverageFrom: ['src/**/*.js', '!src/**/index.js', '!src/config/**'];
+collectCoverageFrom: ["src/**/*.js", "!src/**/index.js", "!src/config/**"];
 ```
 
 - Exclure seulement ce qui n'a pas de sens à mesurer (barrels, configuration déclarative,
