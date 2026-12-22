@@ -24,13 +24,13 @@ La validation intervient **avant** le contrôleur. Si elle échoue, le contrôle
 
 ## 2. Fichiers impliqués
 
-| Fichier                             | Rôle                                                                                                                         |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `src/middlewares/joi.middleware.js` | Middleware `joiValidator` : exécute le schéma, remplace `req[source]`, transmet l'erreur.                                    |
-| `src/validators/auth.validator.js`  | Schémas Joi : inscription (`name`, `email`, `password`), vérification d'email (`email`, `code`) et renvoi de code (`email`). |
-| `src/validators/index.js`           | Barrel : exporte tous les validators via spread operator.                                                                    |
-| `src/routes/auth.routes.js`         | Applique les validators sur `register`, `verify-email` et `resend-otp` après le rate limiter.                                |
-| Tests existants                     | `tests/unit/validators/auth.validator.test.js`, `tests/integration/auth.routes.test.js`.                                     |
+| Fichier                             | Rôle                                                                                                                                                          |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/middlewares/joi.middleware.js` | Middleware `joiValidator` : exécute le schéma, remplace `req[source]`, transmet l'erreur.                                                                     |
+| `src/validators/auth.validator.js`  | Schémas Joi : inscription (`name`, `email`, `password`), vérification d'email (`email`, `code`), renvoi de code (`email`) et connexion (`email`, `password`). |
+| `src/validators/index.js`           | Barrel : exporte tous les validators via spread operator.                                                                                                     |
+| `src/routes/auth.routes.js`         | Applique les validators sur `register`, `verify-email`, `resend-otp` et `login` après le rate limiter.                                                        |
+| Tests existants                     | `tests/unit/validators/auth.validator.test.js`, `tests/integration/auth.routes.test.js`.                                                                      |
 
 ## 3. Contrat du middleware
 
@@ -161,10 +161,12 @@ router.get(
 | `authRegisterSchema`    | `auth.validator.js` | `POST /api/v1/auth/register`     |
 | `authVerifyEmailSchema` | `auth.validator.js` | `POST /api/v1/auth/verify-email` |
 | `authResendOtpSchema`   | `auth.validator.js` | `POST /api/v1/auth/resend-otp`   |
+| `authLoginSchema`       | `auth.validator.js` | `POST /api/v1/auth/login`        |
 
 - `authVerifyEmailSchema` : `email` normalisé et valide, `code` numérique de longueur
   exacte `OTP_CODE_LENGTH` (6 par défaut), tous deux nettoyés par `trim`.
 - `authResendOtpSchema` : `email` normalisé et valide.
+- `authLoginSchema` : `email` normalisé et valide, `password` chaîne non vide (non nettoyée pour ne pas altérer les espaces significatifs).
 
 ## 8. Ajouter un validator
 

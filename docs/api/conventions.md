@@ -26,19 +26,37 @@
 
 ## Headers
 
-| Header           | Requis | Description                                                    |
-| ---------------- | ------ | -------------------------------------------------------------- |
-| Content-Type     | non    | `application/json` pour les corps JSON                         |
-| Authorization    | non    | `Bearer <token>` pour les routes protégées (à venir)           |
-| RateLimit        | non    | Quota restant (réponse des routes publiques limitées, draft-8) |
-| RateLimit-Policy | non    | Politique de rate limiting appliquée (draft-8)                 |
+| Header           | Requis | Description                                                                                |
+| ---------------- | ------ | ------------------------------------------------------------------------------------------ |
+| Content-Type     | non    | `application/json` pour les corps JSON                                                     |
+| Authorization    | non    | `Bearer <accessToken>` pour les routes protégées                                           |
+| Cookie           | non    | Cookie `httpOnly` `REFRESH_COOKIE_NAME` (défaut `refreshToken`) pour `refresh` et `logout` |
+| RateLimit        | non    | Quota restant (réponse des routes publiques limitées, draft-8)                             |
+| RateLimit-Policy | non    | Politique de rate limiting appliquée (draft-8)                                             |
+
+---
+
+## Sessions et cookies
+
+- **Access token** : JWT signé avec `JWT_ACCESS_SECRET`, durée
+  `JWT_ACCESS_EXPIRES_IN` (défaut `15m`), porté par l'en-tête
+  `Authorization: Bearer <accessToken>`. Chaque jeton contient `userId`,
+  `tokenVersion` et `type: "access"`.
+- **Refresh token** : JWT signé avec `JWT_REFRESH_SECRET`, durée
+  `JWT_REFRESH_EXPIRES_IN` (défaut `7d`), `type: "refresh"`, transmis uniquement via le
+  cookie `httpOnly` dont le nom est `REFRESH_COOKIE_NAME` (défaut `refreshToken`).
+- **Cookie refresh** : `HttpOnly`, `Path=/api/v1/auth`, `SameSite=Lax`, `Secure` en
+  production, `Max-Age` aligné sur `JWT_REFRESH_EXPIRES_IN`. Il est posé par `login` et
+  `refresh`, puis effacé par `logout` avec les mêmes attributs de portée.
+- **Révocation** : `POST /api/v1/auth/logout` incrémente `User.tokenVersion` ; tout jeton
+  dont `tokenVersion` ne correspond plus est refusé (`401 UNAUTHORIZED`).
 
 ---
 
 ## Rate limiting
 
-Les routes publiques d'authentification (`register`, `verify-email`, `resend-otp`)
-partagent un limiteur par IP (`express-rate-limit`) :
+Les routes publiques d'authentification (`register`, `verify-email`, `resend-otp`, `login`,
+`refresh`) partagent un limiteur par IP (`express-rate-limit`) :
 
 | Variable                    | Défaut | Rôle                                         |
 | --------------------------- | ------ | -------------------------------------------- |
