@@ -62,7 +62,8 @@ testé et documenté.
   assemblage dans `builders/`, l'accès aux données dans `repositories/` (seul à importer
   Prisma), l'orchestration linéaire dans `services/`.
 - **Convention de nommage** : un fichier par domaine et par couche
-  (`<domaine>.<couche>.js`), une règle = un fichier (`<domaine>.<règle>.rule.js`).
+  (`<domaine>.<couche>.js`) ; les règles métier d'un domaine sont regroupées dans
+  `rules/<domaine>.rules.js`.
 - **Validation** : schémas Joi dans `validators/`, branchés par `middlewares.validate`.
   Aucune règle métier dans les validators (uniquement la forme des entrées).
 - **Erreurs** : erreurs typées levées par les couches métier, codes stables dans
