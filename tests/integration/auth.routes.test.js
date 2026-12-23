@@ -5,6 +5,7 @@ const jwt = require("jsonwebtoken");
 const app = require("../../src/app");
 const config = require("../../src/config");
 const repositories = require("../../src/repositories");
+const { ROLE, OTP_PURPOSE } = require("../../src/constants");
 const utils = require("../../src/utils");
 const { prisma } = require("../../lib/prisma");
 const {
@@ -151,7 +152,7 @@ describe("API intégration (Neon dev)", () => {
     });
     expect(otp).not.toBeNull();
     expect(otp).toMatchObject({
-      purpose: "EMAIL_VERIFICATION",
+      purpose: OTP_PURPOSE.EMAIL_VERIFICATION,
       attempts: 0,
       consumedAt: null,
     });
@@ -512,7 +513,7 @@ describe("API intégration (Neon dev)", () => {
             id: user.id,
             name: user.name,
             email: user.email,
-            role: "LIBRARIAN",
+            role: ROLE.LIBRARIAN,
             emailVerified: true,
           },
         },
@@ -632,7 +633,7 @@ describe("API intégration (Neon dev)", () => {
           id: user.id,
           name: user.name,
           email: user.email,
-          role: "LIBRARIAN",
+          role: ROLE.LIBRARIAN,
           emailVerified: true,
         },
       });
@@ -684,7 +685,7 @@ describe("API intégration (Neon dev)", () => {
           user: {
             id: session.user.id,
             email: session.user.email,
-            role: "LIBRARIAN",
+            role: ROLE.LIBRARIAN,
             emailVerified: true,
           },
         },

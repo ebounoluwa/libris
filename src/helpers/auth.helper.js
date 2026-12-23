@@ -5,6 +5,7 @@ const builders = require("../builders");
 const views = require("../views");
 const errors = require("../errors");
 const config = require("../config");
+const { OTP_PURPOSE } = require("../constants");
 
 /** Prépare l'inscription : vérifie l'email, hache le mot de passe et assemble le payload. */
 exports.prepareRegistration = async ({ name, email, password }) => {
@@ -31,7 +32,7 @@ exports.createEmailVerificationCode = async ({ user }) => {
   const payload = builders.buildOtpCodeCreatePayload({
     userId: user.id,
     codeHash,
-    purpose: "EMAIL_VERIFICATION",
+    purpose: OTP_PURPOSE.EMAIL_VERIFICATION,
     expiresAt,
   });
 
@@ -57,7 +58,7 @@ exports.prepareEmailVerification = async ({ email, code }) => {
 
   const otpCode = await repositories.findLatestActiveOtpCode(
     user.id,
-    "EMAIL_VERIFICATION",
+    OTP_PURPOSE.EMAIL_VERIFICATION,
   );
 
   rules.ensureOtpUsable(otpCode, config.otp.maxAttempts);
@@ -97,7 +98,7 @@ exports.recreateEmailVerificationCode = async ({ email }) => {
   // Un seul code actif : les précédents sont invalidés avant d'en créer un nouveau.
   await repositories.invalidateOtpCodes(
     user.id,
-    "EMAIL_VERIFICATION",
+    OTP_PURPOSE.EMAIL_VERIFICATION,
     new Date(),
   );
   const verification = await exports.createEmailVerificationCode({ user });

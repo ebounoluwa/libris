@@ -1,3 +1,4 @@
+const { MEMBER_STATUS } = require("../../../src/constants");
 const helpers = require("../../../src/helpers");
 const repositories = require("../../../src/repositories");
 const views = require("../../../src/views");
@@ -53,7 +54,7 @@ describe("helpers/member.helper", () => {
         page: 2,
         limit: 10,
         search: "grace",
-        status: "SUSPENDED",
+        status: MEMBER_STATUS.SUSPENDED,
       });
 
       // Assert
@@ -62,7 +63,7 @@ describe("helpers/member.helper", () => {
           { name: { contains: "grace", mode: "insensitive" } },
           { email: { contains: "grace", mode: "insensitive" } },
         ],
-        status: "SUSPENDED",
+        status: MEMBER_STATUS.SUSPENDED,
       };
       expect(find).toHaveBeenCalledWith(
         {
@@ -130,7 +131,7 @@ describe("helpers/member.helper", () => {
         name: data.name,
         email: data.email,
         phone: data.phone,
-        status: "ACTIVE",
+        status: MEMBER_STATUS.ACTIVE,
       });
     });
 
@@ -149,7 +150,7 @@ describe("helpers/member.helper", () => {
         name: data.name,
         email: data.email,
         phone: undefined,
-        status: "ACTIVE",
+        status: MEMBER_STATUS.ACTIVE,
       });
     });
 
@@ -176,7 +177,7 @@ describe("helpers/member.helper", () => {
       name: "Grace Hopper",
       email: "grace@example.com",
       phone: "+33123456789",
-      status: "ACTIVE",
+      status: MEMBER_STATUS.ACTIVE,
     };
 
     it("prépare une mise à jour partielle du nom sans vérifier l’email", async () => {
@@ -283,16 +284,16 @@ describe("helpers/member.helper", () => {
       // Arrange
       const find = jest
         .spyOn(repositories, "findMemberById")
-        .mockResolvedValue({ id: "member-1", status: "ACTIVE" });
+        .mockResolvedValue({ id: "member-1", status: MEMBER_STATUS.ACTIVE });
 
       // Act
       const payload = await helpers.prepareMemberStatusUpdate("member-1", {
-        status: "SUSPENDED",
+        status: MEMBER_STATUS.SUSPENDED,
       });
 
       // Assert
       expect(find).toHaveBeenCalledWith("member-1", views.MEMBER_VIEW);
-      expect(payload).toEqual({ status: "SUSPENDED" });
+      expect(payload).toEqual({ status: MEMBER_STATUS.SUSPENDED });
     });
 
     it("lève MEMBER_NOT_FOUND si le membre est absent", async () => {
@@ -302,7 +303,7 @@ describe("helpers/member.helper", () => {
       // Act & Assert
       await expect(
         helpers.prepareMemberStatusUpdate("inconnu", {
-          status: "SUSPENDED",
+          status: MEMBER_STATUS.SUSPENDED,
         }),
       ).rejects.toMatchObject({
         statusCode: 404,

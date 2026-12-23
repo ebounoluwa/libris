@@ -1,6 +1,7 @@
 const middlewares = require("../../../src/middlewares");
 const repositories = require("../../../src/repositories");
 const views = require("../../../src/views");
+const { ROLE } = require("../../../src/constants");
 const errors = require("../../../src/errors");
 
 describe("middlewares/user.middleware", () => {
@@ -8,7 +9,7 @@ describe("middlewares/user.middleware", () => {
     id: "user-1",
     name: "Alice",
     email: "alice@example.com",
-    role: "LIBRARIAN",
+    role: ROLE.LIBRARIAN,
     emailVerified: true,
     tokenVersion: 2,
   };
@@ -35,7 +36,7 @@ describe("middlewares/user.middleware", () => {
         id: "user-1",
         name: "Alice",
         email: "alice@example.com",
-        role: "LIBRARIAN",
+        role: ROLE.LIBRARIAN,
         emailVerified: true,
       });
       expect(req.currentUser).not.toHaveProperty("tokenVersion");

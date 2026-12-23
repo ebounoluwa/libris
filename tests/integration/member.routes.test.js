@@ -2,6 +2,7 @@ const request = require("supertest");
 
 const app = require("../../src/app");
 const repositories = require("../../src/repositories");
+const { ROLE, MEMBER_STATUS, LOAN_STATUS } = require("../../src/constants");
 const utils = require("../../src/utils");
 const views = require("../../src/views");
 const { prisma } = require("../../lib/prisma");
@@ -22,7 +23,7 @@ describe("API intégration — Members", () => {
   const withAuth = (req, accessToken) =>
     req.set("Authorization", `Bearer ${accessToken}`);
 
-  const createAuthenticatedUser = async (role = "LIBRARIAN") => {
+  const createAuthenticatedUser = async (role = ROLE.LIBRARIAN) => {
     const user = await repositories.createUser(
       {
         name: "Utilisateur Members",
@@ -59,7 +60,7 @@ describe("API intégration — Members", () => {
     return res.body.data;
   };
 
-  const createLoanForMember = async (memberId, status = "ACTIVE") => {
+  const createLoanForMember = async (memberId, status = LOAN_STATUS.ACTIVE) => {
     const book = await prisma.book.create({
       data: {
         title: "Livre Members",
@@ -77,7 +78,7 @@ describe("API intégration — Members", () => {
         memberId,
         status,
         dueAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
-        returnedAt: status === "RETURNED" ? new Date() : null,
+        returnedAt: status === LOAN_STATUS.RETURNED ? new Date() : null,
       },
     });
     loanIds.push(loan.id);
@@ -127,7 +128,7 @@ describe("API intégration — Members", () => {
         (req) =>
           req
             .patch(`/api/v1/members/${UNKNOWN_UUID}/status`)
-            .send({ status: "SUSPENDED" }),
+            .send({ status: MEMBER_STATUS.SUSPENDED }),
       ],
       [
         "DELETE /api/v1/members/:id",
@@ -146,7 +147,7 @@ describe("API intégration — Members", () => {
       });
     });
 
-    it.each(["ADMIN", "LIBRARIAN"])(
+    it.each([ROLE.ADMIN, ROLE.LIBRARIAN])(
       "%s peut lister et créer un membre",
       async (role) => {
         // Arrange
@@ -289,7 +290,7 @@ describe("API intégration — Members", () => {
       await withAuth(
         request(app)
           .patch(`/api/v1/members/${suspended.id}/status`)
-          .send({ status: "SUSPENDED" }),
+          .send({ status: MEMBER_STATUS.SUSPENDED }),
         accessToken,
       );
 
@@ -297,13 +298,13 @@ describe("API intégration — Members", () => {
       const suspendedRes = await withAuth(
         request(app)
           .get("/api/v1/members")
-          .query({ search: marker, status: "SUSPENDED" }),
+          .query({ search: marker, status: MEMBER_STATUS.SUSPENDED }),
         accessToken,
       );
       const activeRes = await withAuth(
         request(app)
           .get("/api/v1/members")
-          .query({ search: marker, status: "ACTIVE" }),
+          .query({ search: marker, status: MEMBER_STATUS.ACTIVE }),
         accessToken,
       );
 
@@ -362,7 +363,7 @@ describe("API intégration — Members", () => {
           name: created.name,
           email: created.email,
           phone: created.phone,
-          status: "ACTIVE",
+          status: MEMBER_STATUS.ACTIVE,
         },
       });
       expect(res.body.data.createdAt).toBeDefined();
@@ -438,7 +439,7 @@ describe("API intégration — Members", () => {
           name: "Grace Hopper",
           email: normalizedEmail,
           phone: null,
-          status: "ACTIVE",
+          status: MEMBER_STATUS.ACTIVE,
         },
       });
       expect(res.body.data.id).toBeDefined();
@@ -679,7 +680,7 @@ describe("API intégration — Members", () => {
       const res = await withAuth(
         request(app)
           .patch(`/api/v1/members/${created.id}/status`)
-          .send({ status: "SUSPENDED" }),
+          .send({ status: MEMBER_STATUS.SUSPENDED }),
         accessToken,
       );
 
@@ -691,7 +692,7 @@ describe("API intégration — Members", () => {
         message: "Statut du membre mis à jour avec succès.",
         data: {
           id: created.id,
-          status: "SUSPENDED",
+          status: MEMBER_STATUS.SUSPENDED,
         },
       });
     });
@@ -703,7 +704,7 @@ describe("API intégration — Members", () => {
       await withAuth(
         request(app)
           .patch(`/api/v1/members/${created.id}/status`)
-          .send({ status: "SUSPENDED" }),
+          .send({ status: MEMBER_STATUS.SUSPENDED }),
         accessToken,
       );
 
@@ -711,7 +712,7 @@ describe("API intégration — Members", () => {
       const res = await withAuth(
         request(app)
           .patch(`/api/v1/members/${created.id}/status`)
-          .send({ status: "ACTIVE" }),
+          .send({ status: MEMBER_STATUS.ACTIVE }),
         accessToken,
       );
 
@@ -719,7 +720,7 @@ describe("API intégration — Members", () => {
       expect(res.status).toBe(200);
       expect(res.body.data).toMatchObject({
         id: created.id,
-        status: "ACTIVE",
+        status: MEMBER_STATUS.ACTIVE,
       });
     });
 
@@ -754,7 +755,7 @@ describe("API intégration — Members", () => {
       const res = await withAuth(
         request(app)
           .patch(`/api/v1/members/${UNKNOWN_UUID}/status`)
-          .send({ status: "SUSPENDED" }),
+          .send({ status: MEMBER_STATUS.SUSPENDED }),
         accessToken,
       );
 
@@ -792,7 +793,7 @@ describe("API intégration — Members", () => {
       expect(found).toBeNull();
     });
 
-    it.each(["ACTIVE", "RETURNED"])(
+    it.each([LOAN_STATUS.ACTIVE, LOAN_STATUS.RETURNED])(
       "refuse la suppression si un prêt %s référence le membre (409 MEMBER_HAS_LOANS)",
       async (status) => {
         // Arrange

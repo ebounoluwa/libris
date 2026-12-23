@@ -3,6 +3,7 @@ const express = require("express");
 const middlewares = require("../middlewares");
 const validators = require("../validators");
 const controllers = require("../controllers");
+const { ROLE } = require("../constants");
 
 const router = express.Router();
 
@@ -11,7 +12,7 @@ router.use(
   middlewares.authenticate,
   middlewares.verifyUserExists,
   middlewares.verifySession,
-  middlewares.authorize("ADMIN", "LIBRARIAN"),
+  middlewares.authorize(ROLE.ADMIN, ROLE.LIBRARIAN),
 );
 
 /** Déclare GET /members pour la liste paginée des membres. */
