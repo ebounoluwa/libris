@@ -89,24 +89,24 @@ réponse JSON { success: false, statusCode, message, data: null }
 
 ## Convention de nommage
 
-| Élément           | Convention                  | Exemple                                 |
-| ----------------- | --------------------------- | --------------------------------------- |
-| Fichier de couche | `<domaine>.<couche>.js`     | `auth.service.js`, `user.repository.js` |
-| Contrôleur        | `<domaine>.controller.js`   | `auth.controller.js`                    |
-| Service           | `<domaine>.service.js`      | `auth.service.js`                       |
-| Repository        | `<domaine>.repository.js`   | `user.repository.js`                    |
-| Rule              | `<domaine>.<règle>.rule.js` | `auth.emailAvailable.rule.js`           |
-| Helper            | `<domaine>.helper.js`       | `auth.helper.js`                        |
-| Builder           | `<domaine>.builder.js`      | `user.builder.js`                       |
-| Vue               | `<domaine>.view.js`         | `user.view.js`                          |
-| Validator         | `<domaine>.validator.js`    | `auth.validator.js`                     |
-| Route             | `<domaine>.routes.js`       | `auth.routes.js`                        |
+| Élément           | Convention                | Exemple                                 |
+| ----------------- | ------------------------- | --------------------------------------- |
+| Fichier de couche | `<domaine>.<couche>.js`   | `auth.service.js`, `user.repository.js` |
+| Contrôleur        | `<domaine>.controller.js` | `auth.controller.js`                    |
+| Service           | `<domaine>.service.js`    | `auth.service.js`                       |
+| Repository        | `<domaine>.repository.js` | `user.repository.js`                    |
+| Rule              | `<domaine>.rules.js`      | `auth.rules.js`                         |
+| Helper            | `<domaine>.helper.js`     | `auth.helper.js`                        |
+| Builder           | `<domaine>.builder.js`    | `user.builder.js`                       |
+| Vue               | `<domaine>.view.js`       | `user.view.js`                          |
+| Validator         | `<domaine>.validator.js`  | `auth.validator.js`                     |
+| Route             | `<domaine>.routes.js`     | `auth.routes.js`                        |
 
-> Un seul fichier par domaine et par couche : il regroupe toutes les fonctions du domaine pour cette couche (`auth.service.js` contient `registerUser`, `loginUser`, `refreshSession`, etc.). Seule exception : `rules/`, où une règle = un fichier. Comme les barrels agrègent plusieurs domaines par spread, les fonctions génériques sont qualifiées par domaine (`createUser`, `findUserByEmail`, `buildUserCreatePayload`) pour éviter les collisions.
+> Un seul fichier par domaine et par couche : il regroupe toutes les fonctions du domaine pour cette couche (`auth.service.js` contient `registerUser`, `loginUser`, `refreshSession`, etc., et `auth.rules.js` regroupe toutes les règles du domaine). Comme les barrels agrègent plusieurs domaines par spread, les fonctions génériques sont qualifiées par domaine (`createUser`, `findUserByEmail`, `buildUserCreatePayload`) pour éviter les collisions.
 
 ### Barrels de couche
 
-Chaque couche (`config`, `controllers`, `services`, `repositories`, `rules`, `helpers`, `builders`, `utils`, `validators`, `views`) expose un `index.js` qui réexporte ses modules et sert de point d'entrée unique :
+Chaque couche (`config`, `controllers`, `services`, `repositories`, `helpers`, `builders`, `utils`, `validators`, `views`) expose un `index.js` qui réexporte ses modules et sert de point d'entrée unique. Les règles métier font exception : chaque fichier `rules/<domaine>.rules.js` est importé directement par les helpers du même domaine.
 
 ```js
 // src/services/auth.service.js

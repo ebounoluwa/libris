@@ -146,7 +146,7 @@ d'effacer le téléphone.
 | Routes       | `src/routes/member.routes.js`, montage `/members` dans `src/routes/index.js`                                                                                    |
 | Controllers  | `src/controllers/member.controller.js`                                                                                                                          |
 | Services     | `src/services/member.service.js`                                                                                                                                |
-| Rules        | `src/rules/member.emailAvailable.rule.js`, `member.notLoaned.rule.js`                                                                                           |
+| Rules        | `src/rules/member.rules.js` (`ensureMemberExists`, `ensureMemberEmailAvailable`, `ensureMemberNotLoaned`)                                                       |
 | Helpers      | `src/helpers/member.helper.js` (recherche paginée, préparation création/mise à jour, garantie d'existence)                                                      |
 | Builders     | `src/builders/member.builder.js` (`buildMemberCreatePayload`, `buildMemberUpdatePayload`)                                                                       |
 | Repositories | `src/repositories/member.repository.js` (`findMembers`, `countMembers`, `findMemberById`, `createMember`, `updateMember`, `deleteMember`, `countLoansByMember`) |
