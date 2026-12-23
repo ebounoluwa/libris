@@ -4,6 +4,7 @@ const utils = require("../../../src/utils");
 const builders = require("../../../src/builders");
 const views = require("../../../src/views");
 const errors = require("../../../src/errors");
+const { ROLE, OTP_PURPOSE } = require("../../../src/constants");
 const config = require("../../../src/config");
 const { buildRegisterPayload } = require("../../fixtures/users.fixture");
 
@@ -67,7 +68,7 @@ describe("helpers/auth.helper", () => {
     const payload = {
       userId: "user-1",
       codeHash: "otp-hash",
-      purpose: "EMAIL_VERIFICATION",
+      purpose: OTP_PURPOSE.EMAIL_VERIFICATION,
       expiresAt,
     };
     const generate = jest
@@ -90,7 +91,7 @@ describe("helpers/auth.helper", () => {
     expect(build).toHaveBeenCalledWith({
       userId: "user-1",
       codeHash: "otp-hash",
-      purpose: "EMAIL_VERIFICATION",
+      purpose: OTP_PURPOSE.EMAIL_VERIFICATION,
       expiresAt,
     });
     expect(create).toHaveBeenCalledWith(payload);
@@ -134,7 +135,10 @@ describe("helpers/auth.helper — vérification d’email", () => {
     const result = await helpers.prepareEmailVerification(data);
 
     // Assert
-    expect(findOtp).toHaveBeenCalledWith("user-1", "EMAIL_VERIFICATION");
+    expect(findOtp).toHaveBeenCalledWith(
+      "user-1",
+      OTP_PURPOSE.EMAIL_VERIFICATION,
+    );
     expect(verify).toHaveBeenCalledWith("001234", "otp-hash");
     expect(increment).not.toHaveBeenCalled();
     expect(result).toEqual({
@@ -308,7 +312,7 @@ describe("helpers/auth.helper — renvoi du code de vérification", () => {
     const otpPayload = {
       userId: "user-1",
       codeHash: "otp-hash",
-      purpose: "EMAIL_VERIFICATION",
+      purpose: OTP_PURPOSE.EMAIL_VERIFICATION,
       expiresAt: new Date("2026-12-21T12:10:00.000Z"),
     };
     jest.spyOn(repositories, "findUserByEmail").mockResolvedValue(user);
@@ -332,7 +336,7 @@ describe("helpers/auth.helper — renvoi du code de vérification", () => {
     // Assert
     expect(invalidate).toHaveBeenCalledWith(
       "user-1",
-      "EMAIL_VERIFICATION",
+      OTP_PURPOSE.EMAIL_VERIFICATION,
       expect.any(Date),
     );
     expect(create).toHaveBeenCalledWith(otpPayload);
@@ -390,7 +394,7 @@ describe("helpers/auth.helper — sessions et connexion", () => {
     id: "user-1",
     name: "Alice",
     email: "alice@example.com",
-    role: "LIBRARIAN",
+    role: ROLE.LIBRARIAN,
     emailVerified: true,
     createdAt: new Date("2026-12-21T12:00:00.000Z"),
     updatedAt: new Date("2026-12-21T12:00:00.000Z"),
@@ -455,7 +459,7 @@ describe("helpers/auth.helper — sessions et connexion", () => {
     expect(session.user).toMatchObject({
       id: "user-1",
       email: user.email,
-      role: "LIBRARIAN",
+      role: ROLE.LIBRARIAN,
     });
     expect(session.user).not.toHaveProperty("passwordHash");
     expect(session.user).not.toHaveProperty("tokenVersion");
@@ -475,7 +479,7 @@ describe("helpers/auth.helper — sessions et connexion", () => {
     expect(generate).toHaveBeenCalledWith(user, "session-id");
     expect(session).toMatchObject({
       accessToken: "access-jwt",
-      user: { id: "user-1", email: user.email, role: "LIBRARIAN" },
+      user: { id: "user-1", email: user.email, role: ROLE.LIBRARIAN },
     });
     expect(session).not.toHaveProperty("refreshToken");
     expect(session.user).not.toHaveProperty("passwordHash");
@@ -582,7 +586,7 @@ describe("helpers/auth.helper — déconnexion", () => {
 
   it("préfère l'access token valide pour résoudre la session", async () => {
     // Arrange
-    const user = { id: "user-1", tokenVersion: 0, role: "LIBRARIAN" };
+    const user = { id: "user-1", tokenVersion: 0, role: ROLE.LIBRARIAN };
     const verifyAccess = jest
       .spyOn(utils, "verifyAccessToken")
       .mockReturnValue({
@@ -612,7 +616,7 @@ describe("helpers/auth.helper — déconnexion", () => {
 
   it("se rabat sur le cookie refresh si l'access token est invalide", async () => {
     // Arrange
-    const user = { id: "user-1", tokenVersion: 0, role: "LIBRARIAN" };
+    const user = { id: "user-1", tokenVersion: 0, role: ROLE.LIBRARIAN };
     jest.spyOn(utils, "verifyAccessToken").mockImplementation(() => {
       throw new Error("invalid");
     });

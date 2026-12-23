@@ -1,3 +1,4 @@
+const { MEMBER_STATUS } = require("../../../src/constants");
 const builders = require("../../../src/builders");
 
 describe("builders/member.builder", () => {
@@ -7,7 +8,7 @@ describe("builders/member.builder", () => {
       name: "Grace Hopper",
       email: "grace@example.com",
       phone: "+33123456789",
-      status: "SUSPENDED",
+      status: MEMBER_STATUS.SUSPENDED,
       extra: "ignoré",
     };
 
@@ -19,7 +20,7 @@ describe("builders/member.builder", () => {
       name: "Grace Hopper",
       email: "grace@example.com",
       phone: "+33123456789",
-      status: "ACTIVE",
+      status: MEMBER_STATUS.ACTIVE,
     });
     expect(payload).not.toHaveProperty("extra");
   });
@@ -36,7 +37,7 @@ describe("builders/member.builder", () => {
       name: "Alan Turing",
       email: "alan@example.com",
       phone: undefined,
-      status: "ACTIVE",
+      status: MEMBER_STATUS.ACTIVE,
     });
   });
 

@@ -19,7 +19,12 @@ destinée aux développeurs du dépôt et complète le guide générique
 ```text
 src/
 ├── constants/
-│   └── httpStatus.constant.js        # Statuts HTTP nommés
+│   ├── httpStatus.constant.js         # Statuts HTTP nommés
+│   ├── role.constant.js               # Enum Prisma Role
+│   ├── memberStatus.constant.js       # Enum Prisma MemberStatus
+│   ├── loanStatus.constant.js         # Enum Prisma LoanStatus
+│   ├── otpPurpose.constant.js         # Enum Prisma OtpPurpose
+│   └── index.js                       # Barrel des constantes
 ├── errors/
 │   ├── appError.error.js             # Classe AppError
 │   ├── errorFactory.error.js         # Fabrique createError()
@@ -48,6 +53,11 @@ src/
 | Fichier                                     | Rôle unique                                                                                                                                                                                                                    |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `constants/httpStatus.constant.js`          | Exposer les statuts HTTP nommés (`BAD_REQUEST`, `NOT_FOUND`…).                                                                                                                                                                 |
+| `constants/role.constant.js`                | Exposer les rôles de l'enum Prisma `Role` (`ROLE.ADMIN`, `ROLE.LIBRARIAN`).                                                                                                                                                    |
+| `constants/memberStatus.constant.js`        | Exposer les statuts de l'enum Prisma `MemberStatus` (`MEMBER_STATUS.ACTIVE`, `MEMBER_STATUS.SUSPENDED`).                                                                                                                       |
+| `constants/loanStatus.constant.js`          | Exposer les statuts de l'enum Prisma `LoanStatus` (`LOAN_STATUS.ACTIVE`, `LOAN_STATUS.RETURNED`, `LOAN_STATUS.OVERDUE`).                                                                                                       |
+| `constants/otpPurpose.constant.js`          | Exposer les objectifs de l'enum Prisma `OtpPurpose` (`OTP_PURPOSE.EMAIL_VERIFICATION`, `OTP_PURPOSE.PASSWORD_RESET`).                                                                                                          |
+| `constants/index.js`                        | Barrel : agrège les constantes partagées.                                                                                                                                                                                      |
 | `errors/appError.error.js`                  | Classe de base `AppError` (`statusCode`, `errorCode`, `isOperational`).                                                                                                                                                        |
 | `errors/errorFactory.error.js`              | Fonction `createError()` qui instancie une `AppError`.                                                                                                                                                                         |
 | `errors/codes/common.error.codes.js`        | Codes transverses (`VALIDATION_ERROR`, `RESOURCE_NOT_FOUND`…).                                                                                                                                                                 |

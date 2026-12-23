@@ -2,6 +2,7 @@ const request = require("supertest");
 
 const app = require("../../src/app");
 const repositories = require("../../src/repositories");
+const { ROLE, LOAN_STATUS } = require("../../src/constants");
 const utils = require("../../src/utils");
 const views = require("../../src/views");
 const { prisma } = require("../../lib/prisma");
@@ -21,7 +22,7 @@ describe("API intégration — Books", () => {
   const withAuth = (req, accessToken) =>
     req.set("Authorization", `Bearer ${accessToken}`);
 
-  const createAuthenticatedUser = async (role = "LIBRARIAN") => {
+  const createAuthenticatedUser = async (role = ROLE.LIBRARIAN) => {
     const user = await repositories.createUser(
       {
         name: "Utilisateur Books",
@@ -58,7 +59,7 @@ describe("API intégration — Books", () => {
     return res.body.data;
   };
 
-  const createLoanForBook = async (bookId, status = "ACTIVE") => {
+  const createLoanForBook = async (bookId, status = LOAN_STATUS.ACTIVE) => {
     const member = await prisma.member.create({
       data: {
         name: "Membre Books",
@@ -73,7 +74,7 @@ describe("API intégration — Books", () => {
         memberId: member.id,
         status,
         dueAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
-        returnedAt: status === "RETURNED" ? new Date() : null,
+        returnedAt: status === LOAN_STATUS.RETURNED ? new Date() : null,
       },
     });
     loanIds.push(loan.id);
@@ -133,7 +134,7 @@ describe("API intégration — Books", () => {
       });
     });
 
-    it.each(["ADMIN", "LIBRARIAN"])(
+    it.each([ROLE.ADMIN, ROLE.LIBRARIAN])(
       "%s peut lister et créer un livre",
       async (role) => {
         // Arrange
@@ -684,7 +685,7 @@ describe("API intégration — Books", () => {
       expect(found).toBeNull();
     });
 
-    it.each(["ACTIVE", "RETURNED"])(
+    it.each([LOAN_STATUS.ACTIVE, LOAN_STATUS.RETURNED])(
       "refuse la suppression si un prêt %s référence le livre (409 BOOK_HAS_LOANS)",
       async (status) => {
         // Arrange

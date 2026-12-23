@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
 const middlewares = require("../../../src/middlewares");
 const config = require("../../../src/config");
+const { ROLE } = require("../../../src/constants");
 const errors = require("../../../src/errors");
 
 describe("middlewares/auth.middleware", () => {
@@ -130,11 +131,11 @@ describe("middlewares/auth.middleware", () => {
   describe("authorize", () => {
     it("laisse passer un rôle autorisé", () => {
       // Arrange
-      const req = { currentUser: { role: "ADMIN" } };
+      const req = { currentUser: { role: ROLE.ADMIN } };
       const next = jest.fn();
 
       // Act
-      middlewares.authorize("ADMIN", "LIBRARIAN")(req, {}, next);
+      middlewares.authorize(ROLE.ADMIN, ROLE.LIBRARIAN)(req, {}, next);
 
       // Assert
       expect(next).toHaveBeenCalledWith();
@@ -142,11 +143,11 @@ describe("middlewares/auth.middleware", () => {
 
     it("transmet FORBIDDEN pour un rôle non autorisé", () => {
       // Arrange
-      const req = { currentUser: { role: "LIBRARIAN" } };
+      const req = { currentUser: { role: ROLE.LIBRARIAN } };
       const next = jest.fn();
 
       // Act
-      middlewares.authorize("ADMIN")(req, {}, next);
+      middlewares.authorize(ROLE.ADMIN)(req, {}, next);
 
       // Assert
       const error = next.mock.calls[0][0];
@@ -161,7 +162,7 @@ describe("middlewares/auth.middleware", () => {
       const next = jest.fn();
 
       // Act
-      middlewares.authorize("ADMIN")(req, {}, next);
+      middlewares.authorize(ROLE.ADMIN)(req, {}, next);
 
       // Assert
       const error = next.mock.calls[0][0];

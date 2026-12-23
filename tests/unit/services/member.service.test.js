@@ -1,6 +1,7 @@
 const services = require("../../../src/services");
 const helpers = require("../../../src/helpers");
 const repositories = require("../../../src/repositories");
+const { MEMBER_STATUS } = require("../../../src/constants");
 const views = require("../../../src/views");
 
 describe("services/member.service", () => {
@@ -42,7 +43,7 @@ describe("services/member.service", () => {
       email: "grace@example.com",
       phone: "+33123456789",
     };
-    const payload = { ...data, status: "ACTIVE" };
+    const payload = { ...data, status: MEMBER_STATUS.ACTIVE };
     const member = { id: "member-1", ...payload };
     const prepare = jest
       .spyOn(helpers, "prepareMemberCreation")
@@ -121,9 +122,9 @@ describe("services/member.service", () => {
 
   it("orchestre la préparation puis le changement de statut d’un membre", async () => {
     // Arrange
-    const data = { status: "SUSPENDED" };
-    const payload = { status: "SUSPENDED" };
-    const member = { id: "member-1", status: "SUSPENDED" };
+    const data = { status: MEMBER_STATUS.SUSPENDED };
+    const payload = { status: MEMBER_STATUS.SUSPENDED };
+    const member = { id: "member-1", status: MEMBER_STATUS.SUSPENDED };
     const prepare = jest
       .spyOn(helpers, "prepareMemberStatusUpdate")
       .mockResolvedValue(payload);
@@ -151,7 +152,7 @@ describe("services/member.service", () => {
 
     // Act
     const promise = services.updateMemberStatus("member-1", {
-      status: "SUSPENDED",
+      status: MEMBER_STATUS.SUSPENDED,
     });
 
     // Assert
