@@ -1,7 +1,7 @@
 const repositories = require("../repositories");
 const builders = require("../builders");
 const views = require("../views");
-const memberRules = require("../rules/member.rules");
+const rules = require("../rules");
 const pagination = require("./pagination.helper");
 
 /** Recherche le membre portant un email donné, ou null s'il n'existe pas. */
@@ -60,7 +60,7 @@ exports.listMembers = async ({ page, limit, search, status } = {}) => {
  */
 exports.getMemberById = async (id) => {
   const member = await repositories.findMemberById(id, views.MEMBER_VIEW);
-  memberRules.ensureMemberExists(member);
+  rules.ensureMemberExists(member);
 
   return member;
 };
@@ -70,7 +70,7 @@ exports.getMemberById = async (id) => {
  */
 exports.prepareMemberCreation = async ({ name, email, phone }) => {
   const existingMember = await findMemberByEmail(email);
-  memberRules.ensureMemberEmailAvailable(existingMember);
+  rules.ensureMemberEmailAvailable(existingMember);
 
   return builders.buildMemberCreatePayload({ name, email, phone });
 };
@@ -83,11 +83,11 @@ exports.prepareMemberUpdate = async (id, data) => {
     id,
     views.MEMBER_VIEW,
   );
-  memberRules.ensureMemberExists(currentMember);
+  rules.ensureMemberExists(currentMember);
 
   if (data.email !== undefined) {
     const existingMember = await findMemberByEmail(data.email);
-    memberRules.ensureMemberEmailAvailable(existingMember, currentMember.id);
+    rules.ensureMemberEmailAvailable(existingMember, currentMember.id);
   }
 
   return builders.buildMemberUpdatePayload({
@@ -105,7 +105,7 @@ exports.prepareMemberStatusUpdate = async (id, { status }) => {
     id,
     views.MEMBER_VIEW,
   );
-  memberRules.ensureMemberExists(currentMember);
+  rules.ensureMemberExists(currentMember);
 
   return { status };
 };
@@ -118,8 +118,8 @@ exports.prepareMemberDeletion = async (id) => {
     id,
     views.MEMBER_SUMMARY_VIEW,
   );
-  memberRules.ensureMemberExists(member);
+  rules.ensureMemberExists(member);
 
   const loanCount = await repositories.countLoansByMember(id);
-  memberRules.ensureMemberNotLoaned(loanCount);
+  rules.ensureMemberNotLoaned(loanCount);
 };
