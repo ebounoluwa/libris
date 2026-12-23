@@ -141,7 +141,7 @@ règles de validation que la création.
 | Routes       | `src/routes/book.routes.js`, montage `/books` dans `src/routes/index.js`                                                                        |
 | Controllers  | `src/controllers/book.controller.js`                                                                                                            |
 | Services     | `src/services/book.service.js`                                                                                                                  |
-| Rules        | `src/rules/book.isbnAvailable.rule.js`, `book.copiesConsistent.rule.js`, `book.notLoaned.rule.js`                                               |
+| Rules        | `src/rules/book.rules.js` (`ensureBookExists`, `ensureIsbnAvailable`, `ensureCopiesConsistent`, `ensureBookNotLoaned`)                          |
 | Helpers      | `src/helpers/book.helper.js` (recherche paginée, préparation création/mise à jour, garantie d'existence)                                        |
 | Builders     | `src/builders/book.builder.js` (`buildBookCreatePayload`, `buildBookUpdatePayload`)                                                             |
 | Repositories | `src/repositories/book.repository.js` (`findBooks`, `countBooks`, `findBookById`, `createBook`, `updateBook`, `deleteBook`, `countLoansByBook`) |
