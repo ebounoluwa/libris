@@ -1,394 +1,469 @@
-# Layered Backend Architecture
-
-[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)](https://expressjs.com/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma&logoColor=white)](https://www.prisma.io/)
-[![Tests](https://img.shields.io/badge/tests-Jest%20%2B%20Supertest-C21325?logo=jest&logoColor=white)](https://jestjs.io/)
-[![Licence](https://img.shields.io/badge/licence-MIT-green.svg)](LICENSE)
-
-API backend de démonstration illustrant une **architecture en couches** (_n-tier_)
-appliquée à un domaine métier de gestion de bibliothèque (catalogue de livres,
-membres et prêts).
-
-Chaque couche a une responsabilité unique, les dépendances vont dans un seul sens
-et la persistance est isolée dans les repositories.
-
-> Ce projet illustre une architecture en couches classique (`package-by-layer` +
-> _Service Layer pattern_). Ce **n'est pas** une implémentation Clean/Hexagonal
-> stricte. Les frontières et le sens des dépendances sont détaillés dans
-> [`docs/architecture/architecture-projet.md`](docs/architecture/architecture-projet.md).
-
-## Sommaire
-
-- [Fonctionnalités](#fonctionnalités)
-- [Stack technique](#stack-technique)
-- [Architecture](#architecture)
-- [Structure du projet](#structure-du-projet)
-- [Prérequis](#prérequis)
-- [Installation et configuration](#installation-et-configuration)
-- [Démarrage rapide](#démarrage-rapide)
-- [Endpoints de l'API](#endpoints-de-lapi)
-- [Scripts npm](#scripts-npm)
-- [Tests](#tests)
-- [Documentation](#documentation)
-- [Licence](#licence)
-
-## Fonctionnalités
-
-| Domaine   | État          | Périmètre                                                                                                                                           |
-| --------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `auth`    | ✅ Implémenté | Inscription, vérification d'email par OTP, renvoi de code, connexion, profil courant, rafraîchissement de session, déconnexion, sessions persistées |
-| `books`   | ✅ Implémenté | Catalogue des livres : liste paginée et recherchable, détail, création, mise à jour partielle, suppression                                          |
-| `members` | 🚧 À venir    | Modèle Prisma et spécifications présents ; API non implémentée                                                                                      |
-| `loans`   | 🚧 À venir    | Modèle Prisma et spécifications présents ; API non implémentée                                                                                      |
-
-Points transverse déjà en place :
-
-- configuration d'environnement validée au démarrage avec Joi ;
-- gestion centralisée des erreurs (`AppError`, codes et réponses JSON normalisées) ;
-- validation des requêtes (Joi) et rate limiting sur les routes publiques ;
-- sécurité HTTP (Helmet, CORS en liste blanche, cookies `httpOnly`, argon2, JWT) ;
-- envoi d'emails découplé du fournisseur (SMTP ou Brevo, provider factice en test) ;
-- tests unitaires et d'intégration Jest + Supertest ;
-- formatage Prettier automatique au commit (husky + lint-staged).
-
-Le détail des évolutions est consigné dans [`CHANGELOG.md`](CHANGELOG.md).
-
-## Stack technique
-
-| Domaine          | Technologie                                                                                 |
-| ---------------- | ------------------------------------------------------------------------------------------- |
-| Runtime          | Node.js >= 22                                                                               |
-| Framework HTTP   | Express 5                                                                                   |
-| Base de données  | PostgreSQL 16 (ou service managé compatible)                                                |
-| ORM              | Prisma 7 (`@prisma/adapter-pg`)                                                             |
-| Validation       | Joi                                                                                         |
-| Authentification | JWT (access token Bearer + refresh token en cookie `httpOnly`), argon2, sessions persistées |
-| Sécurité         | Helmet, CORS en liste blanche, express-rate-limit                                           |
-| Email            | Nodemailer (SMTP) et API Brevo                                                              |
-| Tests            | Jest + Supertest                                                                            |
-| Qualité          | Prettier, husky, lint-staged                                                                |
-
-## Architecture
-
-```text
-HTTP
- ↓
-routes → middlewares / validators
- ↓
-controllers          (adaptation HTTP)
- ↓
-services             (orchestration d'un cas d'usage)
- ↓
-rules / helpers / builders   (métier)
- ↓
-repositories         (accès aux données)
- ↓
-lib/prisma → PostgreSQL
-```
-
-| Couche          | Responsabilité unique                                                              |
-| --------------- | ---------------------------------------------------------------------------------- |
-| `routes/`       | Déclarer les endpoints et brancher les middlewares.                                |
-| `middlewares/`  | Traitement transversal HTTP (authentification, autorisation, validation, erreurs). |
-| `validators/`   | Vérifier la forme des entrées (Joi).                                               |
-| `controllers/`  | Lire `req`, appeler un service, écrire `res`.                                      |
-| `services/`     | Orchestrer un cas d'usage et enchaîner les opérations.                             |
-| `repositories/` | Seule couche autorisée à parler à Prisma.                                          |
-| `rules/`        | Vérifier une règle métier et lever une erreur typée.                               |
-| `helpers/`      | Porter un traitement métier réutilisable.                                          |
-| `builders/`     | Assembler un objet prêt à persister.                                               |
-| `views/`        | Définir les projections de lecture (`select`) utilisées par les repositories.      |
-| `utils/`        | Fonctions techniques génériques (dates, crypto, JWT, cookies…).                    |
-| `errors/`       | `AppError`, codes d'erreur et fabriques associées.                                 |
-| `integrations/` | Adaptateurs vers des systèmes externes (email, templates…).                        |
-| `constants/`    | Valeurs partagées (statuts HTTP, enums…).                                          |
-
-Les contrôleurs, services et repositories communiquent via les barrels (`index.js`)
-de chaque couche. Aucune règle métier ne fuit dans les routes ou les contrôleurs.
-
-## Structure du projet
-
-```text
-.
-├── config/
-│   ├── .editorconfig
-│   ├── .prettierignore
-│   ├── .prettierrc
-│   ├── docker-compose.yml     # PostgreSQL local (port hôte 5433)
-│   └── prisma.config.js
-├── docs/                      # documentation API, architecture, erreurs, tests…
-├── lib/prisma.js              # client Prisma (frontière d'I/O)
-├── prisma/
-│   ├── migrations/            # migrations SQL versionnées
-│   └── schema.prisma          # User, UserSession, OtpCode, Book, Member, Loan
-├── scripts/
-│   └── server.js              # point d'entrée HTTP
-├── src/
-│   ├── app.js                 # assemblage Express
-│   ├── builders/
-│   ├── config/                # configuration validée (Joi)
-│   ├── constants/
-│   ├── controllers/
-│   ├── errors/
-│   ├── helpers/
-│   ├── integrations/          # email : providers SMTP/Brevo, templates, mailer
-│   ├── middlewares/
-│   ├── repositories/
-│   ├── routes/
-│   ├── rules/
-│   ├── services/              # orchestration + notifications
-│   ├── utils/
-│   ├── validators/
-│   └── views/                 # projections de lecture (select)
-├── tests/                     # unitaires, intégration, fixtures, fakes, helpers
-├── .env.example               # modèle de configuration locale
-├── .env.test.example          # modèle de configuration des tests d'intégration
-├── CHANGELOG.md
-├── jest.config.js
-├── LICENSE
-└── package.json
-```
-
-## Prérequis
-
-- **Node.js >= 22** et npm ;
-- une base **PostgreSQL** accessible (locale via Docker ou distante type Neon/Supabase) ;
-- les variables d'environnement obligatoires renseignées (voir ci-dessous) ;
-- pour l'inscription : une configuration email fonctionnelle (`EMAIL_PROVIDER=smtp` ou `brevo`).
-
-## Installation et configuration
-
-```bash
-cp .env.example .env      # renseigner DATABASE_URL, secrets JWT, configuration email
-npm install               # installe les dépendances et génère le client Prisma
-```
-
-### Base de données
-
-Avec Docker (recommandé pour le développement local) :
-
-```bash
-docker compose -f config/docker-compose.yml up -d
-```
-
-Le conteneur expose PostgreSQL sur le port **5433** avec les identifiants suivants :
-
-```text
-postgresql://user:password@localhost:5433/layered_backend?schema=public
-```
-
-Pour une base distante (Neon, Supabase…), remplacez simplement `DATABASE_URL` par
-la chaîne de connexion fournie et ignorez l'étape Docker.
-
-### Variables d'environnement
-
-La configuration est chargée et validée par [`src/config/env.js`](src/config/env.js) ;
-l'application refuse de démarrer si une variable requise est absente ou invalide.
-La liste complète figure dans [`.env.example`](.env.example).
-
-| Variable                                                 | Requise    | Défaut         | Rôle                                                        |
-| -------------------------------------------------------- | ---------- | -------------- | ----------------------------------------------------------- |
-| `NODE_ENV`                                               | non        | `development`  | `development`, `production` ou `test`                       |
-| `PORT`                                                   | non        | `3000`         | Port HTTP du serveur                                        |
-| `DATABASE_URL`                                           | oui        | —              | Chaîne de connexion PostgreSQL                              |
-| `JWT_ACCESS_SECRET`                                      | oui        | —              | Secret de signature des access tokens (32 caractères min.)  |
-| `JWT_REFRESH_SECRET`                                     | oui        | —              | Secret de signature des refresh tokens (32 caractères min.) |
-| `JWT_ACCESS_EXPIRES_IN` / `JWT_REFRESH_EXPIRES_IN`       | non        | `15m` / `7d`   | Durée de vie des jetons                                     |
-| `SESSION_EXPIRES_IN`                                     | non        | `12h`          | Durée de vie de la session persistée                        |
-| `REFRESH_COOKIE_NAME`                                    | non        | `refreshToken` | Nom du cookie `httpOnly` du refresh token                   |
-| `EMAIL_PROVIDER`                                         | non        | `smtp`         | `smtp` ou `brevo` (`fake` en test)                          |
-| `EMAIL_FROM`                                             | oui        | —              | Adresse expéditrice des emails                              |
-| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS`   | si `smtp`  | —              | Paramètres du serveur SMTP                                  |
-| `EMAIL_API_KEY`                                          | si `brevo` | —              | Clé API Brevo                                               |
-| `ALLOWED_ORIGINS` / `FRONTEND_URL`                       | non        | —              | Origines autorisées par CORS (séparées par des virgules)    |
-| `OTP_CODE_LENGTH`, `OTP_MAX_ATTEMPTS`, `OTP_TTL_MINUTES` | non        | `6`, `5`, `10` | Paramètres des codes de vérification                        |
-| `RATE_LIMIT_WINDOW_MINUTES` / `RATE_LIMIT_AUTH_MAX`      | non        | `15` / `10`    | Fenêtre et quota du rate limiting des routes publiques      |
-| `ARGON2_*`                                               | non        | valeurs argon2 | Coûts de hachage argon2                                     |
-
-### Migrations
-
-```bash
-npm run db:migrate        # applique/crée les migrations en développement
-npm run db:deploy         # applique les migrations en attente (production/CI)
-```
-
-Aucun script de seed n'est fourni : le premier compte se crée via l'API
-d'inscription (`POST /api/v1/auth/register`), puis se vérifie avec le code OTP reçu
-par email. Un compte créé a le rôle `LIBRARIAN` par défaut ; pour obtenir un compte
-`ADMIN`, modifiez la colonne `role` dans `User` (par exemple avec `npm run db:studio`).
-
-## Démarrage rapide
-
-```bash
-npm run dev               # serveur en mode watch : http://localhost:3000
-```
-
-Le serveur expose `GET /` (« API is running ») et monte l'API sous `/api/v1`.
-
-### Parcours de vérification
-
-1. Inscrire un bibliothécaire :
-
-   ```bash
-   curl -X POST http://localhost:3000/api/v1/auth/register \
-     -H "Content-Type: application/json" \
-     -d '{
-       "name": "Ada Lovelace",
-       "email": "ada@example.com",
-       "password": "Motdepasse-solide1!"
-     }'
-   ```
-
-2. Vérifier l'adresse avec le code à 6 chiffres reçu par email :
-
-   ```bash
-   curl -X POST http://localhost:3000/api/v1/auth/verify-email \
-     -H "Content-Type: application/json" \
-     -d '{ "email": "ada@example.com", "code": "123456" }'
-   ```
-
-3. Se connecter et conserver le cookie de refresh :
-
-   ```bash
-   curl -i -c cookies.txt -X POST http://localhost:3000/api/v1/auth/login \
-     -H "Content-Type: application/json" \
-     -d '{ "email": "ada@example.com", "password": "Motdepasse-solide1!" }'
-   ```
-
-   L'access token est renvoyé dans `data.accessToken` ; le refresh token est posé
-   dans un cookie `httpOnly`.
-
-4. Créer et lister un livre :
-
-   ```bash
-   curl -X POST http://localhost:3000/api/v1/books \
-     -H "Authorization: Bearer <accessToken>" \
-     -H "Content-Type: application/json" \
-     -d '{
-       "title": "Clean Code",
-       "author": "Robert C. Martin",
-       "isbn": "978-0-13-235088-4",
-       "copiesTotal": 3
-     }'
-   ```
-
-Des exemples détaillés sont disponibles dans les guides
-[`auth`](docs/api/auth/GUIDE.md) et [`books`](docs/api/books/GUIDE.md).
-
-## Endpoints de l'API
-
-Base URL locale : `http://localhost:3000` — préfixe : `/api/v1`.
-Les réponses de succès sont enveloppées dans
-`{ "success", "statusCode", "message", "data" }` ; les erreurs suivent le contrat
-décrit dans [`docs/errors/reference-erreurs.md`](docs/errors/reference-erreurs.md).
-
-### Système
-
-| Méthode | Chemin | Accès  | Description                                 |
-| ------- | ------ | ------ | ------------------------------------------- |
-| `GET`   | `/`    | Public | Sonde de disponibilité (« API is running ») |
-
-### Authentification (`/api/v1/auth`)
-
-| Méthode | Chemin          | Accès           | Description                                                     |
-| ------- | --------------- | --------------- | --------------------------------------------------------------- |
-| `POST`  | `/register`     | Public, limité  | Inscrit un utilisateur (`LIBRARIAN`) et envoie un code OTP      |
-| `POST`  | `/verify-email` | Public, limité  | Vérifie l'adresse email avec le code OTP                        |
-| `POST`  | `/resend-otp`   | Public, limité  | Renvoie un nouveau code de vérification (réponse générique)     |
-| `POST`  | `/login`        | Public, limité  | Authentifie, crée une session et pose le cookie de refresh      |
-| `GET`   | `/me`           | Authentifié     | Retourne le profil public de l'utilisateur et sa session active |
-| `POST`  | `/refresh`      | Cookie refresh  | Émet un nouvel access token pour la session courante            |
-| `POST`  | `/logout`       | Jeton ou cookie | Révoque la session courante et efface le cookie                 |
-
-### Catalogue (`/api/v1/books`)
-
-Toutes les routes exigent un access token valide et un rôle `ADMIN` ou `LIBRARIAN`.
-
-| Méthode  | Chemin | Description                                                                       |
-| -------- | ------ | --------------------------------------------------------------------------------- |
-| `GET`    | `/`    | Liste paginée (`page`, `limit`) avec recherche (`search`) et filtre (`available`) |
-| `GET`    | `/:id` | Détail d'un livre                                                                 |
-| `POST`   | `/`    | Crée un livre (ISBN normalisé et unique, `copiesTotal` par défaut à `1`)          |
-| `PATCH`  | `/:id` | Met à jour partiellement un livre                                                 |
-| `DELETE` | `/:id` | Supprime un livre sans prêt associé                                               |
-
-## Scripts npm
-
-| Commande                   | Description                                                 |
-| -------------------------- | ----------------------------------------------------------- |
-| `npm run dev`              | Serveur en développement (`node --watch`)                   |
-| `npm start`                | Serveur en production                                       |
-| `npm run build`            | `prisma generate` puis `prisma migrate deploy`              |
-| `npm run db:generate`      | Génère le client Prisma                                     |
-| `npm run db:migrate`       | Crée/applique une migration en développement                |
-| `npm run db:deploy`        | Applique les migrations en attente                          |
-| `npm run db:push`          | Pousse le schéma sans migration                             |
-| `npm run db:studio`        | Ouvre Prisma Studio                                         |
-| `npm test`                 | Suite complète Jest (`unit` + `integration`, `--runInBand`) |
-| `npm run test:unit`        | Tests unitaires uniquement, sans base ni réseau             |
-| `npm run test:unit:watch`  | Tests unitaires en mode watch                               |
-| `npm run test:integration` | Tests d'intégration HTTP et base PostgreSQL                 |
-| `npm run test:watch`       | Suite complète en mode watch                                |
-| `npm run test:coverage`    | Suite complète avec rapport de couverture                   |
-| `npm run test:ci`          | Suite complète en mode CI (`--ci --coverage --runInBand`)   |
-| `npm run format`           | Formate tout le dépôt avec Prettier                         |
-| `npm run format:check`     | Vérifie la conformité Prettier sans écrire                  |
-
-À l'installation, `postinstall` génère le client Prisma et `prepare` installe les
-hooks husky. Avant chaque commit, **lint-staged** formate avec Prettier les fichiers
-JavaScript, JSON, Markdown, HTML et CSS modifiés.
-
-## Tests
-
-La suite est scindée en deux projets Jest :
-
-- **`unit`** : logique isolée avec dépendances mockées, sans base ni réseau ;
-- **`integration`** : routes HTTP réelles via Supertest et repositories Prisma contre
-  une vraie base PostgreSQL.
-
-```bash
-npm run test:unit         # aucun fichier .env.test requis
-cp .env.test.example .env.test   # pour les tests d'intégration (fichier gitignoré)
-npm run test:integration
-npm test
-npm run test:coverage     # rapport HTML dans coverage/lcov-report/index.html
-```
-
-Les tests d'intégration utilisent `.env.test` s'il existe, sinon `.env` ;
-`DATABASE_URL` est obligatoire et `EMAIL_PROVIDER=fake` capture les emails sans envoi
-réel. Le seuil global de couverture est fixé à **70 %** sur les statements, branches,
-fonctions et lignes. L'organisation détaillée est décrite dans
-[`tests/README.md`](tests/README.md).
-
-## Documentation
-
-La documentation complète est indexée dans [`docs/README.md`](docs/README.md).
-
-- **API** : [organisation par domaine](docs/api/README.md),
-  [conventions](docs/api/conventions.md),
-  [auth](docs/api/auth/README.md) ([guide](docs/api/auth/GUIDE.md),
-  [endpoints](docs/api/auth/01-authentication.md)),
-  [books](docs/api/books/README.md) ([guide](docs/api/books/GUIDE.md),
-  [endpoints](docs/api/books/01-catalogue.md))
-- **Architecture** : [architecture en couches](docs/architecture/architecture-projet.md)
-- **Erreurs** : [référence des erreurs](docs/errors/reference-erreurs.md),
-  [gestion centralisée](docs/errors/guide-gestion-erreurs-centralisee.md),
-  [implémentation](docs/errors/implementation-erreurs-layered-backend.md)
-- **Validation** : [guide Joi](docs/validation/guide-validation.md),
-  [implémentation](docs/validation/validation-donnees.md)
-- **Email** : [guide d'intégration](docs/email/guide-integration-email.md),
-  [implémentation](docs/email/implementation-email-layered-backend.md)
-- **Tests** : [guide Jest](docs/testing/guide-integration-jest.md),
-  [implémentation](docs/testing/implementation-jest-layered-backend.md),
-  [`tests/README.md`](tests/README.md)
-- **Tooling** : [guide Prettier](docs/tooling/guide-integration-prettier.md),
-  [implémentation](docs/tooling/implementation-prettier-layered-backend.md)
-- **Spécifications MVP** : [`docs/specifications/README.md`](docs/specifications/README.md)
-- **Processus interne** : [protocole de mise à jour](docs/internal/ai-update-protocol.md)
-- **Historique des versions** : [`CHANGELOG.md`](CHANGELOG.md)
-
-## Licence
-
-Ce projet est distribué sous licence **MIT** — voir le fichier [`LICENSE`](LICENSE).
+# 🧱 Layered Backend Architecture — API Bibliothèque
+
+API REST de démonstration illustrant une **architecture backend en couches** (_n-tier_)
+appliquée à la gestion d'une bibliothèque : catalogue de livres, membres et prêts.
+
+Le projet sert de support pédagogique : chaque couche possède une responsabilité unique,
+les dépendances suivent un sens strict et la persistance est isolée dans les
+repositories. Il illustre une architecture en couches classique (_package-by-layer_ +
+_Service Layer pattern_) et non une architecture Clean ou Hexagonale stricte.
+
+## 🗂 Sommaire
+
+- [Présentation](#-présentation)
+- [Contexte](#-contexte)
+- [Objectifs](#-objectifs)
+- [Fonctionnalités](#-fonctionnalités)
+- [Modèle métier](#-modèle-métier)
+- [Stack technique](#-stack-technique)
+- [Architecture](#-architecture)
+- [Arborescence](#-arborescence)
+- [Prérequis](#-prérequis)
+- [Installation](#-installation)
+- [Configuration](#-configuration)
+- [Démarrage](#-démarrage)
+- [Scripts disponibles](#-scripts-disponibles)
+- [API](#-api)
+- [Sécurité](#-sécurité)
+- [Tests](#-tests)
+- [Documentation](#-documentation)
+- [Workflow de contribution](#-workflow-de-contribution)
+- [État actuel et pistes d'amélioration](#-état-actuel-et-pistes-damélioration)
+- [Licence](#-licence)
+
+## 🧭 Présentation
+
+**Layered Backend Architecture** est une API REST Node.js / Express construite autour
+d'une séparation stricte des responsabilités. Elle applique les principes suivants :
+
+- une route déclare uniquement un chemin, des middlewares et un contrôleur ;
+- un contrôleur adapte la requête HTTP et délègue au service ;
+- un service orchestre un cas d'usage sans contenir de logique métier ;
+- les règles, helpers et builders portent le métier ;
+- les repositories sont la seule couche autorisée à interroger Prisma ;
+- les erreurs sont centralisées et normalisées avant d'être renvoyées au client.
+
+Le domaine d'application choisi est une bibliothèque : authentification du personnel,
+gestion d'un catalogue de livres et, à terme, gestion des membres et des prêts.
+
+## 🌍 Contexte
+
+Dans une application backend classique, les contrôleurs finissent souvent par concentrer
+l'accès HTTP, la validation, les règles métier et les requêtes à la base de données.
+Cette concentration rend le code difficile à tester, à faire évoluer et à expliquer.
+
+Ce projet montre comment organiser une API Express autour de couches explicites, avec :
+
+- une validation des entrées centralisée avec Joi ;
+- une gestion cohérente des erreurs applicatives et des codes HTTP ;
+- une persistance isolée derrière des repositories et des projections de lecture ;
+- des tests unitaires rapides et des tests d'intégration sur une vraie base PostgreSQL ;
+- une documentation technique alignée sur les fonctionnalités réellement implémentées.
+
+L'objectif n'est pas de reproduire une architecture hexagonale complète, mais de fournir
+un exemple lisible et maintenable d'architecture en couches pour un projet Node.js.
+
+## 🎯 Objectifs
+
+### ✅ Objectifs fonctionnels
+
+- Permettre l'inscription d'un utilisateur et la vérification de son adresse email.
+- Gérer une session utilisateur persistée avec access token et refresh token.
+- Permettre la connexion, la consultation du profil courant, le rafraîchissement et la
+  déconnexion.
+- Protéger les routes sensibles par authentification, rôle et session active.
+- Offrir un catalogue de livres : liste paginée et recherchable, détail, création,
+  mise à jour partielle et suppression.
+- Garantir la cohérence du catalogue : ISBN normalisé et unique, exemplaires cohérents,
+  suppression bloquée si des prêts référencent le livre.
+- Préparer les domaines futurs `members` et `loans` grâce au schéma Prisma et aux
+  spécifications fonctionnelles déjà présents.
+
+### 🛠 Objectifs techniques
+
+- Séparer strictement les couches HTTP, métier, orchestration et accès aux données.
+- Centraliser la validation des entrées avec Joi.
+- Normaliser les erreurs et les réponses HTTP.
+- Valider la configuration d'environnement au démarrage.
+- Sécuriser les mots de passe avec argon2 et les échanges avec des JWT.
+- Découpler l'envoi d'emails de son fournisseur (SMTP, Brevo, fake en test).
+- Fournir une suite de tests unitaires et d'intégration fiable.
+- Maintenir une documentation à jour et un formatage automatique du code.
+
+## ✨ Fonctionnalités
+
+### 🔐 Authentification et sessions
+
+- Inscription d'un utilisateur avec validation de la complexité du mot de passe.
+- Hachage des mots de passe et des codes OTP avec argon2.
+- Génération et envoi d'un code OTP à l'inscription.
+- Vérification de l'adresse email avec consommation du code.
+- Renvoi d'un nouveau code avec réponse générique anti-énumération.
+- Connexion par email et mot de passe avec création d'une session persistée.
+- Access token JWT à courte durée et refresh token dans un cookie `httpOnly`.
+- Consultation du profil courant, en vérifiant l'utilisateur, sa version de jetons et sa
+  session active.
+- Rafraîchissement de l'access token sans rotation du cookie ni prolongation de session.
+- Déconnexion avec révocation ciblée de la session courante.
+- Limitation du nombre de requêtes sur les routes publiques d'authentification.
+
+### 📚 Catalogue des livres
+
+- Liste paginée des livres avec recherche insensible à la casse sur le titre, l'auteur et
+  l'ISBN.
+- Filtre sur la disponibilité des exemplaires.
+- Consultation du détail d'un livre.
+- Création d'un livre avec ISBN normalisé et unique.
+- Mise à jour partielle avec au moins un champ fourni.
+- Gestion cohérente du nombre total d'exemplaires et du nombre d'exemplaires disponibles.
+- Suppression refusée dès qu'un prêt actif ou historique référence le livre.
+- Accès réservé aux rôles `ADMIN` et `LIBRARIAN`.
+
+### 🧱 Socle transverse
+
+- Configuration validée au démarrage avec Joi.
+- Gestion centralisée des erreurs avec enveloppe de réponse commune.
+- Validation des corps, paramètres et requêtes avec Joi.
+- Sécurité HTTP : Helmet, CORS en liste blanche, cookies `httpOnly`.
+- Fournisseur email interchangeable : SMTP, Brevo ou fake pour les tests.
+- Formatage Prettier automatique avant chaque commit.
+- Tests unitaires sans base ni réseau et tests d'intégration sur PostgreSQL.
+
+### 🚧 Domaines à venir
+
+- **Membres** : le modèle Prisma `Member` et les spécifications sont présents ; l'API
+  n'est pas encore implémentée.
+- **Prêts** : les modèles Prisma `Loan` et leurs relations sont présents ; les règles
+  métier et les endpoints restent à développer.
+
+## 🧩 Modèle métier
+
+Le schéma Prisma définit les modèles suivants.
+
+| Modèle        | Rôle                                        | Champs principaux                                                                       |
+| ------------- | ------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `User`        | Compte du personnel de la bibliothèque      | `id`, `email`, `passwordHash`, `name`, `role`, `emailVerified`, `tokenVersion`          |
+| `UserSession` | Session persistée liée à un utilisateur     | `id`, `sessionIdHash`, `userId`, `expiresAt`, `revokedAt`                               |
+| `OtpCode`     | Code OTP haché pour la vérification d'email | `id`, `userId`, `codeHash`, `purpose`, `attempts`, `expiresAt`, `consumedAt`            |
+| `Book`        | Livre du catalogue                          | `id`, `title`, `author`, `isbn`, `copiesTotal`, `copiesAvailable`                       |
+| `Member`      | Membre emprunteur                           | `id`, `name`, `email`, `phone`, `status`                                                |
+| `Loan`        | Prêt d'un livre à un membre                 | `id`, `bookId`, `memberId`, `status`, `borrowedAt`, `dueAt`, `returnedAt`, `fineAmount` |
+
+Les énumérations principales sont `Role` (`ADMIN`, `LIBRARIAN`), `MemberStatus`
+(`ACTIVE`, `SUSPENDED`), `LoanStatus` (`ACTIVE`, `RETURNED`, `OVERDUE`) et `OtpPurpose`
+(`EMAIL_VERIFICATION`, `PASSWORD_RESET`).
+
+## 🧰 Stack technique
+
+| Technologie                        | Usage                                         |
+| ---------------------------------- | --------------------------------------------- |
+| Node.js 22+                        | Runtime JavaScript                            |
+| Express 5                          | Serveur HTTP et routage                       |
+| PostgreSQL                         | Base de données relationnelle                 |
+| Prisma 7                           | Modélisation, migrations et accès aux données |
+| Joi                                | Validation des entrées et de la configuration |
+| JSON Web Token                     | Access token et refresh token                 |
+| argon2                             | Hachage des mots de passe et des codes OTP    |
+| Nodemailer / Brevo                 | Envoi d'emails transactionnels                |
+| Helmet / CORS / express-rate-limit | Sécurité HTTP et limitation de débit          |
+| Jest / Supertest                   | Tests unitaires et tests d'intégration        |
+| Prettier / husky / lint-staged     | Formatage et qualité avant commit             |
+
+## 🏗 Architecture
+
+Le backend suit une **architecture en couches** avec un sens de dépendance strict allant
+de la présentation vers les données : routes, middlewares, contrôleurs, services, puis
+règles, helpers, builders et repositories. Les repositories sont les seuls à communiquer
+avec Prisma.
+
+### 📋 Responsabilités des couches
+
+| Dossier             | Responsabilité                                                   |
+| ------------------- | ---------------------------------------------------------------- |
+| `src/routes/`       | Déclaration des endpoints et enchaînement des middlewares        |
+| `src/middlewares/`  | Authentification, autorisation, validation, erreurs, limitations |
+| `src/controllers/`  | Lecture de la requête, appel du service, écriture de la réponse  |
+| `src/services/`     | Orchestration des cas d'usage et notifications                   |
+| `src/rules/`        | Vérifications métier pures qui lèvent des erreurs typées         |
+| `src/helpers/`      | Traitements métier réutilisables                                 |
+| `src/builders/`     | Assemblage des payloads destinés à la persistance                |
+| `src/views/`        | Projections de lecture utilisées par les repositories            |
+| `src/repositories/` | Seule couche autorisée à interroger Prisma                       |
+| `src/validators/`   | Schémas Joi de validation des entrées                            |
+| `src/errors/`       | `AppError`, codes d'erreur et fabriques associées                |
+| `src/integrations/` | Adaptateurs externes, notamment le mailer et les providers email |
+| `src/constants/`    | Statuts HTTP et valeurs partagées                                |
+| `src/config/`       | Validation de l'environnement et configuration applicative       |
+| `src/utils/`        | Utilitaires techniques : dates, crypto, JWT, cookies, OTP        |
+
+### 📌 Principes respectés
+
+- Aucun contrôleur n'accède directement à Prisma.
+- Aucun service ne manipule les objets `req` et `res`.
+- Les règles métier restent indépendantes d'Express et de la base de données.
+- Les repositories ne prennent pas de décisions métier.
+- Chaque couche expose un barrel `index.js` comme point d'entrée unique.
+- Les erreurs suivent une enveloppe et des codes communs.
+- Les réponses de succès partagent une structure homogène.
+
+### 🔄 Cycle d'une requête
+
+Pour une création de livre, la requête traverse successivement les routes, les
+middlewares d'authentification et d'autorisation, la validation Joi, le contrôleur, le
+service, les règles et helpers métier, le builder, puis le repository et Prisma. Le
+contrôleur renvoie enfin le statut HTTP et le JSON attendus.
+
+## 📁 Arborescence
+
+| Élément                                       | Contenu                                                         |
+| --------------------------------------------- | --------------------------------------------------------------- |
+| `src/app.js`                                  | Assemblage Express : sécurité, parsing, CORS, routes et erreurs |
+| `scripts/server.js`                           | Point d'entrée HTTP et écoute du port                           |
+| `lib/prisma.js`                               | Client Prisma partagé                                           |
+| `prisma/schema.prisma`                        | Schéma de données et relations                                  |
+| `prisma/migrations/`                          | Migrations SQL versionnées                                      |
+| `src/config/`                                 | Chargement et validation de la configuration                    |
+| `src/routes/`                                 | Routeur racine et routeurs de domaine                           |
+| `src/controllers/`                            | Adaptateurs HTTP                                                |
+| `src/services/`                               | Orchestration des cas d'usage et notifications                  |
+| `src/repositories/`                           | Accès aux données via Prisma                                    |
+| `src/validators/`                             | Schémas Joi                                                     |
+| `src/views/`                                  | Projections de lecture                                          |
+| `src/helpers/`, `src/rules/`, `src/builders/` | Logique métier et assemblage                                    |
+| `src/integrations/`                           | Intégrations externes et templates email                        |
+| `src/errors/`                                 | Erreurs applicatives et codes                                   |
+| `src/utils/`                                  | Utilitaires techniques                                          |
+| `tests/`                                      | Tests unitaires, intégration, fixtures, fakes et helpers        |
+| `docs/`                                       | Documentation technique et fonctionnelle                        |
+| `config/`                                     | Docker Compose, Prettier et configuration Prisma                |
+
+## 📦 Prérequis
+
+- **Node.js 22 ou supérieur** et npm.
+- Une instance **PostgreSQL** accessible, locale ou distante.
+- Les variables d'environnement obligatoires renseignées : connexion base, secrets JWT
+  et configuration email.
+- Une configuration email fonctionnelle pour recevoir les codes OTP lors de
+  l'inscription.
+
+## 🚀 Installation
+
+Depuis la racine du dépôt :
+
+1. Copier le modèle de configuration `.env.example` vers `.env`.
+2. Renseigner les variables obligatoires, notamment `DATABASE_URL`,
+   `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `EMAIL_FROM` et la configuration du
+   fournisseur email.
+3. Installer les dépendances avec `npm install`. Cette étape génère aussi le client Prisma.
+4. Démarrer PostgreSQL. En local, le fichier `config/docker-compose.yml` fournit une base
+   PostgreSQL 16 exposée sur le port 5433. Une base distante peut être utilisée à la
+   place.
+5. Appliquer les migrations avec `npm run db:migrate`.
+
+Aucun script de seed n'est fourni : le premier compte se crée via l'endpoint
+d'inscription, puis se vérifie avec le code OTP reçu par email. Le compte créé a le rôle
+`LIBRARIAN` par défaut ; le rôle `ADMIN` peut être attribué depuis Prisma Studio avec
+`npm run db:studio`.
+
+## 🔧 Configuration
+
+La configuration est chargée et validée par Joi au démarrage. Une variable obligatoire
+absente ou invalide empêche le serveur de démarrer.
+
+| Variable                                               | Obligatoire | Valeur par défaut  | Description                                                    |
+| ------------------------------------------------------ | ----------- | ------------------ | -------------------------------------------------------------- |
+| `NODE_ENV`                                             | Non         | `development`      | `development`, `production` ou `test`                          |
+| `PORT`                                                 | Non         | `3000`             | Port HTTP du serveur                                           |
+| `DATABASE_URL`                                         | Oui         | —                  | Chaîne de connexion PostgreSQL                                 |
+| `JWT_ACCESS_SECRET`                                    | Oui         | —                  | Secret de signature des access tokens (32 caractères minimum)  |
+| `JWT_REFRESH_SECRET`                                   | Oui         | —                  | Secret de signature des refresh tokens (32 caractères minimum) |
+| `JWT_ACCESS_EXPIRES_IN`                                | Non         | `15m`              | Durée de vie de l'access token                                 |
+| `JWT_REFRESH_EXPIRES_IN`                               | Non         | `7d`               | Durée de vie du refresh token                                  |
+| `SESSION_EXPIRES_IN`                                   | Non         | `12h`              | Durée de vie de la session persistée                           |
+| `REFRESH_COOKIE_NAME`                                  | Non         | `refreshToken`     | Nom du cookie `httpOnly` du refresh token                      |
+| `EMAIL_PROVIDER`                                       | Non         | `smtp`             | `smtp` ou `brevo` (`fake` autorisé en test)                    |
+| `EMAIL_FROM`                                           | Oui         | —                  | Adresse expéditrice des emails                                 |
+| `EMAIL_SENDER_NAME`                                    | Non         | `API Bibliothèque` | Nom affiché de l'expéditeur                                    |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS` | Si `smtp`   | —                  | Paramètres du serveur SMTP                                     |
+| `EMAIL_API_KEY`                                        | Si `brevo`  | —                  | Clé API Brevo                                                  |
+| `ALLOWED_ORIGINS`                                      | Non         | —                  | Origines CORS autorisées, séparées par des virgules            |
+| `FRONTEND_URL`                                         | Non         | —                  | Origine frontend ajoutée à la liste CORS                       |
+| `BACKEND_URL`                                          | Non         | —                  | URL publique du backend                                        |
+| `OTP_CODE_LENGTH`                                      | Non         | `6`                | Longueur du code de vérification                               |
+| `OTP_MAX_ATTEMPTS`                                     | Non         | `5`                | Nombre maximal de tentatives par code                          |
+| `OTP_TTL_MINUTES`                                      | Non         | `10`               | Durée de validité du code en minutes                           |
+| `RATE_LIMIT_WINDOW_MINUTES`                            | Non         | `15`               | Fenêtre de limitation des routes publiques                     |
+| `RATE_LIMIT_AUTH_MAX`                                  | Non         | `10`               | Requêtes maximales par fenêtre et par IP                       |
+| `ARGON2_MEMORY_COST`                                   | Non         | `65536`            | Mémoire argon2                                                 |
+| `ARGON2_TIME_COST`                                     | Non         | `3`                | Nombre d'itérations argon2                                     |
+| `ARGON2_PARALLELISM`                                   | Non         | `4`                | Parallélisme argon2                                            |
+| `ARGON2_HASH_LENGTH`                                   | Non         | `32`               | Longueur du hash argon2                                        |
+
+Le fichier `.env` est ignoré par Git. Ne jamais versionner de secret.
+
+## 🚦 Démarrage
+
+Le serveur se lance avec `npm run dev` en développement, avec rechargement automatique,
+ou avec `npm start` en production. Il écoute par défaut sur `http://localhost:3000`.
+
+Le point de contrôle `GET /` renvoie « API is running ». Toutes les routes métier sont
+montées sous le préfixe `/api/v1`. Les exemples de requêtes et les parcours complets sont
+disponibles dans les guides des domaines `auth` et `books`.
+
+## 📜 Scripts disponibles
+
+| Commande                   | Description                                          |
+| -------------------------- | ---------------------------------------------------- |
+| `npm run dev`              | Lance le serveur avec rechargement automatique       |
+| `npm start`                | Lance le serveur en production                       |
+| `npm run build`            | Génère le client Prisma puis applique les migrations |
+| `npm run db:generate`      | Génère le client Prisma                              |
+| `npm run db:migrate`       | Crée et applique les migrations en développement     |
+| `npm run db:deploy`        | Applique les migrations en attente                   |
+| `npm run db:push`          | Synchronise le schéma sans créer de migration        |
+| `npm run db:studio`        | Ouvre Prisma Studio                                  |
+| `npm test`                 | Lance la suite complète Jest en série                |
+| `npm run test:unit`        | Lance les tests unitaires sans base ni réseau        |
+| `npm run test:unit:watch`  | Lance les tests unitaires en mode watch              |
+| `npm run test:integration` | Lance les tests d'intégration HTTP et base           |
+| `npm run test:watch`       | Lance la suite complète en mode watch                |
+| `npm run test:coverage`    | Génère le rapport de couverture                      |
+| `npm run test:ci`          | Lance la suite complète avec couverture en mode CI   |
+| `npm run format`           | Formate le dépôt avec Prettier                       |
+| `npm run format:check`     | Vérifie le formatage sans modifier les fichiers      |
+
+À l'installation, le hook `postinstall` génère le client Prisma et le hook `prepare`
+installe husky. Avant chaque commit, lint-staged formate les fichiers modifiés avec
+Prettier.
+
+## 🔌 API
+
+### 📏 Convention générale
+
+- URL de base locale : `http://localhost:3000`.
+- Préfixe versionné : `/api/v1`.
+- Format des échanges : JSON.
+- Routes protégées : en-tête `Authorization: Bearer <accessToken>`.
+- Réponses de succès : enveloppe commune avec `success`, `statusCode`, `message` et
+  `data`.
+- Erreurs : enveloppe commune et codes d'erreur documentés dans la référence des erreurs.
+
+### 🔑 Authentification
+
+| Méthode | Route                       | Accès           | Description                                    |
+| ------- | --------------------------- | --------------- | ---------------------------------------------- |
+| `POST`  | `/api/v1/auth/register`     | Public, limité  | Inscrire un utilisateur et envoyer un code OTP |
+| `POST`  | `/api/v1/auth/verify-email` | Public, limité  | Vérifier l'adresse email avec le code OTP      |
+| `POST`  | `/api/v1/auth/resend-otp`   | Public, limité  | Renvoyer un code de vérification               |
+| `POST`  | `/api/v1/auth/login`        | Public, limité  | Se connecter et ouvrir une session             |
+| `GET`   | `/api/v1/auth/me`           | Authentifié     | Consulter le profil courant                    |
+| `POST`  | `/api/v1/auth/refresh`      | Cookie refresh  | Obtenir un nouvel access token                 |
+| `POST`  | `/api/v1/auth/logout`       | Jeton ou cookie | Révoquer la session courante                   |
+
+### 📚 Catalogue des livres
+
+Toutes les routes exigent une session active et l'un des rôles `ADMIN` ou `LIBRARIAN`.
+
+| Méthode  | Route               | Accès       | Description                              |
+| -------- | ------------------- | ----------- | ---------------------------------------- |
+| `GET`    | `/api/v1/books`     | Authentifié | Lister, rechercher et paginer les livres |
+| `GET`    | `/api/v1/books/:id` | Authentifié | Consulter le détail d'un livre           |
+| `POST`   | `/api/v1/books`     | Authentifié | Créer un livre                           |
+| `PATCH`  | `/api/v1/books/:id` | Authentifié | Mettre à jour partiellement un livre     |
+| `DELETE` | `/api/v1/books/:id` | Authentifié | Supprimer un livre sans prêt associé     |
+
+### 🩺 Système
+
+| Méthode | Route | Accès  | Description                       |
+| ------- | ----- | ------ | --------------------------------- |
+| `GET`   | `/`   | Public | Sonde de disponibilité du serveur |
+
+## 🔒 Sécurité
+
+- Mots de passe et codes OTP hachés avec argon2.
+- Secrets JWT distincts pour les access tokens et les refresh tokens.
+- Sessions persistées dont seul le hash SHA-256 de l'identifiant est stocké.
+- Refresh token transmis dans un cookie `httpOnly`, limité au chemin d'authentification
+  et marqué `Secure` en production.
+- Vérification de la version des jetons et de l'état de la session sur les routes
+  protégées.
+- Révocation ciblée de la session courante à la déconnexion.
+- Rate limiting par IP sur les routes publiques d'authentification.
+- Helmet et CORS en liste blanche.
+- Validation systématique des entrées avec Joi.
+- Configuration sensible lue depuis `.env`, ignoré par Git.
+
+## 🧪 Tests
+
+La suite est organisée en deux projets Jest :
+
+- **Tests unitaires** : logique isolée avec dépendances mockées, sans base de données ni
+  réseau.
+- **Tests d'intégration** : routes HTTP réelles via Supertest et repositories Prisma
+  contre une base PostgreSQL réelle.
+
+Les tests unitaires se lancent avec `npm run test:unit` sans configuration
+supplémentaire. Les tests d'intégration utilisent un fichier `.env.test`, calqué sur
+`.env.test.example` et ignoré par Git ; le provider email `fake` y capture les emails
+sans envoi réel.
+
+La suite complète se lance avec `npm test` et le rapport de couverture avec
+`npm run test:coverage`. Le seuil global est fixé à **70 %** sur les statements, les
+branches, les fonctions et les lignes. Le rapport HTML est généré dans
+`coverage/lcov-report/index.html`. L'organisation détaillée figure dans
+`tests/README.md`.
+
+## 📚 Documentation
+
+| Document                                   | Contenu                                               |
+| ------------------------------------------ | ----------------------------------------------------- |
+| `docs/README.md`                           | Index de la documentation technique et fonctionnelle  |
+| `docs/architecture/architecture-projet.md` | Architecture en couches, frontières et dépendances    |
+| `docs/api/README.md`                       | Documentation API organisée par domaine               |
+| `docs/api/auth/README.md`                  | Domaine d'authentification et sessions persistées     |
+| `docs/api/books/README.md`                 | Domaine du catalogue des livres                       |
+| `docs/api/conventions.md`                  | Base URL, en-têtes, formats et codes HTTP             |
+| `docs/errors/reference-erreurs.md`         | Enveloppe et codes d'erreur partagés                  |
+| `docs/specifications/README.md`            | Périmètre fonctionnel cible du MVP                    |
+| `docs/internal/ai-update-protocol.md`      | Workflow Git, conventions et processus de mise à jour |
+| `CHANGELOG.md`                             | Historique des versions et des évolutions             |
+
+## 🤝 Workflow de contribution
+
+Le projet suit un Gitflow simplifié autour des branches permanentes `main`, `staging` et
+`develop`. Toute tâche part d'une branche dédiée créée depuis `develop`, puis est
+intégrée par étapes : `develop`, `staging`, puis `main`.
+
+Règles principales :
+
+1. Aucune modification directe sur `main`, `staging` ou `develop`.
+2. Une branche et une issue par tâche.
+3. Des commits atomiques avec un message conventionnel de type `type(scope): description`
+   et une référence `Refs #<numéro>`.
+4. Pas de mention de co-auteur dans les messages de commit.
+5. Vérification du formatage avec `npm run format:check` et des tests avant commit.
+6. Intégration locale et push après confirmation explicite.
+7. Documentation mise à jour en même temps que le code.
+
+Le détail du processus est décrit dans `docs/internal/ai-update-protocol.md`.
+
+## 🗺 État actuel et pistes d'amélioration
+
+Sont actuellement implémentés et documentés :
+
+- le socle transversal : configuration, erreurs, validation, sécurité, email et tests ;
+- le domaine `auth` complet avec ses 7 endpoints et ses sessions persistées ;
+- le domaine `books` complet avec ses 5 endpoints et ses règles métier.
+
+Pistes envisagées :
+
+- implémenter les domaines `members` puis `loans` ;
+- ajouter les migrations et règles métier liées aux emprunts et aux amendes ;
+- compléter les tests d'intégration des nouveaux domaines ;
+- ajouter une intégration continue pour exécuter tests et formatage ;
+- enrichir la documentation API d'exemples et, à terme, d'une spécification OpenAPI ;
+- prévoir une purge des sessions et des codes OTP expirés.
+
+## 📄 Licence
+
+Ce projet est distribué sous licence **MIT**. Voir le fichier `LICENSE` pour le détail.
