@@ -52,6 +52,21 @@ En développement (`NODE_ENV=development`), une clé `debug` est ajoutée :
 
 ---
 
+## Codes du domaine books
+
+| Code                       | HTTP  | Fabrique                       | Description                                             |
+| -------------------------- | ----- | ------------------------------ | ------------------------------------------------------- |
+| `BOOK_NOT_FOUND`           | `404` | `bookNotFoundError()`          | Aucun livre pour cet identifiant.                       |
+| `BOOK_ISBN_ALREADY_EXISTS` | `409` | `bookIsbnAlreadyExistsError()` | Un livre avec cet ISBN existe déjà.                     |
+| `BOOK_COPIES_BELOW_LOANED` | `409` | `bookCopiesBelowLoanedError()` | `copiesTotal` inférieur au nombre d'exemplaires prêtés. |
+| `BOOK_HAS_LOANS`           | `409` | `bookHasLoansError()`          | Suppression refusée : des prêts référencent le livre.   |
+
+Détail et messages exacts : [annexes Books](../api/books/99-annexes.md). Les fabriques
+sont définies dans `src/errors/domains/book.errors.js` et exportées par le barrel
+`src/errors/index.js`.
+
+---
+
 ## Traduction des erreurs techniques
 
 Le middleware `errorNormalizer` convertit les erreurs techniques avant la
@@ -83,4 +98,4 @@ réponse HTTP :
 
 ---
 
-**Dernière mise à jour** : 22 décembre 2026
+**Dernière mise à jour** : 23 décembre 2026
