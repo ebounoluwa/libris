@@ -1,4 +1,4 @@
-const rules = require("../../../src/rules/book.rules");
+const rules = require("../../../src/rules");
 const errors = require("../../../src/errors");
 
 const captureError = (fn) => {

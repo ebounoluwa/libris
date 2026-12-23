@@ -1,4 +1,4 @@
-const rules = require("../../../src/rules/auth.rules");
+const rules = require("../../../src/rules");
 const errors = require("../../../src/errors");
 
 const buildOtpCode = (overrides = {}) => ({

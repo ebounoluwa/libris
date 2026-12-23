@@ -1,6 +1,6 @@
 const repositories = require("../repositories");
 const views = require("../views");
-const rules = require("../rules/auth.rules");
+const rules = require("../rules");
 
 /**
  * Charge l'utilisateur depuis la base et vérifie

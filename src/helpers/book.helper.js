@@ -1,7 +1,7 @@
 const repositories = require("../repositories");
 const builders = require("../builders");
 const views = require("../views");
-const rules = require("../rules/book.rules");
+const rules = require("../rules");
 const pagination = require("./pagination.helper");
 
 /** Recherche le livre portant un ISBN donné, ou null s'il n'existe pas. */

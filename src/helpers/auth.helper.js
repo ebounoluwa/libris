@@ -1,6 +1,6 @@
 const repositories = require("../repositories");
 const utils = require("../utils");
-const rules = require("../rules/auth.rules");
+const rules = require("../rules");
 const builders = require("../builders");
 const views = require("../views");
 const errors = require("../errors");

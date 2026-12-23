@@ -1,5 +1,5 @@
 const repositories = require("../repositories");
-const rules = require("../rules/auth.rules");
+const rules = require("../rules");
 const utils = require("../utils");
 
 /**
