@@ -1,9 +1,7 @@
 const repositories = require("../repositories");
 const builders = require("../builders");
 const views = require("../views");
-const memberExistsRule = require("../rules/member.exists.rule");
-const memberEmailAvailableRule = require("../rules/member.emailAvailable.rule");
-const memberNotLoanedRule = require("../rules/member.notLoaned.rule");
+const memberRules = require("../rules/member.rules");
 const pagination = require("./pagination.helper");
 
 /** Recherche le membre portant un email donné, ou null s'il n'existe pas. */
@@ -62,7 +60,7 @@ exports.listMembers = async ({ page, limit, search, status } = {}) => {
  */
 exports.getMemberById = async (id) => {
   const member = await repositories.findMemberById(id, views.MEMBER_VIEW);
-  memberExistsRule.ensureMemberExists(member);
+  memberRules.ensureMemberExists(member);
 
   return member;
 };
@@ -72,7 +70,7 @@ exports.getMemberById = async (id) => {
  */
 exports.prepareMemberCreation = async ({ name, email, phone }) => {
   const existingMember = await findMemberByEmail(email);
-  memberEmailAvailableRule.ensureMemberEmailAvailable(existingMember);
+  memberRules.ensureMemberEmailAvailable(existingMember);
 
   return builders.buildMemberCreatePayload({ name, email, phone });
 };
@@ -85,14 +83,11 @@ exports.prepareMemberUpdate = async (id, data) => {
     id,
     views.MEMBER_VIEW,
   );
-  memberExistsRule.ensureMemberExists(currentMember);
+  memberRules.ensureMemberExists(currentMember);
 
   if (data.email !== undefined) {
     const existingMember = await findMemberByEmail(data.email);
-    memberEmailAvailableRule.ensureMemberEmailAvailable(
-      existingMember,
-      currentMember.id,
-    );
+    memberRules.ensureMemberEmailAvailable(existingMember, currentMember.id);
   }
 
   return builders.buildMemberUpdatePayload({
@@ -110,7 +105,7 @@ exports.prepareMemberStatusUpdate = async (id, { status }) => {
     id,
     views.MEMBER_VIEW,
   );
-  memberExistsRule.ensureMemberExists(currentMember);
+  memberRules.ensureMemberExists(currentMember);
 
   return { status };
 };
@@ -123,8 +118,8 @@ exports.prepareMemberDeletion = async (id) => {
     id,
     views.MEMBER_SUMMARY_VIEW,
   );
-  memberExistsRule.ensureMemberExists(member);
+  memberRules.ensureMemberExists(member);
 
   const loanCount = await repositories.countLoansByMember(id);
-  memberNotLoanedRule.ensureMemberNotLoaned(loanCount);
+  memberRules.ensureMemberNotLoaned(loanCount);
 };
