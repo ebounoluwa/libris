@@ -8,10 +8,16 @@ un fichier par section d'API.
 
 ## Domaines
 
-| Domaine                    | Description                                       | Endpoints implémentés                                                                                                                                                                                         |
-| -------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [auth](./auth/README.md)   | Inscription, vérification d'email et sessions JWT | 7 (`POST /api/v1/auth/register`, `POST /api/v1/auth/verify-email`, `POST /api/v1/auth/resend-otp`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`) |
-| [books](./books/README.md) | Catalogue des livres                              | 5 (`GET /api/v1/books`, `GET /api/v1/books/:id`, `POST /api/v1/books`, `PATCH /api/v1/books/:id`, `DELETE /api/v1/books/:id`)                                                                                 |
+| Domaine                        | Description                                       | Endpoints implémentés                                                                                                                                                                                         |
+| ------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [auth](./auth/README.md)       | Inscription, vérification d'email et sessions JWT | 7 (`POST /api/v1/auth/register`, `POST /api/v1/auth/verify-email`, `POST /api/v1/auth/resend-otp`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`) |
+| [books](./books/README.md)     | Catalogue des livres                              | 5 (`GET /api/v1/books`, `GET /api/v1/books/:id`, `POST /api/v1/books`, `PATCH /api/v1/books/:id`, `DELETE /api/v1/books/:id`)                                                                                 |
+| [members](./members/README.md) | Gestion des membres emprunteurs                   | 6 (`GET /api/v1/members`, `GET /api/v1/members/:id`, `POST /api/v1/members`, `PATCH /api/v1/members/:id`, `PATCH /api/v1/members/:id/status`, `DELETE /api/v1/members/:id`)                                   |
+
+## 📊 Statistiques
+
+- **Total endpoints :** 18
+- **Domaines :** 3 (`auth`, `books`, `members`)
 
 ## Organisation d'un domaine
 

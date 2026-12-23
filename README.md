@@ -41,11 +41,13 @@ Pour le détail des couches, des dépendances et des conventions :
   déconnexion avec révocation.
 - 📚 **Catalogue des livres** : liste paginée et recherchable, détail, création, mise à
   jour partielle et suppression, avec ISBN unique normalisé et cohérence des exemplaires.
+- 👥 **Membres** : liste paginée, recherchable et filtrable par statut, détail, création,
+  mise à jour partielle, suspension/réactivation et suppression refusée si un prêt
+  référence le membre, avec email unique normalisé.
 - 🧱 **Socle transverse** : validation Joi, erreurs typées centralisées, mailer
   interchangeable (SMTP, Brevo, fake en test), sécurité HTTP (Helmet, CORS, rate limiting)
   et formatage Prettier avant commit.
-- 🚧 **À venir** : les domaines `members` et `loans` disposent de leur schéma Prisma et de
-  leurs spécifications.
+- 🚧 **À venir** : le domaine `loans` dispose de son schéma Prisma et de sa spécification.
 
 Le contrat détaillé des domaines est dans [docs/api/](./docs/api/README.md).
 
@@ -120,9 +122,9 @@ et [docs/tooling/](./docs/tooling/implementation-prettier-layered-backend.md).
 
 ## 🗺 État actuel
 
-Les domaines **auth** (7 endpoints) et **books** (5 endpoints) sont implémentés, testés
-et documentés. Les domaines **members** et **loans** sont en cours d'implémentation :
-leurs schémas Prisma et spécifications sont disponibles.
+Les domaines **auth** (7 endpoints), **books** (5 endpoints) et **members** (6 endpoints)
+sont implémentés, testés et documentés. Le domaine **loans** est en cours
+d'implémentation : son schéma Prisma et sa spécification sont disponibles.
 
 ## 🤝 Contribution
 

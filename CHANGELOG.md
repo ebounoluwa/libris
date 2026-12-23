@@ -10,6 +10,15 @@ correspondante ; ce document présente l'impact par version.
 
 ## [Non publié]
 
+### Ajouté
+
+- **[API]** Gestion des membres : `GET /api/v1/members` (liste paginée, recherche
+  insensible à la casse sur nom et email, filtre `status`), `GET /api/v1/members/:id`,
+  `POST /api/v1/members`, `PATCH /api/v1/members/:id`,
+  `PATCH /api/v1/members/:id/status` et `DELETE /api/v1/members/:id`, protégés par
+  authentification et rôle `ADMIN` ou `LIBRARIAN` ; email normalisé et unique, statut
+  `ACTIVE` ou `SUSPENDED`, suppression refusée si un prêt référence le membre.
+
 ## [0.4.0] - 2026-12-23
 
 ### Ajouté

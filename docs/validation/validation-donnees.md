@@ -24,13 +24,15 @@ La validation intervient **avant** le contrôleur. Si elle échoue, le contrôle
 
 ## 2. Fichiers impliqués
 
-| Fichier                             | Rôle                                                                                                                                                          |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/middlewares/joi.middleware.js` | Middleware `joiValidator` : exécute le schéma, remplace `req[source]`, transmet l'erreur.                                                                     |
-| `src/validators/auth.validator.js`  | Schémas Joi : inscription (`name`, `email`, `password`), vérification d'email (`email`, `code`), renvoi de code (`email`) et connexion (`email`, `password`). |
-| `src/validators/index.js`           | Barrel : exporte tous les validators via spread operator.                                                                                                     |
-| `src/routes/auth.routes.js`         | Applique les validators sur `register`, `verify-email`, `resend-otp` et `login` après le rate limiter.                                                        |
-| Tests existants                     | `tests/unit/validators/auth.validator.test.js`, `tests/integration/auth.routes.test.js`.                                                                      |
+| Fichier                              | Rôle                                                                                                                                                                                  |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/middlewares/joi.middleware.js`  | Middleware `joiValidator` : exécute le schéma, remplace `req[source]`, transmet l'erreur.                                                                                             |
+| `src/validators/auth.validator.js`   | Schémas Joi : inscription (`name`, `email`, `password`), vérification d'email (`email`, `code`), renvoi de code (`email`) et connexion (`email`, `password`).                         |
+| `src/validators/member.validator.js` | Schémas Joi Members : création, mise à jour partielle, changement de statut, query de liste et identifiant UUID v4.                                                                   |
+| `src/validators/index.js`            | Barrel : exporte tous les validators via spread operator.                                                                                                                             |
+| `src/routes/auth.routes.js`          | Applique les validators sur `register`, `verify-email`, `resend-otp` et `login` après le rate limiter.                                                                                |
+| `src/routes/member.routes.js`        | Applique les validators Members après authentification, vérification de session et contrôle de rôle.                                                                                  |
+| Tests existants                      | `tests/unit/validators/auth.validator.test.js`, `tests/unit/validators/member.validator.test.js`, `tests/integration/auth.routes.test.js`, `tests/integration/member.routes.test.js`. |
 
 ## 3. Contrat du middleware
 
@@ -98,6 +100,9 @@ Une réponse standardisée est produite par le gestionnaire d'erreurs (`errorHan
 - Utiliser `.trim()` pour les chaînes, `.valid(...)` pour les énumérations, `.regex(...)` ou `.hex().length(24)` pour les identifiants.
 - Documenter le schéma avec un commentaire JSDoc au-dessus du schéma.
 - Exporter le schéma dans le barrel `src/validators/index.js`.
+- Normaliser les emails avec `.trim().lowercase()` avant `.email()` : l'email est ainsi
+  validé, stocké et recherché en minuscules (schémas auth et `memberCreateSchema` /
+  `memberUpdateSchema`).
 
 Exemple réel (`src/validators/auth.validator.js`) :
 
@@ -165,16 +170,21 @@ router.get(
 
 ## 7. Validators existants
 
-| Export                  | Fichier             | Route concernée                      |
-| ----------------------- | ------------------- | ------------------------------------ |
-| `authRegisterSchema`    | `auth.validator.js` | `POST /api/v1/auth/register`         |
-| `authVerifyEmailSchema` | `auth.validator.js` | `POST /api/v1/auth/verify-email`     |
-| `authResendOtpSchema`   | `auth.validator.js` | `POST /api/v1/auth/resend-otp`       |
-| `authLoginSchema`       | `auth.validator.js` | `POST /api/v1/auth/login`            |
-| `bookCreateSchema`      | `book.validator.js` | `POST /api/v1/books`                 |
-| `bookUpdateSchema`      | `book.validator.js` | `PATCH /api/v1/books/:id`            |
-| `bookListQuerySchema`   | `book.validator.js` | `GET /api/v1/books`                  |
-| `bookIdSchema`          | `book.validator.js` | `GET/PATCH/DELETE /api/v1/books/:id` |
+| Export                  | Fichier               | Route concernée                                                              |
+| ----------------------- | --------------------- | ---------------------------------------------------------------------------- |
+| `authRegisterSchema`    | `auth.validator.js`   | `POST /api/v1/auth/register`                                                 |
+| `authVerifyEmailSchema` | `auth.validator.js`   | `POST /api/v1/auth/verify-email`                                             |
+| `authResendOtpSchema`   | `auth.validator.js`   | `POST /api/v1/auth/resend-otp`                                               |
+| `authLoginSchema`       | `auth.validator.js`   | `POST /api/v1/auth/login`                                                    |
+| `bookCreateSchema`      | `book.validator.js`   | `POST /api/v1/books`                                                         |
+| `bookUpdateSchema`      | `book.validator.js`   | `PATCH /api/v1/books/:id`                                                    |
+| `bookListQuerySchema`   | `book.validator.js`   | `GET /api/v1/books`                                                          |
+| `bookIdSchema`          | `book.validator.js`   | `GET/PATCH/DELETE /api/v1/books/:id`                                         |
+| `memberCreateSchema`    | `member.validator.js` | `POST /api/v1/members`                                                       |
+| `memberUpdateSchema`    | `member.validator.js` | `PATCH /api/v1/members/:id`                                                  |
+| `memberStatusSchema`    | `member.validator.js` | `PATCH /api/v1/members/:id/status`                                           |
+| `memberListQuerySchema` | `member.validator.js` | `GET /api/v1/members`                                                        |
+| `memberIdSchema`        | `member.validator.js` | `GET/PATCH/DELETE /api/v1/members/:id` et `PATCH /api/v1/members/:id/status` |
 
 - `authRegisterSchema` : `name` (2–100 caractères), `email` normalisé et valide,
   `password` d'au moins 8 caractères avec majuscule, minuscule, chiffre et caractère spécial.
@@ -189,6 +199,20 @@ router.get(
 - `bookListQuerySchema` : `page` (entier ≥ 1, défaut `1`), `limit` (entier 1–100,
   défaut `20`), `search` (chaîne nettoyée optionnelle), `available` (booléen optionnel).
 - `bookIdSchema` : `id` UUID v4 requis dans les paramètres de route.
+- `memberCreateSchema` : `name` nettoyé 2–100 caractères requis, `email` nettoyé puis
+  passé en minuscules, email valide requis, `phone` optionnel nettoyé (6 à 20 caractères
+  parmi chiffres, `+`, espaces, tirets, parenthèses).
+- `memberUpdateSchema` : mêmes champs en optionnels, `phone: null` accepté pour effacer le
+  téléphone, au moins un champ requis.
+- `memberStatusSchema` : `status` requis, valeurs autorisées `ACTIVE` ou `SUSPENDED`.
+- `memberListQuerySchema` : `page` (entier ≥ 1, défaut `1`), `limit` (entier 1–100,
+  défaut `20`), `search` (chaîne nettoyée optionnelle, vide autorisée), `status` optionnel
+  (`ACTIVE` ou `SUSPENDED`).
+- `memberIdSchema` : `id` UUID v4 requis dans les paramètres de route.
+
+Les schémas `memberCreateSchema` et `memberUpdateSchema` normalisent l'email (`trim` +
+minuscule) avant la validation de format ; la valeur normalisée est ensuite utilisée pour
+la recherche d'unicité et le stockage.
 
 ## 8. Ajouter un validator
 
@@ -240,10 +264,12 @@ middlewares.joiValidator(validators.<action>Dto, 'params');
 
 Tests existants :
 
-| Fichier                                        | Couverture                                                                         |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `tests/unit/validators/auth.validator.test.js` | Champs requis, formats, normalisation `name`/`email`/`code`, schémas OTP.          |
-| `tests/unit/validators/book.validator.test.js` | Normalisation ISBN, formats ISBN-10/ISBN-13, bornes des champs, query liste, UUID. |
-| `tests/unit/middleware/joi.middleware.test.js` | Transformation du body, `AppError` 400, `req.query` figée.                         |
-| `tests/integration/auth.routes.test.js`        | Comportement de la route d'inscription de bout en bout.                            |
-| `tests/integration/book.routes.test.js`        | Validation des corps, query et params Books et réponses `400` du domaine.          |
+| Fichier                                          | Couverture                                                                         |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| `tests/unit/validators/auth.validator.test.js`   | Champs requis, formats, normalisation `name`/`email`/`code`, schémas OTP.          |
+| `tests/unit/validators/book.validator.test.js`   | Normalisation ISBN, formats ISBN-10/ISBN-13, bornes des champs, query liste, UUID. |
+| `tests/unit/validators/member.validator.test.js` | Normalisation email, bornes des champs, statut, query liste et UUID.               |
+| `tests/unit/middleware/joi.middleware.test.js`   | Transformation du body, `AppError` 400, `req.query` figée.                         |
+| `tests/integration/auth.routes.test.js`          | Comportement de la route d'inscription de bout en bout.                            |
+| `tests/integration/book.routes.test.js`          | Validation des corps, query et params Books et réponses `400` du domaine.          |
+| `tests/integration/member.routes.test.js`        | Validation des corps, query et params Members et réponses `400` du domaine.        |
