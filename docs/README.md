@@ -17,6 +17,7 @@ Documentation complète de l'API de gestion de prêts de bibliothèque
 
 - 📐 [**architecture-projet.md**](./architecture/architecture-projet.md) - Architecture en couches (dépendances, barrels, conventions)
 - 🔐 [**auth/**](./api/auth/README.md) - Domaine d'authentification et sessions persistées
+- 📚 [**books/**](./api/books/README.md) - Domaine du catalogue des livres
 - 📝 [**CHANGELOG.md**](../CHANGELOG.md) - Historique des versions
 
 ### **Spécifications MVP**
@@ -73,8 +74,8 @@ API de gestion de prêts de bibliothèque.
 
 ## 📊 Statistiques
 
-- **Total endpoints :** 7
-- **Domaines :** 1 (`auth`)
+- **Total endpoints :** 12
+- **Domaines :** 2 (`auth`, `books`)
 - **Dossiers transverses :** 9 (`api`, `architecture`, `email`, `errors`, `internal`, `specifications`, `testing`, `tooling`, `validation`)
 
 ---
@@ -82,6 +83,7 @@ API de gestion de prêts de bibliothèque.
 ## 🔗 Liens Utiles
 
 - [Documentation Auth](./api/auth/README.md)
+- [Documentation Books](./api/books/README.md)
 - [Spécifications MVP](./specifications/README.md)
 - [API par domaine](./api/README.md)
 - [Architecture](./architecture/architecture-projet.md)
@@ -96,4 +98,4 @@ API de gestion de prêts de bibliothèque.
 
 ---
 
-**Dernière mise à jour** : 22 décembre 2026
+**Dernière mise à jour** : 23 décembre 2026

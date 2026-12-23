@@ -246,3 +246,4 @@ Tests existants :
 | `tests/unit/validators/book.validator.test.js` | Normalisation ISBN, formats ISBN-10/ISBN-13, bornes des champs, query liste, UUID. |
 | `tests/unit/middleware/joi.middleware.test.js` | Transformation du body, `AppError` 400, `req.query` figée.                         |
 | `tests/integration/auth.routes.test.js`        | Comportement de la route d'inscription de bout en bout.                            |
+| `tests/integration/book.routes.test.js`        | Validation des corps, query et params Books et réponses `400` du domaine.          |
