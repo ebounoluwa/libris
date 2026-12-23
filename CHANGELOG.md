@@ -10,6 +10,8 @@ correspondante ; ce document présente l'impact par version.
 
 ## [Non publié]
 
+## [0.5.0] - 2026-12-23
+
 ### Ajouté
 
 - **[API]** Gestion des membres : `GET /api/v1/members` (liste paginée, recherche
@@ -183,7 +185,8 @@ correspondante ; ce document présente l'impact par version.
   remplacés par la nouvelle organisation (`docs/api/conventions.md`,
   `docs/errors/reference-erreurs.md`).
 
-[non publié]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.4.0...HEAD
+[non publié]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.1.0...v0.2.0
