@@ -1,3 +1,4 @@
+const { OTP_PURPOSE } = require("../../../src/constants");
 const builders = require("../../../src/builders");
 
 describe("builders/otpCode.builder", () => {
@@ -7,7 +8,7 @@ describe("builders/otpCode.builder", () => {
     const input = {
       userId: "user-1",
       codeHash: "otp-hash",
-      purpose: "EMAIL_VERIFICATION",
+      purpose: OTP_PURPOSE.EMAIL_VERIFICATION,
       expiresAt,
     };
 

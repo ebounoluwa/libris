@@ -1,3 +1,4 @@
+const { MEMBER_STATUS } = require("../../../src/constants");
 const controllers = require("../../../src/controllers");
 const services = require("../../../src/services");
 const { buildRes } = require("../../helpers/http.helper");
@@ -157,13 +158,13 @@ describe("controllers/member.controller", () => {
 
   it("répond 200 avec le statut du membre mis à jour", async () => {
     // Arrange
-    const member = { id: "member-1", status: "SUSPENDED" };
+    const member = { id: "member-1", status: MEMBER_STATUS.SUSPENDED };
     const updateStatus = jest
       .spyOn(services, "updateMemberStatus")
       .mockResolvedValue(member);
     const req = {
       params: { id: "member-1" },
-      body: { status: "SUSPENDED" },
+      body: { status: MEMBER_STATUS.SUSPENDED },
     };
     const res = buildRes();
 
@@ -188,7 +189,7 @@ describe("controllers/member.controller", () => {
 
     // Act
     const promise = controllers.updateMemberStatus(
-      { params: { id: "member-1" }, body: { status: "SUSPENDED" } },
+      { params: { id: "member-1" }, body: { status: MEMBER_STATUS.SUSPENDED } },
       buildRes(),
     );
 

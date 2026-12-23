@@ -1,5 +1,6 @@
 const { prisma } = require("../../../lib/prisma");
 const repositories = require("../../../src/repositories");
+const { LOAN_STATUS } = require("../../../src/constants");
 const views = require("../../../src/views");
 const {
   buildBookPayload,
@@ -218,7 +219,7 @@ describe("repositories/book.repository (intégration)", () => {
     const returnedLoan = await prisma.loan.create({
       data: {
         ...loanData,
-        status: "RETURNED",
+        status: LOAN_STATUS.RETURNED,
         returnedAt: new Date(),
       },
     });

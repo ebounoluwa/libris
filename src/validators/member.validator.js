@@ -1,6 +1,9 @@
 const Joi = require("joi");
+const { MEMBER_STATUS } = require("../constants");
 
 const PHONE_PATTERN = /^[0-9+\s()-]{6,20}$/;
+const MEMBER_STATUS_VALUES = Object.values(MEMBER_STATUS);
+const MEMBER_STATUS_ONLY_MESSAGE = `Le statut doit être ${MEMBER_STATUS.ACTIVE} ou ${MEMBER_STATUS.SUSPENDED}.`;
 
 /** Messages Joi du nom d'un membre. */
 const NAME_MESSAGES = {
@@ -30,7 +33,7 @@ const PHONE_MESSAGES = {
 /** Messages Joi du statut d'un membre. */
 const STATUS_MESSAGES = {
   "any.required": "Le statut est requis.",
-  "any.only": "Le statut doit être ACTIVE ou SUSPENDED.",
+  "any.only": MEMBER_STATUS_ONLY_MESSAGE,
   "string.base": "Le statut doit être une chaîne de caractères.",
   "string.empty": "Le statut est requis.",
 };
@@ -76,7 +79,7 @@ exports.memberUpdateSchema = Joi.object({
 /** Schéma Joi du corps de changement de statut d'un membre. */
 exports.memberStatusSchema = Joi.object({
   status: Joi.string()
-    .valid("ACTIVE", "SUSPENDED")
+    .valid(...MEMBER_STATUS_VALUES)
     .required()
     .messages(STATUS_MESSAGES),
 });
@@ -97,10 +100,12 @@ exports.memberListQuerySchema = Joi.object({
   search: Joi.string().trim().allow("").messages({
     "string.base": "La recherche doit être une chaîne de caractères.",
   }),
-  status: Joi.string().valid("ACTIVE", "SUSPENDED").messages({
-    "any.only": "Le statut doit être ACTIVE ou SUSPENDED.",
-    "string.base": "Le statut doit être une chaîne de caractères.",
-  }),
+  status: Joi.string()
+    .valid(...MEMBER_STATUS_VALUES)
+    .messages({
+      "any.only": MEMBER_STATUS_ONLY_MESSAGE,
+      "string.base": "Le statut doit être une chaîne de caractères.",
+    }),
 });
 
 /** Schéma Joi de l'identifiant UUID d'un membre. */

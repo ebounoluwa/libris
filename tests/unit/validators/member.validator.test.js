@@ -1,3 +1,4 @@
+const { MEMBER_STATUS } = require("../../../src/constants");
 const {
   memberCreateSchema,
   memberUpdateSchema,
@@ -136,14 +137,17 @@ describe("validators/member.validator — mise à jour", () => {
 });
 
 describe("validators/member.validator — statut", () => {
-  it.each(["ACTIVE", "SUSPENDED"])("accepte le statut %s", (status) => {
-    // Act
-    const { error, value } = memberStatusSchema.validate({ status });
+  it.each([MEMBER_STATUS.ACTIVE, MEMBER_STATUS.SUSPENDED])(
+    "accepte le statut %s",
+    (status) => {
+      // Act
+      const { error, value } = memberStatusSchema.validate({ status });
 
-    // Assert
-    expect(error).toBeUndefined();
-    expect(value).toEqual({ status });
-  });
+      // Assert
+      expect(error).toBeUndefined();
+      expect(value).toEqual({ status });
+    },
+  );
 
   it.each([
     ["un statut absent", {}],
@@ -176,7 +180,7 @@ describe("validators/member.validator — liste", () => {
       page: "2",
       limit: "50",
       search: "  grace  ",
-      status: "SUSPENDED",
+      status: MEMBER_STATUS.SUSPENDED,
     });
 
     // Assert
@@ -185,20 +189,20 @@ describe("validators/member.validator — liste", () => {
       page: 2,
       limit: 50,
       search: "grace",
-      status: "SUSPENDED",
+      status: MEMBER_STATUS.SUSPENDED,
     });
   });
 
   it("accepte un filtre status ACTIVE et une recherche vide", () => {
     // Act
     const { error, value } = memberListQuerySchema.validate({
-      status: "ACTIVE",
+      status: MEMBER_STATUS.ACTIVE,
       search: "",
     });
 
     // Assert
     expect(error).toBeUndefined();
-    expect(value.status).toBe("ACTIVE");
+    expect(value.status).toBe(MEMBER_STATUS.ACTIVE);
     expect(value.search).toBe("");
   });
 

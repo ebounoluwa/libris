@@ -1,5 +1,6 @@
 const { prisma } = require("../../../lib/prisma");
 const repositories = require("../../../src/repositories");
+const { MEMBER_STATUS, LOAN_STATUS } = require("../../../src/constants");
 const views = require("../../../src/views");
 const { buildMemberPayload } = require("../../fixtures/members.fixture");
 const { buildBookPayload } = require("../../fixtures/books.fixture");
@@ -66,7 +67,7 @@ describe("repositories/member.repository (intégration)", () => {
     // Assert
     expect(created).toMatchObject(payload);
     expect(created.id).toBeDefined();
-    expect(created.status).toBe("ACTIVE");
+    expect(created.status).toBe(MEMBER_STATUS.ACTIVE);
     expect(found).toMatchObject({ id: created.id, ...payload });
     expect(summary).toMatchObject({
       id: created.id,
@@ -181,7 +182,7 @@ describe("repositories/member.repository (intégration)", () => {
     });
     await repositories.updateMember(
       suspended.id,
-      { status: "SUSPENDED" },
+      { status: MEMBER_STATUS.SUSPENDED },
       views.MEMBER_VIEW,
     );
 
@@ -190,7 +191,7 @@ describe("repositories/member.repository (intégration)", () => {
       {
         where: {
           email: { in: [active.email, suspended.email] },
-          status: "SUSPENDED",
+          status: MEMBER_STATUS.SUSPENDED,
         },
         orderBy: { name: "asc" },
         skip: 0,
@@ -210,7 +211,7 @@ describe("repositories/member.repository (intégration)", () => {
     // Act
     const updated = await repositories.updateMember(
       created.id,
-      { name: "Alan Turing", phone: null, status: "SUSPENDED" },
+      { name: "Alan Turing", phone: null, status: MEMBER_STATUS.SUSPENDED },
       views.MEMBER_VIEW,
     );
 
@@ -219,7 +220,7 @@ describe("repositories/member.repository (intégration)", () => {
       id: created.id,
       name: "Alan Turing",
       phone: null,
-      status: "SUSPENDED",
+      status: MEMBER_STATUS.SUSPENDED,
     });
   });
 
@@ -251,7 +252,7 @@ describe("repositories/member.repository (intégration)", () => {
     const returnedLoan = await prisma.loan.create({
       data: {
         ...loanData,
-        status: "RETURNED",
+        status: LOAN_STATUS.RETURNED,
         returnedAt: new Date(),
       },
     });
