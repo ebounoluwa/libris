@@ -6,13 +6,17 @@ const controllers = require("../controllers");
 
 const router = express.Router();
 
-/** Déclare GET /members pour la liste paginée des membres. */
-router.get(
-  "/",
+// Toutes les routes Members exigent un personnel authentifié avec une session active.
+router.use(
   middlewares.authenticate,
   middlewares.verifyUserExists,
   middlewares.verifySession,
   middlewares.authorize("ADMIN", "LIBRARIAN"),
+);
+
+/** Déclare GET /members pour la liste paginée des membres. */
+router.get(
+  "/",
   middlewares.validate(validators.memberListQuerySchema, "query"),
   controllers.listMembers,
 );
@@ -20,10 +24,6 @@ router.get(
 /** Déclare GET /members/:id pour le détail d'un membre. */
 router.get(
   "/:id",
-  middlewares.authenticate,
-  middlewares.verifyUserExists,
-  middlewares.verifySession,
-  middlewares.authorize("ADMIN", "LIBRARIAN"),
   middlewares.validate(validators.memberIdSchema, "params"),
   controllers.getMemberById,
 );
@@ -31,10 +31,6 @@ router.get(
 /** Déclare POST /members pour la création d'un membre. */
 router.post(
   "/",
-  middlewares.authenticate,
-  middlewares.verifyUserExists,
-  middlewares.verifySession,
-  middlewares.authorize("ADMIN", "LIBRARIAN"),
   middlewares.validate(validators.memberCreateSchema),
   controllers.createMember,
 );
@@ -42,10 +38,6 @@ router.post(
 /** Déclare PATCH /members/:id pour la mise à jour partielle d'un membre. */
 router.patch(
   "/:id",
-  middlewares.authenticate,
-  middlewares.verifyUserExists,
-  middlewares.verifySession,
-  middlewares.authorize("ADMIN", "LIBRARIAN"),
   middlewares.validate(validators.memberIdSchema, "params"),
   middlewares.validate(validators.memberUpdateSchema),
   controllers.updateMember,
@@ -54,10 +46,6 @@ router.patch(
 /** Déclare PATCH /members/:id/status pour suspendre ou réactiver un membre. */
 router.patch(
   "/:id/status",
-  middlewares.authenticate,
-  middlewares.verifyUserExists,
-  middlewares.verifySession,
-  middlewares.authorize("ADMIN", "LIBRARIAN"),
   middlewares.validate(validators.memberIdSchema, "params"),
   middlewares.validate(validators.memberStatusSchema),
   controllers.updateMemberStatus,
@@ -66,10 +54,6 @@ router.patch(
 /** Déclare DELETE /members/:id pour la suppression d'un membre. */
 router.delete(
   "/:id",
-  middlewares.authenticate,
-  middlewares.verifyUserExists,
-  middlewares.verifySession,
-  middlewares.authorize("ADMIN", "LIBRARIAN"),
   middlewares.validate(validators.memberIdSchema, "params"),
   controllers.deleteMember,
 );
