@@ -10,6 +10,15 @@ correspondante ; ce document présente l'impact par version.
 
 ## [Non publié]
 
+### Ajouté
+
+- **[API]** Catalogue des livres : `GET /api/v1/books` (liste paginée, recherche
+  insensible à la casse sur titre, auteur et ISBN, filtre `available`),
+  `GET /api/v1/books/:id`, `POST /api/v1/books`, `PATCH /api/v1/books/:id` et
+  `DELETE /api/v1/books/:id`, protégés par authentification et rôle `ADMIN` ou
+  `LIBRARIAN` ; ISBN normalisé et unique, cohérence des exemplaires avec les prêts en
+  cours, suppression refusée si un prêt référence le livre.
+
 ## [0.3.0] - 2026-12-22
 
 ### Ajouté

@@ -287,6 +287,7 @@ L'ordre est important :
 | `tests/unit/middleware/errorNormalizer.test.js`      | Prisma `P2002`/`P2025`/`P2003`, JWT, cas inconnus.                      |
 | `tests/unit/middleware/notFound.test.js`             | Code `ROUTE_NOT_FOUND` et statut `404`.                                 |
 | `tests/unit/middleware/rateLimit.middleware.test.js` | Dépassement du quota → `429 TOO_MANY_REQUESTS`.                         |
+| `tests/integration/book.routes.test.js`              | Réponses HTTP et messages d'erreur `404`/`409` du domaine books.        |
 
 ## 13. Ajouter un domaine d'erreur
 
