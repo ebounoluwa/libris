@@ -165,12 +165,16 @@ router.get(
 
 ## 7. Validators existants
 
-| Export                  | Fichier             | Route concernée                  |
-| ----------------------- | ------------------- | -------------------------------- |
-| `authRegisterSchema`    | `auth.validator.js` | `POST /api/v1/auth/register`     |
-| `authVerifyEmailSchema` | `auth.validator.js` | `POST /api/v1/auth/verify-email` |
-| `authResendOtpSchema`   | `auth.validator.js` | `POST /api/v1/auth/resend-otp`   |
-| `authLoginSchema`       | `auth.validator.js` | `POST /api/v1/auth/login`        |
+| Export                  | Fichier             | Route concernée                      |
+| ----------------------- | ------------------- | ------------------------------------ |
+| `authRegisterSchema`    | `auth.validator.js` | `POST /api/v1/auth/register`         |
+| `authVerifyEmailSchema` | `auth.validator.js` | `POST /api/v1/auth/verify-email`     |
+| `authResendOtpSchema`   | `auth.validator.js` | `POST /api/v1/auth/resend-otp`       |
+| `authLoginSchema`       | `auth.validator.js` | `POST /api/v1/auth/login`            |
+| `bookCreateSchema`      | `book.validator.js` | `POST /api/v1/books`                 |
+| `bookUpdateSchema`      | `book.validator.js` | `PATCH /api/v1/books/:id`            |
+| `bookListQuerySchema`   | `book.validator.js` | `GET /api/v1/books`                  |
+| `bookIdSchema`          | `book.validator.js` | `GET/PATCH/DELETE /api/v1/books/:id` |
 
 - `authRegisterSchema` : `name` (2–100 caractères), `email` normalisé et valide,
   `password` d'au moins 8 caractères avec majuscule, minuscule, chiffre et caractère spécial.
@@ -178,6 +182,13 @@ router.get(
   exacte `OTP_CODE_LENGTH` (6 par défaut), tous deux nettoyés par `trim`.
 - `authResendOtpSchema` : `email` normalisé et valide.
 - `authLoginSchema` : `email` normalisé et valide, `password` chaîne non vide (non nettoyée pour ne pas altérer les espaces significatifs).
+- `bookCreateSchema` : `title` (1–200 caractères), `author` (1–150 caractères),
+  `isbn` normalisé (`trim`, retrait des espaces/tirets, majuscules) puis validé en ISBN-10
+  ou ISBN-13, `copiesTotal` entier 1–1000 avec défaut `1`.
+- `bookUpdateSchema` : mêmes règles en champs optionnels, avec au moins un champ requis.
+- `bookListQuerySchema` : `page` (entier ≥ 1, défaut `1`), `limit` (entier 1–100,
+  défaut `20`), `search` (chaîne nettoyée optionnelle), `available` (booléen optionnel).
+- `bookIdSchema` : `id` UUID v4 requis dans les paramètres de route.
 
 ## 8. Ajouter un validator
 
@@ -229,8 +240,9 @@ middlewares.joiValidator(validators.<action>Dto, 'params');
 
 Tests existants :
 
-| Fichier                                        | Couverture                                                                |
-| ---------------------------------------------- | ------------------------------------------------------------------------- |
-| `tests/unit/validators/auth.validator.test.js` | Champs requis, formats, normalisation `name`/`email`/`code`, schémas OTP. |
-| `tests/unit/middleware/joi.middleware.test.js` | Transformation du body, `AppError` 400, `req.query` figée.                |
-| `tests/integration/auth.routes.test.js`        | Comportement de la route d'inscription de bout en bout.                   |
+| Fichier                                        | Couverture                                                                         |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `tests/unit/validators/auth.validator.test.js` | Champs requis, formats, normalisation `name`/`email`/`code`, schémas OTP.          |
+| `tests/unit/validators/book.validator.test.js` | Normalisation ISBN, formats ISBN-10/ISBN-13, bornes des champs, query liste, UUID. |
+| `tests/unit/middleware/joi.middleware.test.js` | Transformation du body, `AppError` 400, `req.query` figée.                         |
+| `tests/integration/auth.routes.test.js`        | Comportement de la route d'inscription de bout en bout.                            |
