@@ -6,13 +6,17 @@ const controllers = require("../controllers");
 
 const router = express.Router();
 
-/** Déclare GET /books pour la liste paginée des livres. */
-router.get(
-  "/",
+// Toutes les routes Books exigent un personnel authentifié avec une session active.
+router.use(
   middlewares.authenticate,
   middlewares.verifyUserExists,
   middlewares.verifySession,
   middlewares.authorize("ADMIN", "LIBRARIAN"),
+);
+
+/** Déclare GET /books pour la liste paginée des livres. */
+router.get(
+  "/",
   middlewares.validate(validators.bookListQuerySchema, "query"),
   controllers.listBooks,
 );
@@ -20,10 +24,6 @@ router.get(
 /** Déclare GET /books/:id pour le détail d'un livre. */
 router.get(
   "/:id",
-  middlewares.authenticate,
-  middlewares.verifyUserExists,
-  middlewares.verifySession,
-  middlewares.authorize("ADMIN", "LIBRARIAN"),
   middlewares.validate(validators.bookIdSchema, "params"),
   controllers.getBookById,
 );
@@ -31,10 +31,6 @@ router.get(
 /** Déclare POST /books pour la création d'un livre. */
 router.post(
   "/",
-  middlewares.authenticate,
-  middlewares.verifyUserExists,
-  middlewares.verifySession,
-  middlewares.authorize("ADMIN", "LIBRARIAN"),
   middlewares.validate(validators.bookCreateSchema),
   controllers.createBook,
 );
@@ -42,10 +38,6 @@ router.post(
 /** Déclare PATCH /books/:id pour la mise à jour partielle d'un livre. */
 router.patch(
   "/:id",
-  middlewares.authenticate,
-  middlewares.verifyUserExists,
-  middlewares.verifySession,
-  middlewares.authorize("ADMIN", "LIBRARIAN"),
   middlewares.validate(validators.bookIdSchema, "params"),
   middlewares.validate(validators.bookUpdateSchema),
   controllers.updateBook,
@@ -54,10 +46,6 @@ router.patch(
 /** Déclare DELETE /books/:id pour la suppression d'un livre. */
 router.delete(
   "/:id",
-  middlewares.authenticate,
-  middlewares.verifyUserExists,
-  middlewares.verifySession,
-  middlewares.authorize("ADMIN", "LIBRARIAN"),
   middlewares.validate(validators.bookIdSchema, "params"),
   controllers.deleteBook,
 );
