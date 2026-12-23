@@ -106,7 +106,7 @@ réponse JSON { success: false, statusCode, message, data: null }
 
 ### Barrels de couche
 
-Chaque couche (`config`, `controllers`, `services`, `repositories`, `helpers`, `builders`, `utils`, `validators`, `views`) expose un `index.js` qui réexporte ses modules et sert de point d'entrée unique. Les règles métier font exception : chaque fichier `rules/<domaine>.rules.js` est importé directement par les helpers du même domaine.
+Chaque couche (`config`, `controllers`, `services`, `repositories`, `rules`, `helpers`, `builders`, `utils`, `validators`, `views`) expose un `index.js` qui réexporte ses modules et sert de point d'entrée unique :
 
 ```js
 // src/services/auth.service.js
