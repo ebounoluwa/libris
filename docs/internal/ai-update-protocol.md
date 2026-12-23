@@ -16,7 +16,7 @@
 3. Effectuer la tâche sur cette branche.
 4. Créer **des commits atomiques** : un commit par changement distinct et cohérent (messages conventionnels de type `type(scope): description`), sans mélanger plusieurs tâches ou changements de nature différente dans un même commit.
 5. **Référencer l'issue** dans chaque commit en ajoutant `Refs #<numéro>` dans le corps du commit (ex. : `Refs #42`).
-6. **Ajouter systématiquement** une ligne `Co-authored-by:` dans le corps de chaque commit pour tracer la contribution de l'IA. L'agent choisit lui-même son identité (ex. : `Co-authored-by: Claude AI Assistant <claude@anthropic.com>`, `Co-authored-by: GPT Assistant <gpt@openai.com>`, etc.) selon le modèle utilisé.
+6. **Ne jamais ajouter** de ligne `Co-authored-by` dans le corps d'un commit : aucun commit du projet ne doit contenir cette mention.
 7. Vérifier le formatage et relancer les tests avant de committer.
 8. **Pousser** la branche sur le remote (avec `-u` à la première publication) une fois les commits de la tâche effectués.
 9. Proposer l'intégration de la branche et **attendre la confirmation explicite** de l'utilisateur avant tout merge (voir la section suivante).
@@ -138,6 +138,8 @@ Les messages suivent [Conventional Commits](https://www.conventionalcommits.org/
 
 Exemples : `feat(auth): ajouter la connexion par OTP`,
 `fix(sales): corriger le calcul du total`, `chore(release): v2.1.0`.
+
+Les messages de commit ne contiennent jamais de ligne `Co-authored-by`.
 
 ---
 
