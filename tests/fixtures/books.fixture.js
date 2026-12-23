@@ -9,7 +9,6 @@ const buildBookPayload = (overrides = {}) => {
     author: "Robert C. Martin",
     isbn: uniqueIsbn(),
     copiesTotal,
-    copiesAvailable: copiesTotal,
     ...overrides,
   };
 };
