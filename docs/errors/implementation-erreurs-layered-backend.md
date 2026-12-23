@@ -27,11 +27,13 @@ src/
 │   │   ├── common.error.codes.js     # Codes transverses
 │   │   ├── auth.error.codes.js       # Codes du domaine auth
 │   │   ├── book.error.codes.js       # Codes du domaine books
+│   │   ├── member.error.codes.js     # Codes du domaine members
 │   │   └── index.js                  # Barrel des codes
 │   ├── domains/
 │   │   ├── common.errors.js          # Fabriques transverses
 │   │   ├── auth.errors.js            # Fabriques du domaine auth
 │   │   ├── book.errors.js            # Fabriques du domaine books
+│   │   ├── member.errors.js          # Fabriques du domaine members
 │   │   └── index.js                  # Barrel des fabriques
 │   └── index.js                      # Point d'entrée unique
 └── middlewares/
@@ -51,10 +53,12 @@ src/
 | `errors/codes/common.error.codes.js`        | Codes transverses (`VALIDATION_ERROR`, `RESOURCE_NOT_FOUND`…).                                                                                                                                                                 |
 | `errors/codes/auth.error.codes.js`          | Codes propres au domaine auth (`EMAIL_ALREADY_EXISTS`, `INVALID_OTP`, `OTP_EXPIRED`, `OTP_MAX_ATTEMPTS_REACHED`, `INVALID_CREDENTIALS`, `EMAIL_NOT_VERIFIED`, `TOKEN_*`, `SESSION_*`).                                         |
 | `errors/codes/book.error.codes.js`          | Codes propres au domaine books (`BOOK_NOT_FOUND`, `BOOK_ISBN_ALREADY_EXISTS`, `BOOK_COPIES_BELOW_LOANED`, `BOOK_HAS_LOANS`).                                                                                                   |
+| `errors/codes/member.error.codes.js`        | Codes propres au domaine members (`MEMBER_NOT_FOUND`, `MEMBER_EMAIL_ALREADY_EXISTS`, `MEMBER_SUSPENDED`, `MEMBER_HAS_LOANS`).                                                                                                  |
 | `errors/codes/index.js`                     | Barrel : agrège les codes de tous les domaines.                                                                                                                                                                                |
 | `errors/domains/common.errors.js`           | Fabriques transverses (`validationError()`, `resourceNotFoundError()`…).                                                                                                                                                       |
 | `errors/domains/auth.errors.js`             | Fabriques du domaine auth (`emailAlreadyExistsError()`, `invalidOtpError()`, `otpExpiredError()`, `otpMaxAttemptsReachedError()`, `invalidCredentialsError()`, `emailNotVerifiedError()`, `token*Error()`, `session*Error()`). |
 | `errors/domains/book.errors.js`             | Fabriques du domaine books (`bookNotFoundError()`, `bookIsbnAlreadyExistsError()`, `bookCopiesBelowLoanedError()`, `bookHasLoansError()`).                                                                                     |
+| `errors/domains/member.errors.js`           | Fabriques du domaine members (`memberNotFoundError()`, `memberEmailAlreadyExistsError()`, `memberSuspendedError()`, `memberHasLoansError()`).                                                                                  |
 | `errors/domains/index.js`                   | Barrel : agrège les fabriques de tous les domaines.                                                                                                                                                                            |
 | `errors/index.js`                           | Point d'entrée : `AppError`, `ERROR_CODES` et fabriques.                                                                                                                                                                       |
 | `middlewares/errorNormalizer.middleware.js` | Convertit Prisma/JWT en `AppError`. Ne répond jamais.                                                                                                                                                                          |
@@ -133,6 +137,15 @@ Les codes sont exportés via `errors.ERROR_CODES`.
 | `BOOK_COPIES_BELOW_LOANED` | `bookCopiesBelowLoanedError()` | `409` |
 | `BOOK_HAS_LOANS`           | `bookHasLoansError()`          | `409` |
 
+### Codes du domaine members
+
+| Code                          | Fabrique associée                 | HTTP  |
+| ----------------------------- | --------------------------------- | ----- |
+| `MEMBER_NOT_FOUND`            | `memberNotFoundError()`           | `404` |
+| `MEMBER_EMAIL_ALREADY_EXISTS` | `memberEmailAlreadyExistsError()` | `409` |
+| `MEMBER_SUSPENDED`            | `memberSuspendedError()`          | `409` |
+| `MEMBER_HAS_LOANS`            | `memberHasLoansError()`           | `409` |
+
 ### Convention de nommage
 
 | Élément              | Motif                      | Exemple                   |
@@ -174,6 +187,12 @@ throw errors.bookNotFoundError();
 throw errors.bookIsbnAlreadyExistsError();
 throw errors.bookCopiesBelowLoanedError();
 throw errors.bookHasLoansError();
+
+// Domaine members
+throw errors.memberNotFoundError();
+throw errors.memberEmailAlreadyExistsError();
+throw errors.memberSuspendedError();
+throw errors.memberHasLoansError();
 ```
 
 Chaque fabrique accepte, dans cet ordre :
@@ -283,11 +302,13 @@ L'ordre est important :
 | `tests/unit/errors/common.errors.test.js`            | Statuts, codes et messages par défaut (dont `TOO_MANY_REQUESTS`).       |
 | `tests/unit/errors/auth.errors.test.js`              | Fabriques d'erreurs OTP, connexion, jetons et sessions du domaine auth. |
 | `tests/unit/errors/book.errors.test.js`              | Fabriques d'erreurs du domaine books.                                   |
+| `tests/unit/errors/member.errors.test.js`            | Fabriques d'erreurs du domaine members.                                 |
 | `tests/unit/middleware/errorHandler.test.js`         | Réponse JSON, `debug`, log, `headersSent`.                              |
 | `tests/unit/middleware/errorNormalizer.test.js`      | Prisma `P2002`/`P2025`/`P2003`, JWT, cas inconnus.                      |
 | `tests/unit/middleware/notFound.test.js`             | Code `ROUTE_NOT_FOUND` et statut `404`.                                 |
 | `tests/unit/middleware/rateLimit.middleware.test.js` | Dépassement du quota → `429 TOO_MANY_REQUESTS`.                         |
 | `tests/integration/book.routes.test.js`              | Réponses HTTP et messages d'erreur `404`/`409` du domaine books.        |
+| `tests/integration/member.routes.test.js`            | Réponses HTTP et messages d'erreur `404`/`409` du domaine members.      |
 
 ## 13. Ajouter un domaine d'erreur
 

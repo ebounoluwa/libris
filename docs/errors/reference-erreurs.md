@@ -67,6 +67,21 @@ sont définies dans `src/errors/domains/book.errors.js` et exportées par le bar
 
 ---
 
+## Codes du domaine members
+
+| Code                          | HTTP  | Fabrique                          | Description                                                           |
+| ----------------------------- | ----- | --------------------------------- | --------------------------------------------------------------------- |
+| `MEMBER_NOT_FOUND`            | `404` | `memberNotFoundError()`           | Aucun membre pour cet identifiant.                                    |
+| `MEMBER_EMAIL_ALREADY_EXISTS` | `409` | `memberEmailAlreadyExistsError()` | Un membre avec cet email existe déjà.                                 |
+| `MEMBER_SUSPENDED`            | `409` | `memberSuspendedError()`          | Opération refusée car le membre est suspendu (utilisé par les prêts). |
+| `MEMBER_HAS_LOANS`            | `409` | `memberHasLoansError()`           | Suppression refusée : des prêts référencent le membre.                |
+
+Détail et messages exacts : [annexes Members](../api/members/99-annexes.md). Les fabriques
+sont définies dans `src/errors/domains/member.errors.js` et exportées par le barrel
+`src/errors/index.js`.
+
+---
+
 ## Traduction des erreurs techniques
 
 Le middleware `errorNormalizer` convertit les erreurs techniques avant la
