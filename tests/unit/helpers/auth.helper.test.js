@@ -484,10 +484,11 @@ describe("helpers/auth.helper — sessions et connexion", () => {
 
   it("retrouve une session active par son hash", async () => {
     // Arrange
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-23T12:00:00.000Z"));
     const userSession = {
       id: "session-row-1",
       sessionIdHash: "session-hash",
-      expiresAt: new Date("2026-12-23T00:00:00.000Z"),
+      expiresAt: new Date("2026-12-23T12:10:00.000Z"),
       revokedAt: null,
     };
     const hash = jest.spyOn(utils, "hashInSha").mockReturnValue("session-hash");
