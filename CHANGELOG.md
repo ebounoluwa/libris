@@ -8,6 +8,9 @@ publiée est identifiée par un tag Git `vX.Y.Z` et une GitHub Release. Le déta
 de chaque tâche (fichiers, décisions, vérifications) est décrit dans la Pull Request
 correspondante ; ce document présente l'impact par version.
 
+L'historique des versions publiées commence à `0.2.0`, première version taguée et publiée ;
+les évolutions antérieures correspondent à l'initialisation du projet.
+
 ## [Non publié]
 
 ## [0.5.0] - 2026-12-23
