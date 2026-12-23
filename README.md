@@ -9,7 +9,7 @@ persistance est isolée dans les repositories. Le projet sert de support pédago
 une API Express maintenable, avec validation Joi, gestion centralisée des erreurs,
 configuration validée au démarrage et tests unitaires et d'intégration.
 
-Ce README est un point d'entrée synthétique : les détails sont dans [`docs/`](./docs/README.md).
+Ce README est un point d'entrée synthétique : les détails sont dans [docs/](./docs/README.md).
 
 ## 🗂 Sommaire
 
@@ -47,7 +47,7 @@ Pour le détail des couches, des dépendances et des conventions :
 - 🚧 **À venir** : les domaines `members` et `loans` disposent de leur schéma Prisma et de
   leurs spécifications.
 
-Le contrat détaillé des domaines est dans [`docs/api/`](./docs/api/README.md).
+Le contrat détaillé des domaines est dans [docs/api/](./docs/api/README.md).
 
 ## 🧰 Stack technique
 
@@ -77,7 +77,7 @@ Le contrat détaillé des domaines est dans [`docs/api/`](./docs/api/README.md).
 Aucun script de seed n'est fourni : le premier compte se crée via l'inscription puis se
 vérifie avec le code OTP reçu par email. Le rôle `ADMIN` s'attribue depuis Prisma Studio
 (`npm run db:studio`). Le détail de la configuration et de l'email est dans
-[`docs/email/`](./docs/email/implementation-email-layered-backend.md).
+[docs/email/](./docs/email/implementation-email-layered-backend.md).
 
 ## 🚦 Démarrage
 
@@ -99,24 +99,24 @@ Lancer le serveur avec `npm run dev` (développement) ou `npm start` (production
 | `npm run test:coverage`                    | Couverture de tests                                      |
 | `npm run format:check`                     | Vérifie le formatage Prettier                            |
 
-Le détail des scripts et du tooling est dans [`docs/testing/`](./docs/testing/implementation-jest-layered-backend.md)
-et [`docs/tooling/`](./docs/tooling/implementation-prettier-layered-backend.md).
+Le détail des scripts et du tooling est dans [docs/testing/](./docs/testing/implementation-jest-layered-backend.md)
+et [docs/tooling/](./docs/tooling/implementation-prettier-layered-backend.md).
 
 ## 📚 Documentation
 
-| Sujet                                | Document                                                                                                     |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| Index général                        | [`docs/README.md`](./docs/README.md)                                                                         |
-| Architecture et dépendances          | [`docs/architecture/architecture-projet.md`](./docs/architecture/architecture-projet.md)                     |
-| API par domaine                      | [`docs/api/README.md`](./docs/api/README.md)                                                                 |
-| Conventions API                      | [`docs/api/conventions.md`](./docs/api/conventions.md)                                                       |
-| Enveloppe et codes d'erreur          | [`docs/errors/reference-erreurs.md`](./docs/errors/reference-erreurs.md)                                     |
-| Validation des données               | [`docs/validation/validation-donnees.md`](./docs/validation/validation-donnees.md)                           |
-| Emails et providers                  | [`docs/email/implementation-email-layered-backend.md`](./docs/email/implementation-email-layered-backend.md) |
-| Tests unitaires et intégration       | [`tests/README.md`](./tests/README.md)                                                                       |
-| Spécifications du MVP                | [`docs/specifications/README.md`](./docs/specifications/README.md)                                           |
-| Workflow et protocole de mise à jour | [`docs/internal/ai-update-protocol.md`](./docs/internal/ai-update-protocol.md)                               |
-| Historique des versions              | [`CHANGELOG.md`](./CHANGELOG.md)                                                                             |
+| Sujet                                | Document                                                                                                   |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Index général                        | [docs/README.md](./docs/README.md)                                                                         |
+| Architecture et dépendances          | [docs/architecture/architecture-projet.md](./docs/architecture/architecture-projet.md)                     |
+| API par domaine                      | [docs/api/README.md](./docs/api/README.md)                                                                 |
+| Conventions API                      | [docs/api/conventions.md](./docs/api/conventions.md)                                                       |
+| Enveloppe et codes d'erreur          | [docs/errors/reference-erreurs.md](./docs/errors/reference-erreurs.md)                                     |
+| Validation des données               | [docs/validation/validation-donnees.md](./docs/validation/validation-donnees.md)                           |
+| Emails et providers                  | [docs/email/implementation-email-layered-backend.md](./docs/email/implementation-email-layered-backend.md) |
+| Tests unitaires et intégration       | [tests/README.md](./tests/README.md)                                                                       |
+| Spécifications du MVP                | [docs/specifications/README.md](./docs/specifications/README.md)                                           |
+| Workflow et protocole de mise à jour | [docs/internal/ai-update-protocol.md](./docs/internal/ai-update-protocol.md)                               |
+| Historique des versions              | [CHANGELOG.md](./CHANGELOG.md)                                                                             |
 
 ## 🗺 État actuel
 
@@ -134,4 +134,4 @@ confirmation. Les règles complètes sont dans le
 
 ## 📄 Licence
 
-Projet distribué sous licence **MIT**. Voir le fichier [`LICENSE`](./LICENSE).
+Projet distribué sous licence **MIT**. Voir le fichier [LICENSE](./LICENSE).
