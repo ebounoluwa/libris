@@ -23,8 +23,19 @@ const verifyEmail = (payload) =>
   request(app).post("/api/v1/auth/verify-email").send(payload);
 const resendOtp = (payload) =>
   request(app).post("/api/v1/auth/resend-otp").send(payload);
+const forgotPassword = (payload) =>
+  request(app).post("/api/v1/auth/forgot-password").send(payload);
+const verifyResetCode = (payload) =>
+  request(app).post("/api/v1/auth/verify-reset-code").send(payload);
+const resetPassword = (payload) =>
+  request(app).post("/api/v1/auth/reset-password").send(payload);
 
 const extractLastVerificationCode = () => {
+  const emailSent = fakeProvider.sent[fakeProvider.sent.length - 1];
+  return emailSent.html.match(/>(\d{6})<\/p>/)[1];
+};
+
+const extractLastResetCode = () => {
   const emailSent = fakeProvider.sent[fakeProvider.sent.length - 1];
   return emailSent.html.match(/>(\d{6})<\/p>/)[1];
 };
@@ -305,8 +316,9 @@ describe("API intégration (Neon dev)", () => {
         success: false,
         statusCode: 400,
         message: "Code de vérification invalide.",
-        data: null,
+        data: { requiresNewCode: false },
       });
+      expect(res.body).not.toHaveProperty("errorCode");
 
       const user = await prisma.user.findUnique({ where: { email } });
       const otp = await prisma.otpCode.findFirst({
@@ -350,6 +362,7 @@ describe("API intégration (Neon dev)", () => {
         success: false,
         statusCode: 400,
         message: "Code de vérification expiré.",
+        data: { requiresNewCode: true },
       });
 
       const user = await prisma.user.findUnique({ where: { email } });
@@ -376,6 +389,7 @@ describe("API intégration (Neon dev)", () => {
         success: false,
         statusCode: 429,
         message: "Nombre maximal de tentatives de vérification atteint.",
+        data: { requiresNewCode: true },
       });
     });
 
@@ -396,6 +410,7 @@ describe("API intégration (Neon dev)", () => {
         success: false,
         statusCode: 400,
         message: "Code de vérification invalide.",
+        data: { requiresNewCode: true },
       });
     });
 
@@ -797,6 +812,398 @@ describe("API intégration (Neon dev)", () => {
     });
   });
 
+  describe("POST /api/v1/auth/forgot-password, verify-reset-code et reset-password", () => {
+    const genericForgotMessage =
+      "Si un compte existe pour cette adresse, un email de réinitialisation a été envoyé.";
+
+    it("répond de façon générique pour un email inconnu sans envoyer d’email (200)", async () => {
+      // Act
+      const res = await forgotPassword({ email: uniqueEmail("unknown-reset") });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({
+        success: true,
+        statusCode: 200,
+        message: genericForgotMessage,
+        data: null,
+      });
+      expect(fakeProvider.sent).toHaveLength(0);
+    });
+
+    it("refuse un payload invalide sur les trois routes (400)", async () => {
+      // Act
+      const responses = [
+        await forgotPassword({ email: "pas-un-email" }),
+        await verifyResetCode({ email: "pas-un-email", code: "12" }),
+        await resetPassword({ resetToken: "", newPassword: "123" }),
+      ];
+
+      // Assert
+      for (const res of responses) {
+        expect(res.status).toBe(400);
+        expect(res.body).toMatchObject({ success: false, statusCode: 400 });
+      }
+    });
+
+    it("génère et envoie un code OTP PASSWORD_RESET pour un compte existant (200)", async () => {
+      // Arrange
+      const email = uniqueEmail("forgot-password");
+      const registered = await register({ email });
+      createdIds.push(registered.body.data.id);
+      await verifyEmail({ email, code: extractLastVerificationCode() });
+      fakeProvider.reset();
+
+      // Act
+      const res = await forgotPassword({ email });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({
+        success: true,
+        statusCode: 200,
+        message: genericForgotMessage,
+        data: null,
+      });
+      expect(fakeProvider.sent).toHaveLength(1);
+      expect(fakeProvider.sent[0].to).toBe(email);
+      expect(fakeProvider.sent[0].subject).toBe(
+        "Réinitialisation de votre mot de passe",
+      );
+
+      const code = extractLastResetCode();
+      const otps = await prisma.otpCode.findMany({
+        where: {
+          userId: registered.body.data.id,
+          purpose: OTP_PURPOSE.PASSWORD_RESET,
+        },
+      });
+      expect(otps).toHaveLength(1);
+      expect(otps[0]).toMatchObject({ attempts: 0, consumedAt: null });
+      expect(otps[0].expiresAt.getTime()).toBeGreaterThan(Date.now());
+      expect(otps[0].codeHash).not.toBe(code);
+      await expect(argon2.verify(otps[0].codeHash, code)).resolves.toBe(true);
+    });
+
+    it("vérifie le code, émet un jeton opaque haché puis réinitialise le mot de passe et révoque les sessions", async () => {
+      // Arrange
+      const session = await establishSession({
+        email: uniqueEmail("reset-flow"),
+      });
+      fakeProvider.reset();
+      const forgot = await forgotPassword({ email: session.user.email });
+      expect(forgot.status).toBe(200);
+      const code = extractLastResetCode();
+
+      // Act — vérification du code OTP
+      const verification = await verifyResetCode({
+        email: session.user.email,
+        code,
+      });
+
+      // Assert — seul le reset token est exposé
+      expect(verification.status).toBe(200);
+      expect(verification.body).toMatchObject({
+        success: true,
+        statusCode: 200,
+        message: "Code de réinitialisation vérifié.",
+        data: { resetToken: expect.any(String) },
+      });
+      expect(Object.keys(verification.body.data)).toEqual(["resetToken"]);
+      expect(verification.body.data.resetToken).toMatch(/^[0-9a-f]{64}$/);
+      const resetToken = verification.body.data.resetToken;
+
+      const storedToken = await prisma.passwordResetToken.findUnique({
+        where: { tokenHash: utils.hashInSha(resetToken) },
+      });
+      expect(storedToken).toMatchObject({
+        userId: session.user.id,
+        tokenHash: utils.hashInSha(resetToken),
+        usedAt: null,
+      });
+      expect(storedToken.tokenHash).not.toBe(resetToken);
+      expect(storedToken.expiresAt.getTime()).toBeGreaterThan(Date.now());
+      expect(storedToken.expiresAt.getTime()).toBeLessThanOrEqual(
+        Date.now() + config.passwordReset.tokenTtlMinutes * 60 * 1000,
+      );
+
+      const resetOtp = await prisma.otpCode.findFirst({
+        where: {
+          userId: session.user.id,
+          purpose: OTP_PURPOSE.PASSWORD_RESET,
+        },
+      });
+      expect(resetOtp.consumedAt).not.toBeNull();
+
+      // Act — réinitialisation du mot de passe
+      const reset = await resetPassword({
+        resetToken,
+        newPassword: "Nouveau123!",
+      });
+
+      // Assert — cookie effacé et transaction appliquée
+      expect(reset.status).toBe(200);
+      expect(reset.body).toEqual({
+        success: true,
+        statusCode: 200,
+        message:
+          "Mot de passe réinitialisé avec succès. Veuillez vous reconnecter.",
+        data: null,
+      });
+      const clearedCookie = reset.headers["set-cookie"].find((cookie) =>
+        cookie.startsWith(`${config.jwt.refreshCookieName}=`),
+      );
+      expect(clearedCookie).toContain("Path=/api/v1/auth");
+      expect(clearedCookie).toMatch(/Expires=Thu, 01 Jan 1970/);
+
+      const user = await prisma.user.findUnique({
+        where: { id: session.user.id },
+      });
+      expect(user.tokenVersion).toBe(1);
+      const sessions = await prisma.userSession.findMany({
+        where: { userId: session.user.id },
+      });
+      expect(sessions.length).toBeGreaterThan(0);
+      expect(sessions.every((item) => item.revokedAt !== null)).toBe(true);
+
+      const consumedToken = await prisma.passwordResetToken.findUnique({
+        where: { tokenHash: utils.hashInSha(resetToken) },
+      });
+      expect(consumedToken.usedAt).not.toBeNull();
+
+      const oldAccess = await getMe(session.accessToken);
+      expect(oldAccess.status).toBe(401);
+      const oldLogin = await login({
+        email: session.user.email,
+        password: "Secret123!",
+      });
+      expect(oldLogin.status).toBe(401);
+      const newLogin = await login({
+        email: session.user.email,
+        password: "Nouveau123!",
+      });
+      expect(newLogin.status).toBe(200);
+
+      // Act — rejeu du même jeton
+      const replay = await resetPassword({
+        resetToken,
+        newPassword: "Autre123!",
+      });
+
+      // Assert — jeton à usage unique refusé sans errorCode global
+      expect(replay.status).toBe(400);
+      expect(replay.body).toMatchObject({
+        success: false,
+        statusCode: 400,
+        message: "Lien de réinitialisation invalide ou expiré.",
+        data: { requiresNewCode: true },
+      });
+      expect(replay.body).not.toHaveProperty("errorCode");
+    });
+
+    it("refuse la vérification d’un email inconnu avec INVALID_OTP (400)", async () => {
+      // Act
+      const res = await verifyResetCode({
+        email: uniqueEmail("unknown-reset-verify"),
+        code: "001234",
+      });
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(res.body).toMatchObject({
+        success: false,
+        statusCode: 400,
+        message: "Code de vérification invalide.",
+        data: { requiresNewCode: true },
+      });
+    });
+
+    it("refuse un code incorrect, incrémente les tentatives et n’émet aucun jeton (400)", async () => {
+      // Arrange
+      const email = uniqueEmail("reset-wrong-code");
+      const registered = await register({ email });
+      createdIds.push(registered.body.data.id);
+      await verifyEmail({ email, code: extractLastVerificationCode() });
+      fakeProvider.reset();
+      await forgotPassword({ email });
+      const code = extractLastResetCode();
+      const wrongCode = code === "000000" ? "111111" : "000000";
+
+      // Act
+      const res = await verifyResetCode({ email, code: wrongCode });
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(res.body).toMatchObject({
+        success: false,
+        statusCode: 400,
+        message: "Code de vérification invalide.",
+        data: { requiresNewCode: false },
+      });
+
+      const otp = await prisma.otpCode.findFirst({
+        where: {
+          userId: registered.body.data.id,
+          purpose: OTP_PURPOSE.PASSWORD_RESET,
+        },
+      });
+      expect(otp).toMatchObject({ attempts: 1, consumedAt: null });
+      const tokens = await prisma.passwordResetToken.count({
+        where: { userId: registered.body.data.id },
+      });
+      expect(tokens).toBe(0);
+    });
+
+    it("refuse un code expiré avec requiresNewCode (400)", async () => {
+      // Arrange
+      const email = uniqueEmail("reset-expired-code");
+      const registered = await register({ email });
+      createdIds.push(registered.body.data.id);
+      await verifyEmail({ email, code: extractLastVerificationCode() });
+      fakeProvider.reset();
+      await forgotPassword({ email });
+      const code = extractLastResetCode();
+      await prisma.otpCode.updateMany({
+        where: {
+          userId: registered.body.data.id,
+          purpose: OTP_PURPOSE.PASSWORD_RESET,
+        },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      });
+
+      // Act
+      const res = await verifyResetCode({ email, code });
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(res.body).toMatchObject({
+        success: false,
+        statusCode: 400,
+        message: "Code de vérification expiré.",
+        data: { requiresNewCode: true },
+      });
+      const tokens = await prisma.passwordResetToken.count({
+        where: { userId: registered.body.data.id },
+      });
+      expect(tokens).toBe(0);
+    });
+
+    it("refuse après le nombre maximal de tentatives avec requiresNewCode (429)", async () => {
+      // Arrange
+      const email = uniqueEmail("reset-max-attempts");
+      const registered = await register({ email });
+      createdIds.push(registered.body.data.id);
+      await verifyEmail({ email, code: extractLastVerificationCode() });
+      fakeProvider.reset();
+      await forgotPassword({ email });
+      const code = extractLastResetCode();
+      const wrongCode = code === "000000" ? "111111" : "000000";
+      await prisma.otpCode.updateMany({
+        where: {
+          userId: registered.body.data.id,
+          purpose: OTP_PURPOSE.PASSWORD_RESET,
+        },
+        data: { attempts: config.otp.maxAttempts - 1 },
+      });
+
+      // Act
+      const res = await verifyResetCode({ email, code: wrongCode });
+
+      // Assert
+      expect(res.status).toBe(429);
+      expect(res.body).toMatchObject({
+        success: false,
+        statusCode: 429,
+        message: "Nombre maximal de tentatives de vérification atteint.",
+        data: { requiresNewCode: true },
+      });
+    });
+
+    it("invalide l’ancien jeton de réinitialisation lors d’une nouvelle demande", async () => {
+      // Arrange
+      const email = uniqueEmail("reset-invalidate");
+      const registered = await register({ email });
+      createdIds.push(registered.body.data.id);
+      await verifyEmail({ email, code: extractLastVerificationCode() });
+      fakeProvider.reset();
+      await forgotPassword({ email });
+      const firstVerification = await verifyResetCode({
+        email,
+        code: extractLastResetCode(),
+      });
+      const firstToken = firstVerification.body.data.resetToken;
+      const firstHash = utils.hashInSha(firstToken);
+
+      // Act
+      const secondForgot = await forgotPassword({ email });
+
+      // Assert
+      expect(secondForgot.status).toBe(200);
+      const oldToken = await prisma.passwordResetToken.findUnique({
+        where: { tokenHash: firstHash },
+      });
+      expect(oldToken.usedAt).not.toBeNull();
+
+      const oldReset = await resetPassword({
+        resetToken: firstToken,
+        newPassword: "Nouveau123!",
+      });
+      expect(oldReset.status).toBe(400);
+      expect(oldReset.body).toMatchObject({
+        data: { requiresNewCode: true },
+      });
+
+      const activeOtps = await prisma.otpCode.findMany({
+        where: {
+          userId: registered.body.data.id,
+          purpose: OTP_PURPOSE.PASSWORD_RESET,
+          consumedAt: null,
+        },
+      });
+      expect(activeOtps).toHaveLength(1);
+    });
+
+    it("refuse un jeton de réinitialisation expiré sans modifier le mot de passe (400)", async () => {
+      // Arrange
+      const email = uniqueEmail("reset-expired-token");
+      const registered = await register({ email });
+      createdIds.push(registered.body.data.id);
+      await verifyEmail({ email, code: extractLastVerificationCode() });
+      fakeProvider.reset();
+      await forgotPassword({ email });
+      const verification = await verifyResetCode({
+        email,
+        code: extractLastResetCode(),
+      });
+      const resetToken = verification.body.data.resetToken;
+      await prisma.passwordResetToken.update({
+        where: { tokenHash: utils.hashInSha(resetToken) },
+        data: { expiresAt: new Date(Date.now() - 1000) },
+      });
+
+      // Act
+      const res = await resetPassword({
+        resetToken,
+        newPassword: "Nouveau123!",
+      });
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(res.body).toMatchObject({
+        success: false,
+        statusCode: 400,
+        message: "Lien de réinitialisation invalide ou expiré.",
+        data: { requiresNewCode: true },
+      });
+      const oldLogin = await login({ email, password: "Secret123!" });
+      expect(oldLogin.status).toBe(200);
+      const user = await prisma.user.findUnique({
+        where: { id: registered.body.data.id },
+      });
+      expect(user.tokenVersion).toBe(0);
+    });
+  });
+
   describe("GET /api/v1/auth/me", () => {
     it("renvoie l’utilisateur public avec un access token valide (200)", async () => {
       // Arrange
@@ -1065,6 +1472,18 @@ describe("API intégration (Neon dev)", () => {
           status: 400,
         },
         { res: await resendOtp({ email: "pas-un-email" }), status: 400 },
+        { res: await forgotPassword({ email: "pas-un-email" }), status: 400 },
+        {
+          res: await verifyResetCode({ email: "pas-un-email", code: "12" }),
+          status: 400,
+        },
+        {
+          res: await resetPassword({
+            resetToken: "",
+            newPassword: "123",
+          }),
+          status: 400,
+        },
         {
           res: await login({ email: "pas-un-email", password: "" }),
           status: 400,
