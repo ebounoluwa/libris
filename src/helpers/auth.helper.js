@@ -45,9 +45,9 @@ exports.preparePasswordChange = async ({
 };
 
 /**
- * Génère, hache et persiste un code de vérification email pour l'utilisateur.
+ * Génère, hache et persiste un code OTP pour l'utilisateur et l'objectif donnés.
  */
-exports.createEmailVerificationCode = async ({ user }) => {
+const createOtpCode = async ({ user, purpose }) => {
   // Le code en clair reste en mémoire ; seul son hash est stocké en base.
   const code = utils.generateOtpCode(config.otp.codeLength);
   const codeHash = await utils.hashOtpCode(code);
@@ -56,7 +56,7 @@ exports.createEmailVerificationCode = async ({ user }) => {
   const payload = builders.buildOtpCodeCreatePayload({
     userId: user.id,
     codeHash,
-    purpose: OTP_PURPOSE.EMAIL_VERIFICATION,
+    purpose,
     expiresAt,
   });
 
@@ -66,6 +66,110 @@ exports.createEmailVerificationCode = async ({ user }) => {
     code,
     expiresInMinutes: config.otp.ttlMinutes,
   };
+};
+
+/**
+ * Génère, hache et persiste un code de vérification email pour l'utilisateur.
+ */
+exports.createEmailVerificationCode = ({ user }) =>
+  createOtpCode({ user, purpose: OTP_PURPOSE.EMAIL_VERIFICATION });
+
+/**
+ * Génère, hache et persiste un code de réinitialisation du mot de passe.
+ */
+exports.createPasswordResetCode = ({ user }) =>
+  createOtpCode({ user, purpose: OTP_PURPOSE.PASSWORD_RESET });
+
+/**
+ * Prépare une demande de mot de passe oublié : invalide les anciens codes et jetons,
+ * puis génère un nouveau code OTP si l'utilisateur existe. Renvoie null sinon.
+ */
+exports.preparePasswordResetRequest = async ({ email }) => {
+  const user = await repositories.findUserByEmail(
+    email,
+    views.USER_PUBLIC_VIEW,
+  );
+
+  if (!user) {
+    return null;
+  }
+
+  const now = new Date();
+  await repositories.invalidateOtpCodes(
+    user.id,
+    OTP_PURPOSE.PASSWORD_RESET,
+    now,
+  );
+  await repositories.invalidatePasswordResetTokens(user.id, now);
+
+  const resetCode = await exports.createPasswordResetCode({ user });
+
+  return { user, ...resetCode };
+};
+
+/**
+ * Valide le code OTP de réinitialisation et prépare le jeton opaque à usage unique.
+ */
+exports.preparePasswordResetVerification = async ({ email, code }) => {
+  const now = new Date();
+  const user = await repositories.findUserByEmail(
+    email,
+    views.USER_PUBLIC_VIEW,
+  );
+  rules.ensurePasswordResetUserExists(user);
+
+  const otpCode = await repositories.findLatestActiveOtpCode(
+    user.id,
+    OTP_PURPOSE.PASSWORD_RESET,
+  );
+
+  rules.ensureOtpUsable(otpCode, config.otp.maxAttempts);
+  rules.ensureOtpNotExpired(otpCode, now);
+
+  const isCodeValid = await utils.verifyOtpCode(code, otpCode.codeHash);
+
+  if (!isCodeValid) {
+    const attempts = await repositories.incrementOtpAttempts(otpCode.id);
+    rules.ensureOtpAttemptsRemaining(attempts, config.otp.maxAttempts);
+    rules.ensureOtpCodeMatches(isCodeValid);
+  }
+
+  const resetToken = utils.generateResetToken();
+  const tokenHash = utils.hashInSha(resetToken);
+  const expiresAt = utils.addMinutes(now, config.passwordReset.tokenTtlMinutes);
+  const token = builders.buildPasswordResetTokenPayload({
+    userId: user.id,
+    tokenHash,
+    expiresAt,
+  });
+
+  return {
+    otpCodeId: otpCode.id,
+    consumedAt: now,
+    token,
+    resetToken,
+  };
+};
+
+/**
+ * Vérifie un jeton de réinitialisation, hache le nouveau mot de passe et assemble le
+ * payload de réinitialisation.
+ */
+exports.preparePasswordReset = async ({ resetToken, newPassword }) => {
+  const now = new Date();
+  const tokenHash = utils.hashInSha(resetToken);
+  const token = await repositories.findPasswordResetTokenByHash(tokenHash);
+
+  rules.ensurePasswordResetTokenUsable(token, now);
+
+  const passwordHash = await utils.hashPassword(newPassword);
+
+  return builders.buildPasswordResetPayload({
+    tokenId: token.id,
+    userId: token.userId,
+    passwordHash,
+    revokedAt: now,
+  });
 };
 
 /**

@@ -327,3 +327,104 @@ describe("controllers/auth.controller", () => {
     expect(res.clearCookie).not.toHaveBeenCalled();
   });
 });
+
+describe("controllers/auth.controller — mot de passe oublié", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("répond 200 avec un message générique et data null", async () => {
+    // Arrange
+    const forgotPassword = jest
+      .spyOn(services, "forgotPassword")
+      .mockResolvedValue(undefined);
+    const req = { body: { email: "alice@example.com" } };
+    const res = buildRes();
+
+    // Act
+    await controllers.forgotPassword(req, res);
+
+    // Assert
+    expect(forgotPassword).toHaveBeenCalledWith(req.body);
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      statusCode: 200,
+      message:
+        "Si un compte existe pour cette adresse, un email de réinitialisation a été envoyé.",
+      data: null,
+    });
+  });
+
+  it("renvoie uniquement le reset token après vérification du code", async () => {
+    // Arrange
+    const verifyResetCode = jest
+      .spyOn(services, "verifyResetCode")
+      .mockResolvedValue({ resetToken: "reset-token" });
+    const req = {
+      body: { email: "alice@example.com", code: "001234" },
+    };
+    const res = buildRes();
+
+    // Act
+    await controllers.verifyResetCode(req, res);
+
+    // Assert
+    expect(verifyResetCode).toHaveBeenCalledWith(req.body);
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      statusCode: 200,
+      message: "Code de réinitialisation vérifié.",
+      data: { resetToken: "reset-token" },
+    });
+    expect(res.json.mock.calls[0][0].data).not.toHaveProperty("expiresAt");
+    expect(res.json.mock.calls[0][0].data).not.toHaveProperty(
+      "expiresInMinutes",
+    );
+  });
+
+  it("réinitialise le mot de passe, efface le cookie refresh et répond 200 avec data null", async () => {
+    // Arrange
+    const resetPassword = jest
+      .spyOn(services, "resetPassword")
+      .mockResolvedValue(undefined);
+    const req = {
+      body: { resetToken: "reset-token", newPassword: "Nouveau123!" },
+    };
+    const res = buildRes();
+
+    // Act
+    await controllers.resetPassword(req, res);
+
+    // Assert
+    expect(resetPassword).toHaveBeenCalledWith(req.body);
+    expect(res.clearCookie).toHaveBeenCalledWith(
+      config.jwt.refreshCookieName,
+      expect.objectContaining({ httpOnly: true, path: "/api/v1/auth" }),
+    );
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      statusCode: 200,
+      message:
+        "Mot de passe réinitialisé avec succès. Veuillez vous reconnecter.",
+      data: null,
+    });
+  });
+
+  it("propage le rejet de la réinitialisation sans effacer le cookie (Express 5)", async () => {
+    // Arrange
+    const error = new Error("invalid token");
+    jest.spyOn(services, "resetPassword").mockRejectedValue(error);
+    const req = { body: {} };
+    const res = buildRes();
+
+    // Act
+    const promise = controllers.resetPassword(req, res);
+
+    // Assert
+    await expect(promise).rejects.toBe(error);
+    expect(res.clearCookie).not.toHaveBeenCalled();
+  });
+});

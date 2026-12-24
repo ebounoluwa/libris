@@ -766,3 +766,311 @@ describe("helpers/auth.helper — déconnexion", () => {
     });
   });
 });
+
+describe("helpers/auth.helper — mot de passe oublié", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it("invalide les anciens codes et jetons puis génère un code de réinitialisation", async () => {
+    // Arrange
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-24T12:00:00.000Z"));
+    const user = { id: "user-1", email: "alice@example.com" };
+    const payload = {
+      userId: user.id,
+      codeHash: "otp-hash",
+      purpose: OTP_PURPOSE.PASSWORD_RESET,
+      expiresAt: new Date("2026-12-24T12:10:00.000Z"),
+    };
+    const find = jest
+      .spyOn(repositories, "findUserByEmail")
+      .mockResolvedValue(user);
+    const invalidateOtp = jest
+      .spyOn(repositories, "invalidateOtpCodes")
+      .mockResolvedValue({ count: 1 });
+    const invalidateTokens = jest
+      .spyOn(repositories, "invalidatePasswordResetTokens")
+      .mockResolvedValue({ count: 1 });
+    jest.spyOn(utils, "generateOtpCode").mockReturnValue("654321");
+    jest.spyOn(utils, "hashOtpCode").mockResolvedValue("otp-hash");
+    jest.spyOn(builders, "buildOtpCodeCreatePayload").mockReturnValue(payload);
+    const createOtp = jest
+      .spyOn(repositories, "createOtpCode")
+      .mockResolvedValue({ id: "otp-1" });
+
+    // Act
+    const result = await helpers.preparePasswordResetRequest({
+      email: user.email,
+    });
+
+    // Assert
+    expect(find).toHaveBeenCalledWith(user.email, views.USER_PUBLIC_VIEW);
+    expect(invalidateOtp).toHaveBeenCalledWith(
+      user.id,
+      OTP_PURPOSE.PASSWORD_RESET,
+      new Date("2026-12-24T12:00:00.000Z"),
+    );
+    expect(invalidateTokens).toHaveBeenCalledWith(
+      user.id,
+      new Date("2026-12-24T12:00:00.000Z"),
+    );
+    expect(createOtp).toHaveBeenCalledWith(payload);
+    expect(invalidateOtp.mock.invocationCallOrder[0]).toBeLessThan(
+      invalidateTokens.mock.invocationCallOrder[0],
+    );
+    expect(invalidateTokens.mock.invocationCallOrder[0]).toBeLessThan(
+      createOtp.mock.invocationCallOrder[0],
+    );
+    expect(result).toEqual({
+      user,
+      code: "654321",
+      expiresInMinutes: config.otp.ttlMinutes,
+    });
+  });
+
+  it("renvoie null sans invalider ni créer de code pour un email inconnu", async () => {
+    // Arrange
+    jest.spyOn(repositories, "findUserByEmail").mockResolvedValue(null);
+    const invalidateOtp = jest.spyOn(repositories, "invalidateOtpCodes");
+    const invalidateTokens = jest.spyOn(
+      repositories,
+      "invalidatePasswordResetTokens",
+    );
+    const createCode = jest.spyOn(helpers, "createPasswordResetCode");
+
+    // Act
+    const result = await helpers.preparePasswordResetRequest({
+      email: "unknown@example.com",
+    });
+
+    // Assert
+    expect(result).toBeNull();
+    expect(invalidateOtp).not.toHaveBeenCalled();
+    expect(invalidateTokens).not.toHaveBeenCalled();
+    expect(createCode).not.toHaveBeenCalled();
+  });
+
+  it("génère, hache et persiste un code de réinitialisation", async () => {
+    // Arrange
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-24T12:00:00.000Z"));
+    const user = { id: "user-1" };
+    const expiresAt = new Date("2026-12-24T12:10:00.000Z");
+    const payload = {
+      userId: "user-1",
+      codeHash: "otp-hash",
+      purpose: OTP_PURPOSE.PASSWORD_RESET,
+      expiresAt,
+    };
+    const generate = jest
+      .spyOn(utils, "generateOtpCode")
+      .mockReturnValue("654321");
+    const hash = jest.spyOn(utils, "hashOtpCode").mockResolvedValue("otp-hash");
+    const build = jest
+      .spyOn(builders, "buildOtpCodeCreatePayload")
+      .mockReturnValue(payload);
+    const create = jest
+      .spyOn(repositories, "createOtpCode")
+      .mockResolvedValue({ id: "otp-1" });
+
+    // Act
+    const result = await helpers.createPasswordResetCode({ user });
+
+    // Assert
+    expect(generate).toHaveBeenCalledWith(config.otp.codeLength);
+    expect(hash).toHaveBeenCalledWith("654321");
+    expect(build).toHaveBeenCalledWith(payload);
+    expect(create).toHaveBeenCalledWith(payload);
+    expect(result).toEqual({
+      code: "654321",
+      expiresInMinutes: config.otp.ttlMinutes,
+    });
+  });
+
+  it("valide le code de réinitialisation et prépare le jeton opaque à usage unique", async () => {
+    // Arrange
+    const now = new Date("2026-12-24T12:00:00.000Z");
+    const expiresAt = new Date("2026-12-24T12:10:00.000Z");
+    jest.useFakeTimers().setSystemTime(now);
+    const user = { id: "user-1", email: "alice@example.com" };
+    const otpCode = {
+      id: "otp-1",
+      codeHash: "otp-hash",
+      attempts: 0,
+      consumedAt: null,
+      expiresAt: new Date("2026-12-24T12:10:00.000Z"),
+    };
+    const token = {
+      userId: user.id,
+      tokenHash: "token-hash",
+      expiresAt,
+    };
+    jest.spyOn(repositories, "findUserByEmail").mockResolvedValue(user);
+    const findOtp = jest
+      .spyOn(repositories, "findLatestActiveOtpCode")
+      .mockResolvedValue(otpCode);
+    const verify = jest.spyOn(utils, "verifyOtpCode").mockResolvedValue(true);
+    const increment = jest.spyOn(repositories, "incrementOtpAttempts");
+    const generate = jest
+      .spyOn(utils, "generateResetToken")
+      .mockReturnValue("reset-token");
+    const hash = jest.spyOn(utils, "hashInSha").mockReturnValue("token-hash");
+    const build = jest
+      .spyOn(builders, "buildPasswordResetTokenPayload")
+      .mockReturnValue(token);
+
+    // Act
+    const result = await helpers.preparePasswordResetVerification({
+      email: user.email,
+      code: "654321",
+    });
+
+    // Assert
+    expect(findOtp).toHaveBeenCalledWith(user.id, OTP_PURPOSE.PASSWORD_RESET);
+    expect(verify).toHaveBeenCalledWith("654321", "otp-hash");
+    expect(increment).not.toHaveBeenCalled();
+    expect(generate).toHaveBeenCalledWith();
+    expect(hash).toHaveBeenCalledWith("reset-token");
+    expect(build).toHaveBeenCalledWith({
+      userId: user.id,
+      tokenHash: "token-hash",
+      expiresAt,
+    });
+    expect(result).toEqual({
+      otpCodeId: "otp-1",
+      consumedAt: now,
+      token,
+      resetToken: "reset-token",
+    });
+  });
+
+  it("refuse un email inconnu avec INVALID_OTP et requiresNewCode", async () => {
+    // Arrange
+    jest.spyOn(repositories, "findUserByEmail").mockResolvedValue(null);
+    const findOtp = jest
+      .spyOn(repositories, "findLatestActiveOtpCode")
+      .mockResolvedValue(null);
+
+    // Act
+    const promise = helpers.preparePasswordResetVerification({
+      email: "unknown@example.com",
+      code: "654321",
+    });
+
+    // Assert
+    await expect(promise).rejects.toMatchObject({
+      statusCode: 400,
+      errorCode: errors.ERROR_CODES.INVALID_OTP,
+      data: { requiresNewCode: true },
+    });
+    expect(findOtp).not.toHaveBeenCalled();
+  });
+
+  it("incrémente les tentatives et refuse un mauvais code avec requiresNewCode false", async () => {
+    // Arrange
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-24T12:00:00.000Z"));
+    jest
+      .spyOn(repositories, "findUserByEmail")
+      .mockResolvedValue({ id: "user-1" });
+    jest.spyOn(repositories, "findLatestActiveOtpCode").mockResolvedValue({
+      id: "otp-1",
+      codeHash: "otp-hash",
+      attempts: 0,
+      consumedAt: null,
+      expiresAt: new Date("2026-12-24T12:10:00.000Z"),
+    });
+    jest.spyOn(utils, "verifyOtpCode").mockResolvedValue(false);
+    const increment = jest
+      .spyOn(repositories, "incrementOtpAttempts")
+      .mockResolvedValue(1);
+    const generate = jest.spyOn(utils, "generateResetToken");
+
+    // Act
+    const promise = helpers.preparePasswordResetVerification({
+      email: "alice@example.com",
+      code: "999999",
+    });
+
+    // Assert
+    await expect(promise).rejects.toMatchObject({
+      statusCode: 400,
+      errorCode: errors.ERROR_CODES.INVALID_OTP,
+      data: { requiresNewCode: false },
+    });
+    expect(increment).toHaveBeenCalledWith("otp-1");
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it("vérifie le jeton de réinitialisation puis prépare le changement de mot de passe", async () => {
+    // Arrange
+    const now = new Date("2026-12-24T12:00:00.000Z");
+    jest.useFakeTimers().setSystemTime(now);
+    const token = {
+      id: "token-1",
+      userId: "user-1",
+      expiresAt: new Date("2026-12-24T12:10:00.000Z"),
+      usedAt: null,
+    };
+    const payload = {
+      tokenId: "token-1",
+      userId: "user-1",
+      passwordHash: "new-hash",
+      revokedAt: now,
+    };
+    const hash = jest.spyOn(utils, "hashInSha").mockReturnValue("token-hash");
+    const find = jest
+      .spyOn(repositories, "findPasswordResetTokenByHash")
+      .mockResolvedValue(token);
+    const hashPassword = jest
+      .spyOn(utils, "hashPassword")
+      .mockResolvedValue("new-hash");
+    const build = jest
+      .spyOn(builders, "buildPasswordResetPayload")
+      .mockReturnValue(payload);
+
+    // Act
+    const result = await helpers.preparePasswordReset({
+      resetToken: "reset-token",
+      newPassword: "Nouveau123!",
+    });
+
+    // Assert
+    expect(hash).toHaveBeenCalledWith("reset-token");
+    expect(find).toHaveBeenCalledWith("token-hash");
+    expect(hashPassword).toHaveBeenCalledWith("Nouveau123!");
+    expect(build).toHaveBeenCalledWith({
+      tokenId: "token-1",
+      userId: "user-1",
+      passwordHash: "new-hash",
+      revokedAt: now,
+    });
+    expect(result).toBe(payload);
+  });
+
+  it("refuse un jeton expiré sans hacher le nouveau mot de passe", async () => {
+    // Arrange
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-24T12:00:00.000Z"));
+    jest.spyOn(utils, "hashInSha").mockReturnValue("token-hash");
+    jest.spyOn(repositories, "findPasswordResetTokenByHash").mockResolvedValue({
+      id: "token-1",
+      userId: "user-1",
+      expiresAt: new Date("2026-12-24T11:59:59.000Z"),
+      usedAt: null,
+    });
+    const hashPassword = jest.spyOn(utils, "hashPassword");
+
+    // Act
+    const promise = helpers.preparePasswordReset({
+      resetToken: "reset-token",
+      newPassword: "Nouveau123!",
+    });
+
+    // Assert
+    await expect(promise).rejects.toMatchObject({
+      statusCode: 400,
+      errorCode: errors.ERROR_CODES.INVALID_PASSWORD_RESET_TOKEN,
+      data: { requiresNewCode: true },
+    });
+    expect(hashPassword).not.toHaveBeenCalled();
+  });
+});

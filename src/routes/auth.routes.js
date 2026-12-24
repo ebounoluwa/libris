@@ -60,6 +60,30 @@ router.post(
   controllers.changePassword,
 );
 
+/** Déclare POST /auth/forgot-password (demande générique de réinitialisation). */
+router.post(
+  "/forgot-password",
+  middlewares.authOtpRateLimiter,
+  middlewares.validate(validators.authForgotPasswordSchema),
+  controllers.forgotPassword,
+);
+
+/** Déclare POST /auth/verify-reset-code (vérification OTP puis émission du reset token). */
+router.post(
+  "/verify-reset-code",
+  middlewares.authOtpRateLimiter,
+  middlewares.validate(validators.authVerifyResetCodeSchema),
+  controllers.verifyResetCode,
+);
+
+/** Déclare POST /auth/reset-password (réinitialisation via un reset token vérifié). */
+router.post(
+  "/reset-password",
+  middlewares.authOtpRateLimiter,
+  middlewares.validate(validators.authResetPasswordSchema),
+  controllers.resetPassword,
+);
+
 /** Déclare POST /auth/refresh (cookie refresh) et le branche sur le contrôleur auth. */
 router.post("/refresh", middlewares.authOtpRateLimiter, controllers.refresh);
 

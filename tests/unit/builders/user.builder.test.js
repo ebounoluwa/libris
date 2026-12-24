@@ -55,4 +55,50 @@ describe("builders/user.builder", () => {
     });
     expect(payload).not.toHaveProperty("extra");
   });
+
+  it("assemble le payload de création d’un jeton de réinitialisation", () => {
+    // Arrange
+    const expiresAt = new Date("2026-12-24T12:10:00.000Z");
+    const input = {
+      userId: "user-1",
+      tokenHash: "token-hash",
+      expiresAt,
+      extra: "ignoré",
+    };
+
+    // Act
+    const payload = builders.buildPasswordResetTokenPayload(input);
+
+    // Assert
+    expect(payload).toEqual({
+      userId: "user-1",
+      tokenHash: "token-hash",
+      expiresAt,
+    });
+    expect(payload).not.toHaveProperty("extra");
+  });
+
+  it("assemble le payload de réinitialisation du mot de passe", () => {
+    // Arrange
+    const revokedAt = new Date("2026-12-24T12:00:00.000Z");
+    const input = {
+      tokenId: "token-1",
+      userId: "user-1",
+      passwordHash: "new-hash",
+      revokedAt,
+      extra: "ignoré",
+    };
+
+    // Act
+    const payload = builders.buildPasswordResetPayload(input);
+
+    // Assert
+    expect(payload).toEqual({
+      tokenId: "token-1",
+      userId: "user-1",
+      passwordHash: "new-hash",
+      revokedAt,
+    });
+    expect(payload).not.toHaveProperty("extra");
+  });
 });

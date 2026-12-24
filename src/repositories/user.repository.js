@@ -47,6 +47,54 @@ exports.updateUserPasswordAndRevokeSessions = (
   });
 
 /**
+ * Réinitialise le mot de passe à partir d'un jeton : consomme le jeton, met à jour le
+ * mot de passe, incrémente la version des jetons et révoque toutes les sessions dans
+ * une transaction. Renvoie null si le jeton a déjà été consommé.
+ */
+exports.resetUserPasswordWithToken = (
+  { tokenId, userId, passwordHash, revokedAt },
+  views,
+) =>
+  prisma.$transaction(async (transaction) => {
+    const consumed = await transaction.passwordResetToken.updateMany({
+      where: {
+        id: tokenId,
+        userId,
+        usedAt: null,
+        expiresAt: { gt: revokedAt },
+      },
+      data: { usedAt: revokedAt },
+    });
+
+    if (consumed.count !== 1) {
+      return null;
+    }
+
+    const user = await transaction.user.update({
+      where: { id: userId },
+      data: {
+        passwordHash,
+        tokenVersion: {
+          increment: 1,
+        },
+      },
+      select: views,
+    });
+
+    await transaction.userSession.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt },
+    });
+
+    await transaction.passwordResetToken.updateMany({
+      where: { userId, usedAt: null, id: { not: tokenId } },
+      data: { usedAt: revokedAt },
+    });
+
+    return user;
+  });
+
+/**
  * Incrémente la version des jetons d'un utilisateur pour révoquer ses sessions.
  */
 exports.incrementTokenVersion = async (id) => {

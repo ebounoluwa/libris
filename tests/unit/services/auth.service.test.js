@@ -446,3 +446,171 @@ describe("services/auth.service", () => {
     expect(update).not.toHaveBeenCalled();
   });
 });
+
+describe("services/auth.service — mot de passe oublié", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("orchestre la préparation de la demande puis la notification", async () => {
+    // Arrange
+    const data = { email: "alice@example.com" };
+    const resetRequest = {
+      user: buildUser({ email: data.email }),
+      code: "654321",
+      expiresInMinutes: 10,
+    };
+    const prepare = jest
+      .spyOn(helpers, "preparePasswordResetRequest")
+      .mockResolvedValue(resetRequest);
+    const notify = jest
+      .spyOn(notifications, "notifyPasswordResetCode")
+      .mockResolvedValue(true);
+
+    // Act
+    const result = await services.forgotPassword(data);
+
+    // Assert
+    expect(prepare).toHaveBeenCalledWith(data);
+    expect(notify).toHaveBeenCalledWith(resetRequest);
+    expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(
+      notify.mock.invocationCallOrder[0],
+    );
+    expect(result).toBeUndefined();
+  });
+
+  it("notifie sans générer de code pour un email inconnu", async () => {
+    // Arrange
+    const data = { email: "unknown@example.com" };
+    jest.spyOn(helpers, "preparePasswordResetRequest").mockResolvedValue(null);
+    const notify = jest
+      .spyOn(notifications, "notifyPasswordResetCode")
+      .mockResolvedValue(false);
+
+    // Act
+    await services.forgotPassword(data);
+
+    // Assert
+    expect(notify).toHaveBeenCalledWith(null);
+  });
+
+  it("vérifie le code puis consomme l’OTP et crée le jeton opaque", async () => {
+    // Arrange
+    const data = { email: "alice@example.com", code: "654321" };
+    const payload = {
+      otpCodeId: "otp-1",
+      consumedAt: new Date("2026-12-24T12:00:00.000Z"),
+      token: {
+        userId: "user-1",
+        tokenHash: "token-hash",
+        expiresAt: new Date("2026-12-24T12:10:00.000Z"),
+      },
+      resetToken: "reset-token",
+    };
+    const prepare = jest
+      .spyOn(helpers, "preparePasswordResetVerification")
+      .mockResolvedValue(payload);
+    const consume = jest
+      .spyOn(repositories, "consumeOtpAndCreatePasswordResetToken")
+      .mockResolvedValue({ id: "token-1" });
+
+    // Act
+    const result = await services.verifyResetCode(data);
+
+    // Assert
+    expect(prepare).toHaveBeenCalledWith(data);
+    expect(consume).toHaveBeenCalledWith(payload);
+    expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(
+      consume.mock.invocationCallOrder[0],
+    );
+    expect(result).toEqual({ resetToken: "reset-token" });
+    expect(result).not.toHaveProperty("expiresAt");
+    expect(result).not.toHaveProperty("expiresInMinutes");
+  });
+
+  it("propage l’erreur de vérification sans consommer l’OTP", async () => {
+    // Arrange
+    const error = errors.invalidOtpError();
+    jest
+      .spyOn(helpers, "preparePasswordResetVerification")
+      .mockRejectedValue(error);
+    const consume = jest.spyOn(
+      repositories,
+      "consumeOtpAndCreatePasswordResetToken",
+    );
+
+    // Act
+    const promise = services.verifyResetCode({
+      email: "alice@example.com",
+      code: "999999",
+    });
+
+    // Assert
+    await expect(promise).rejects.toBe(error);
+    expect(consume).not.toHaveBeenCalled();
+  });
+
+  it("réinitialise le mot de passe à partir du jeton et vérifie la transaction", async () => {
+    // Arrange
+    const data = {
+      resetToken: "reset-token",
+      newPassword: "Nouveau123!",
+    };
+    const payload = {
+      tokenId: "token-1",
+      userId: "user-1",
+      passwordHash: "new-hash",
+      revokedAt: new Date("2026-12-24T12:00:00.000Z"),
+    };
+    const user = buildUser();
+    const prepare = jest
+      .spyOn(helpers, "preparePasswordReset")
+      .mockResolvedValue(payload);
+    const reset = jest
+      .spyOn(repositories, "resetUserPasswordWithToken")
+      .mockResolvedValue(user);
+    const completed = jest.spyOn(rules, "ensurePasswordResetCompleted");
+
+    // Act
+    const result = await services.resetPassword(data);
+
+    // Assert
+    expect(prepare).toHaveBeenCalledWith(data);
+    expect(reset).toHaveBeenCalledWith(payload, views.USER_PUBLIC_VIEW);
+    expect(completed).toHaveBeenCalledWith(user);
+    expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(
+      reset.mock.invocationCallOrder[0],
+    );
+    expect(reset.mock.invocationCallOrder[0]).toBeLessThan(
+      completed.mock.invocationCallOrder[0],
+    );
+    expect(result).toBeUndefined();
+  });
+
+  it("échoue avec INVALID_PASSWORD_RESET_TOKEN si le jeton n’a pas pu être consommé", async () => {
+    // Arrange
+    const payload = {
+      tokenId: "token-1",
+      userId: "user-1",
+      passwordHash: "new-hash",
+      revokedAt: new Date("2026-12-24T12:00:00.000Z"),
+    };
+    jest.spyOn(helpers, "preparePasswordReset").mockResolvedValue(payload);
+    jest
+      .spyOn(repositories, "resetUserPasswordWithToken")
+      .mockResolvedValue(null);
+
+    // Act
+    const promise = services.resetPassword({
+      resetToken: "reset-token",
+      newPassword: "Nouveau123!",
+    });
+
+    // Assert
+    await expect(promise).rejects.toMatchObject({
+      statusCode: 400,
+      errorCode: errors.ERROR_CODES.INVALID_PASSWORD_RESET_TOKEN,
+      data: { requiresNewCode: true },
+    });
+  });
+});
