@@ -7,7 +7,11 @@ const role = require("./role.constant");
 const memberStatus = require("./memberStatus.constant");
 const loanStatus = require("./loanStatus.constant");
 const otpPurpose = require("./otpPurpose.constant");
-const validationMessages = require("./validationMessages.constant");
+const commonMessages = require("./commonMessages.constant");
+const authMessages = require("./authMessages.constant");
+const memberMessages = require("./memberMessages.constant");
+const bookMessages = require("./bookMessages.constant");
+const loanMessages = require("./loanMessages.constant");
 
 module.exports = {
   ...httpStatus,
@@ -15,5 +19,9 @@ module.exports = {
   ...memberStatus,
   ...loanStatus,
   ...otpPurpose,
-  ...validationMessages,
+  ...commonMessages,
+  ...authMessages,
+  ...memberMessages,
+  ...bookMessages,
+  ...loanMessages,
 };
