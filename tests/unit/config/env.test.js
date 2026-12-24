@@ -17,6 +17,9 @@ const ENV_KEYS = [
   "OTP_CODE_LENGTH",
   "OTP_MAX_ATTEMPTS",
   "OTP_TTL_MINUTES",
+  "LOAN_DURATION_DAYS",
+  "LOAN_MAX_ACTIVE_PER_MEMBER",
+  "FINE_PER_DAY",
   "RATE_LIMIT_WINDOW_MINUTES",
   "RATE_LIMIT_AUTH_MAX",
   "EMAIL_PROVIDER",
@@ -106,6 +109,11 @@ describe("config/env", () => {
       codeLength: 6,
       maxAttempts: 5,
       ttlMinutes: 10,
+    });
+    expect(config.loans).toEqual({
+      durationDays: 14,
+      maxActivePerMember: 3,
+      finePerDay: 0.5,
     });
     expect(config.rateLimit).toEqual({
       windowMinutes: 15,
@@ -210,6 +218,51 @@ describe("config/env", () => {
 
     // Act & Assert
     expect(() => loadConfig()).toThrow(/ARGON2_TIME_COST/);
+  });
+
+  it("convertit et expose la configuration des prêts", () => {
+    // Arrange
+    process.env.LOAN_DURATION_DAYS = "7";
+    process.env.LOAN_MAX_ACTIVE_PER_MEMBER = "5";
+    process.env.FINE_PER_DAY = "0.75";
+
+    // Act
+    const config = loadConfig();
+
+    // Assert
+    expect(config.loans).toEqual({
+      durationDays: 7,
+      maxActivePerMember: 5,
+      finePerDay: 0.75,
+    });
+  });
+
+  it("refuse des paramètres de prêts invalides", () => {
+    // Arrange
+    process.env.LOAN_DURATION_DAYS = "91";
+
+    // Act & Assert
+    expect(() => loadConfig()).toThrow(/LOAN_DURATION_DAYS/);
+
+    // Arrange
+    delete process.env.LOAN_DURATION_DAYS;
+    process.env.LOAN_MAX_ACTIVE_PER_MEMBER = "0";
+
+    // Act & Assert
+    expect(() => loadConfig()).toThrow(/LOAN_MAX_ACTIVE_PER_MEMBER/);
+
+    // Arrange
+    delete process.env.LOAN_MAX_ACTIVE_PER_MEMBER;
+    process.env.FINE_PER_DAY = "-0.01";
+
+    // Act & Assert
+    expect(() => loadConfig()).toThrow(/FINE_PER_DAY/);
+
+    // Arrange
+    process.env.FINE_PER_DAY = "0.505";
+
+    // Act & Assert
+    expect(() => loadConfig()).toThrow(/FINE_PER_DAY/);
   });
 
   it("convertit les paramètres de rate limiting et refuse une valeur invalide", () => {
