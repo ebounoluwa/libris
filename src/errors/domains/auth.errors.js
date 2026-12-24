@@ -19,6 +19,22 @@ exports.invalidCredentialsError = (
 ) => createError(message, HTTP_STATUS.UNAUTHORIZED, errorCode);
 
 /**
+ * Erreur 400 — mot de passe actuel incorrect lors d'un changement de mot de passe.
+ */
+exports.invalidCurrentPasswordError = (
+  message = "Mot de passe actuel incorrect.",
+  errorCode = ERROR_CODES.INVALID_CURRENT_PASSWORD,
+) => createError(message, HTTP_STATUS.BAD_REQUEST, errorCode);
+
+/**
+ * Erreur 400 — le nouveau mot de passe est identique à l'actuel.
+ */
+exports.passwordUnchangedError = (
+  message = "Le nouveau mot de passe doit être différent du mot de passe actuel.",
+  errorCode = ERROR_CODES.PASSWORD_UNCHANGED,
+) => createError(message, HTTP_STATUS.BAD_REQUEST, errorCode);
+
+/**
  * Erreur 403 — connexion refusée avant vérification de l'adresse email.
  */
 exports.emailNotVerifiedError = (

@@ -15,6 +15,18 @@ describe("errors/auth.errors", () => {
       "Email ou mot de passe incorrect.",
     ],
     [
+      "invalidCurrentPasswordError",
+      400,
+      "INVALID_CURRENT_PASSWORD",
+      "Mot de passe actuel incorrect.",
+    ],
+    [
+      "passwordUnchangedError",
+      400,
+      "PASSWORD_UNCHANGED",
+      "Le nouveau mot de passe doit être différent du mot de passe actuel.",
+    ],
+    [
       "emailNotVerifiedError",
       403,
       "EMAIL_NOT_VERIFIED",
