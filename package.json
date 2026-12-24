@@ -16,6 +16,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
+    "loans:mark-overdue": "node scripts/markOverdueLoans.js",
     "test": "cross-env NODE_ENV=test jest --runInBand",
     "test:unit": "cross-env NODE_ENV=test jest --selectProjects unit",
     "test:unit:watch": "cross-env NODE_ENV=test jest --selectProjects unit --watch",
