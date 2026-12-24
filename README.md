@@ -38,8 +38,8 @@ Pour le détail des couches, des dépendances et des conventions :
 
 - 🔐 **Authentification et sessions** : inscription, vérification d'email par code OTP,
   connexion avec session persistée, refresh token en cookie `httpOnly`, profil courant,
-  changement de mot de passe avec révocation globale des sessions et déconnexion avec
-  révocation.
+  changement de mot de passe avec révocation globale des sessions, mot de passe oublié
+  (code OTP puis reset token opaque à usage unique) et déconnexion avec révocation.
 - 📚 **Catalogue des livres** : liste paginée et recherchable, détail, création, mise à
   jour partielle et suppression, avec ISBN unique normalisé et cohérence des exemplaires.
 - 👥 **Membres** : liste paginée, recherchable et filtrable par statut, détail, création,
@@ -128,8 +128,8 @@ et [docs/tooling/](./docs/tooling/implementation-prettier-layered-backend.md).
 ## 🗺 État actuel
 
 Les quatre domaines du MVP sont implémentés, testés et documentés : **auth**
-(8 endpoints), **books** (5 endpoints), **members** (6 endpoints) et **loans**
-(5 endpoints), soit **24 endpoints**, avec le script `npm run loans:mark-overdue` pour
+(11 endpoints), **books** (5 endpoints), **members** (6 endpoints) et **loans**
+(5 endpoints), soit **27 endpoints**, avec le script `npm run loans:mark-overdue` pour
 basculer les prêts échus en `OVERDUE`. La version courante est `v0.6.0`.
 
 ## 🤝 Contribution

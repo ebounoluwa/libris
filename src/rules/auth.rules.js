@@ -146,6 +146,41 @@ exports.ensureOtpAttemptsRemaining = (attempts, maxAttempts) => {
  */
 exports.ensureOtpCodeMatches = (isCodeValid) => {
   if (!isCodeValid) {
+    throw errors.invalidOtpError(undefined, undefined, {
+      requiresNewCode: false,
+    });
+  }
+};
+
+/**
+ * Lève une erreur générique si aucun utilisateur ne correspond à l'email fourni
+ * lors de la vérification d'un code de réinitialisation.
+ */
+exports.ensurePasswordResetUserExists = (user) => {
+  if (!user) {
     throw errors.invalidOtpError();
+  }
+};
+
+/**
+ * Lève une erreur si le jeton de réinitialisation est absent, déjà utilisé ou expiré.
+ */
+exports.ensurePasswordResetTokenUsable = (token, now = new Date()) => {
+  if (
+    !token ||
+    !token.expiresAt ||
+    token.expiresAt.getTime() <= now.getTime() ||
+    Boolean(token.usedAt)
+  ) {
+    throw errors.invalidPasswordResetTokenError();
+  }
+};
+
+/**
+ * Lève une erreur si la transaction de réinitialisation n'a pas pu consommer le jeton.
+ */
+exports.ensurePasswordResetCompleted = (user) => {
+  if (!user) {
+    throw errors.invalidPasswordResetTokenError();
   }
 };

@@ -1,5 +1,6 @@
 const {
   emailVerificationCode,
+  passwordResetCode,
 } = require("../../../src/integrations/email/templates");
 const { layout } = require("../../../src/integrations/email/templates/layout");
 const {
@@ -21,6 +22,22 @@ describe("integrations/email/templates", () => {
     expect(html).not.toContain("<script>alert(1)</script>");
     expect(html).toContain("10 minutes");
     expect(html).toContain("Vérification de votre adresse email");
+  });
+
+  it("génère le HTML du code de réinitialisation en échappant les données", () => {
+    // Act
+    const html = passwordResetCode({
+      name: "<script>alert(1)</script>",
+      code: "<b>654321</b>",
+      expiresInMinutes: 15,
+    });
+
+    // Assert
+    expect(html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+    expect(html).toContain("&lt;b&gt;654321&lt;/b&gt;");
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).toContain("15 minutes");
+    expect(html).toContain("Réinitialisation de votre mot de passe");
   });
 
   it("fournit un layout HTML avec titre échappé", () => {

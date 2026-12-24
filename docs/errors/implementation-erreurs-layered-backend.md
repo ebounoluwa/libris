@@ -52,33 +52,33 @@ src/
 
 ## 3. Rôle des fichiers
 
-| Fichier                                     | Rôle unique                                                                                                                                                                                                                                                                                 |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `constants/httpStatus.constant.js`          | Exposer les statuts HTTP nommés (`BAD_REQUEST`, `NOT_FOUND`…).                                                                                                                                                                                                                              |
-| `constants/role.constant.js`                | Exposer les rôles de l'enum Prisma `Role` (`ROLE.ADMIN`, `ROLE.LIBRARIAN`).                                                                                                                                                                                                                 |
-| `constants/memberStatus.constant.js`        | Exposer les statuts de l'enum Prisma `MemberStatus` (`MEMBER_STATUS.ACTIVE`, `MEMBER_STATUS.SUSPENDED`).                                                                                                                                                                                    |
-| `constants/loanStatus.constant.js`          | Exposer les statuts de l'enum Prisma `LoanStatus` (`LOAN_STATUS.ACTIVE`, `LOAN_STATUS.RETURNED`, `LOAN_STATUS.OVERDUE`).                                                                                                                                                                    |
-| `constants/otpPurpose.constant.js`          | Exposer les objectifs de l'enum Prisma `OtpPurpose` (`OTP_PURPOSE.EMAIL_VERIFICATION`, `OTP_PURPOSE.PASSWORD_RESET`).                                                                                                                                                                       |
-| `constants/index.js`                        | Barrel : agrège les constantes partagées.                                                                                                                                                                                                                                                   |
-| `errors/appError.error.js`                  | Classe de base `AppError` (`statusCode`, `errorCode`, `isOperational`).                                                                                                                                                                                                                     |
-| `errors/errorFactory.error.js`              | Fonction `createError()` qui instancie une `AppError`.                                                                                                                                                                                                                                      |
-| `errors/codes/common.error.codes.js`        | Codes transverses (`VALIDATION_ERROR`, `RESOURCE_NOT_FOUND`…).                                                                                                                                                                                                                              |
-| `errors/codes/auth.error.codes.js`          | Codes propres au domaine auth (`EMAIL_ALREADY_EXISTS`, `INVALID_OTP`, `OTP_EXPIRED`, `OTP_MAX_ATTEMPTS_REACHED`, `INVALID_CREDENTIALS`, `INVALID_CURRENT_PASSWORD`, `PASSWORD_UNCHANGED`, `EMAIL_NOT_VERIFIED`, `TOKEN_*`, `SESSION_*`).                                                    |
-| `errors/codes/book.error.codes.js`          | Codes propres au domaine books (`BOOK_NOT_FOUND`, `BOOK_ISBN_ALREADY_EXISTS`, `BOOK_COPIES_BELOW_LOANED`, `BOOK_HAS_LOANS`).                                                                                                                                                                |
-| `errors/codes/member.error.codes.js`        | Codes propres au domaine members (`MEMBER_NOT_FOUND`, `MEMBER_EMAIL_ALREADY_EXISTS`, `MEMBER_SUSPENDED`, `MEMBER_HAS_LOANS`).                                                                                                                                                               |
-| `errors/codes/loan.error.codes.js`          | Codes propres au domaine loans (`LOAN_NOT_FOUND`, `LOAN_ALREADY_RETURNED`, `LOAN_ALREADY_ACTIVE`, `LOAN_QUOTA_EXCEEDED`, `BOOK_UNAVAILABLE`).                                                                                                                                               |
-| `errors/codes/index.js`                     | Barrel : agrège les codes de tous les domaines.                                                                                                                                                                                                                                             |
-| `errors/domains/common.errors.js`           | Fabriques transverses (`validationError()`, `resourceNotFoundError()`…).                                                                                                                                                                                                                    |
-| `errors/domains/auth.errors.js`             | Fabriques du domaine auth (`emailAlreadyExistsError()`, `invalidOtpError()`, `otpExpiredError()`, `otpMaxAttemptsReachedError()`, `invalidCredentialsError()`, `invalidCurrentPasswordError()`, `passwordUnchangedError()`, `emailNotVerifiedError()`, `token*Error()`, `session*Error()`). |
-| `errors/domains/book.errors.js`             | Fabriques du domaine books (`bookNotFoundError()`, `bookIsbnAlreadyExistsError()`, `bookCopiesBelowLoanedError()`, `bookHasLoansError()`).                                                                                                                                                  |
-| `errors/domains/member.errors.js`           | Fabriques du domaine members (`memberNotFoundError()`, `memberEmailAlreadyExistsError()`, `memberSuspendedError()`, `memberHasLoansError()`).                                                                                                                                               |
-| `errors/domains/loan.errors.js`             | Fabriques du domaine loans (`loanNotFoundError()`, `loanAlreadyReturnedError()`, `loanAlreadyActiveError()`, `loanQuotaExceededError()`, `bookUnavailableError()`).                                                                                                                         |
-| `errors/domains/index.js`                   | Barrel : agrège les fabriques de tous les domaines.                                                                                                                                                                                                                                         |
-| `errors/index.js`                           | Point d'entrée : `AppError`, `ERROR_CODES` et fabriques.                                                                                                                                                                                                                                    |
-| `middlewares/errorNormalizer.middleware.js` | Convertit Prisma/JWT en `AppError`. Ne répond jamais.                                                                                                                                                                                                                                       |
-| `middlewares/errorHandler.middleware.js`    | Produit la réponse JSON finale et journalise.                                                                                                                                                                                                                                               |
-| `middlewares/notFound.middleware.js`        | Transforme une route inconnue en `AppError` 404.                                                                                                                                                                                                                                            |
-| `middlewares/rateLimit.middleware.js`       | Limite le débit par IP et transmet `tooManyRequestsError()` (`429`).                                                                                                                                                                                                                        |
+| Fichier                                     | Rôle unique                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `constants/httpStatus.constant.js`          | Exposer les statuts HTTP nommés (`BAD_REQUEST`, `NOT_FOUND`…).                                                                                                                                                                                                                                                                  |
+| `constants/role.constant.js`                | Exposer les rôles de l'enum Prisma `Role` (`ROLE.ADMIN`, `ROLE.LIBRARIAN`).                                                                                                                                                                                                                                                     |
+| `constants/memberStatus.constant.js`        | Exposer les statuts de l'enum Prisma `MemberStatus` (`MEMBER_STATUS.ACTIVE`, `MEMBER_STATUS.SUSPENDED`).                                                                                                                                                                                                                        |
+| `constants/loanStatus.constant.js`          | Exposer les statuts de l'enum Prisma `LoanStatus` (`LOAN_STATUS.ACTIVE`, `LOAN_STATUS.RETURNED`, `LOAN_STATUS.OVERDUE`).                                                                                                                                                                                                        |
+| `constants/otpPurpose.constant.js`          | Exposer les objectifs de l'enum Prisma `OtpPurpose` (`OTP_PURPOSE.EMAIL_VERIFICATION`, `OTP_PURPOSE.PASSWORD_RESET`).                                                                                                                                                                                                           |
+| `constants/index.js`                        | Barrel : agrège les constantes partagées.                                                                                                                                                                                                                                                                                       |
+| `errors/appError.error.js`                  | Classe de base `AppError` (`statusCode`, `errorCode`, `isOperational`).                                                                                                                                                                                                                                                         |
+| `errors/errorFactory.error.js`              | Fonction `createError()` qui instancie une `AppError` (avec `data` optionnel).                                                                                                                                                                                                                                                  |
+| `errors/codes/common.error.codes.js`        | Codes transverses (`VALIDATION_ERROR`, `RESOURCE_NOT_FOUND`…).                                                                                                                                                                                                                                                                  |
+| `errors/codes/auth.error.codes.js`          | Codes propres au domaine auth (`EMAIL_ALREADY_EXISTS`, `INVALID_OTP`, `OTP_EXPIRED`, `OTP_MAX_ATTEMPTS_REACHED`, `INVALID_PASSWORD_RESET_TOKEN`, `INVALID_CREDENTIALS`, `INVALID_CURRENT_PASSWORD`, `PASSWORD_UNCHANGED`, `EMAIL_NOT_VERIFIED`, `TOKEN_*`, `SESSION_*`).                                                        |
+| `errors/codes/book.error.codes.js`          | Codes propres au domaine books (`BOOK_NOT_FOUND`, `BOOK_ISBN_ALREADY_EXISTS`, `BOOK_COPIES_BELOW_LOANED`, `BOOK_HAS_LOANS`).                                                                                                                                                                                                    |
+| `errors/codes/member.error.codes.js`        | Codes propres au domaine members (`MEMBER_NOT_FOUND`, `MEMBER_EMAIL_ALREADY_EXISTS`, `MEMBER_SUSPENDED`, `MEMBER_HAS_LOANS`).                                                                                                                                                                                                   |
+| `errors/codes/loan.error.codes.js`          | Codes propres au domaine loans (`LOAN_NOT_FOUND`, `LOAN_ALREADY_RETURNED`, `LOAN_ALREADY_ACTIVE`, `LOAN_QUOTA_EXCEEDED`, `BOOK_UNAVAILABLE`).                                                                                                                                                                                   |
+| `errors/codes/index.js`                     | Barrel : agrège les codes de tous les domaines.                                                                                                                                                                                                                                                                                 |
+| `errors/domains/common.errors.js`           | Fabriques transverses (`validationError()`, `resourceNotFoundError()`…).                                                                                                                                                                                                                                                        |
+| `errors/domains/auth.errors.js`             | Fabriques du domaine auth (`emailAlreadyExistsError()`, `invalidOtpError()`, `otpExpiredError()`, `otpMaxAttemptsReachedError()`, `invalidPasswordResetTokenError()`, `invalidCredentialsError()`, `invalidCurrentPasswordError()`, `passwordUnchangedError()`, `emailNotVerifiedError()`, `token*Error()`, `session*Error()`). |
+| `errors/domains/book.errors.js`             | Fabriques du domaine books (`bookNotFoundError()`, `bookIsbnAlreadyExistsError()`, `bookCopiesBelowLoanedError()`, `bookHasLoansError()`).                                                                                                                                                                                      |
+| `errors/domains/member.errors.js`           | Fabriques du domaine members (`memberNotFoundError()`, `memberEmailAlreadyExistsError()`, `memberSuspendedError()`, `memberHasLoansError()`).                                                                                                                                                                                   |
+| `errors/domains/loan.errors.js`             | Fabriques du domaine loans (`loanNotFoundError()`, `loanAlreadyReturnedError()`, `loanAlreadyActiveError()`, `loanQuotaExceededError()`, `bookUnavailableError()`).                                                                                                                                                             |
+| `errors/domains/index.js`                   | Barrel : agrège les fabriques de tous les domaines.                                                                                                                                                                                                                                                                             |
+| `errors/index.js`                           | Point d'entrée : `AppError`, `ERROR_CODES` et fabriques.                                                                                                                                                                                                                                                                        |
+| `middlewares/errorNormalizer.middleware.js` | Convertit Prisma/JWT en `AppError`. Ne répond jamais.                                                                                                                                                                                                                                                                           |
+| `middlewares/errorHandler.middleware.js`    | Produit la réponse JSON finale et journalise.                                                                                                                                                                                                                                                                                   |
+| `middlewares/notFound.middleware.js`        | Transforme une route inconnue en `AppError` 404.                                                                                                                                                                                                                                                                                |
+| `middlewares/rateLimit.middleware.js`       | Limite le débit par IP et transmet `tooManyRequestsError()` (`429`).                                                                                                                                                                                                                                                            |
 
 > `createError()` n'est pas exporté par le barrel `src/errors/index.js` : il reste un détail
 > interne utilisé par les fabriques de `src/errors/domains/`. Une couche métier importe une
@@ -89,23 +89,30 @@ src/
 ```js
 // src/errors/appError.error.js
 class AppError extends Error {
-  constructor(message, statusCode, errorCode) {
+  constructor(message, statusCode, errorCode, data = null) {
     super(message);
     this.statusCode = statusCode;
     this.errorCode = errorCode;
+    this.data = data;
     this.isOperational = true;
     Error.captureStackTrace(this, this.constructor);
   }
 }
 ```
 
-| Propriété       | Rôle                                                              |
-| --------------- | ----------------------------------------------------------------- |
-| `message`       | Message destiné au client.                                        |
-| `statusCode`    | Statut HTTP à renvoyer (`400`, `401`, `404`…).                    |
-| `errorCode`     | Code métier stable, utilisable par le frontend.                   |
-| `isOperational` | `true` : erreur prévue, à ne pas journaliser comme incident.      |
-| `stack`         | Trace technique, exposée uniquement en développement via `debug`. |
+| Propriété       | Rôle                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------- |
+| `message`       | Message destiné au client.                                                            |
+| `statusCode`    | Statut HTTP à renvoyer (`400`, `401`, `404`…).                                        |
+| `errorCode`     | Code métier stable, utilisable par le frontend.                                       |
+| `data`          | Informations métier optionnelles exposées dans `data` de l'enveloppe (défaut `null`). |
+| `isOperational` | `true` : erreur prévue, à ne pas journaliser comme incident.                          |
+| `stack`         | Trace technique, exposée uniquement en développement via `debug`.                     |
+
+`errorHandler` écrit `data: error.data ?? null` dans la réponse. Pour les blocages OTP et
+reset token, `data` contient `{ "requiresNewCode": true }` (code expiré/consommé, tentative
+épuisée, reset token invalide) ou `{ "requiresNewCode": false }` (code OTP incorrect avec
+tentatives restantes).
 
 ## 5. Codes d'erreur
 
@@ -127,22 +134,23 @@ Les codes sont exportés via `errors.ERROR_CODES`.
 
 ### Codes du domaine auth
 
-| Code                       | Fabrique associée               | HTTP  |
-| -------------------------- | ------------------------------- | ----- |
-| `EMAIL_ALREADY_EXISTS`     | `emailAlreadyExistsError()`     | `409` |
-| `INVALID_OTP`              | `invalidOtpError()`             | `400` |
-| `OTP_EXPIRED`              | `otpExpiredError()`             | `400` |
-| `OTP_MAX_ATTEMPTS_REACHED` | `otpMaxAttemptsReachedError()`  | `429` |
-| `INVALID_CREDENTIALS`      | `invalidCredentialsError()`     | `401` |
-| `INVALID_CURRENT_PASSWORD` | `invalidCurrentPasswordError()` | `400` |
-| `PASSWORD_UNCHANGED`       | `passwordUnchangedError()`      | `400` |
-| `EMAIL_NOT_VERIFIED`       | `emailNotVerifiedError()`       | `403` |
-| `TOKEN_INVALID_OR_EXPIRED` | `tokenInvalidOrExpiredError()`  | `401` |
-| `INVALID_TOKEN_TYPE`       | `invalidTokenTypeError()`       | `401` |
-| `TOKEN_VERSION_MISMATCH`   | `tokenVersionMismatchError()`   | `401` |
-| `SESSION_NOT_FOUND`        | `sessionNotFoundError()`        | `401` |
-| `SESSION_EXPIRED`          | `sessionExpiredError()`         | `401` |
-| `SESSION_REVOKED`          | `sessionRevokedError()`         | `401` |
+| Code                           | Fabrique associée                  | HTTP  |
+| ------------------------------ | ---------------------------------- | ----- |
+| `EMAIL_ALREADY_EXISTS`         | `emailAlreadyExistsError()`        | `409` |
+| `INVALID_OTP`                  | `invalidOtpError()`                | `400` |
+| `OTP_EXPIRED`                  | `otpExpiredError()`                | `400` |
+| `OTP_MAX_ATTEMPTS_REACHED`     | `otpMaxAttemptsReachedError()`     | `429` |
+| `INVALID_PASSWORD_RESET_TOKEN` | `invalidPasswordResetTokenError()` | `400` |
+| `INVALID_CREDENTIALS`          | `invalidCredentialsError()`        | `401` |
+| `INVALID_CURRENT_PASSWORD`     | `invalidCurrentPasswordError()`    | `400` |
+| `PASSWORD_UNCHANGED`           | `passwordUnchangedError()`         | `400` |
+| `EMAIL_NOT_VERIFIED`           | `emailNotVerifiedError()`          | `403` |
+| `TOKEN_INVALID_OR_EXPIRED`     | `tokenInvalidOrExpiredError()`     | `401` |
+| `INVALID_TOKEN_TYPE`           | `invalidTokenTypeError()`          | `401` |
+| `TOKEN_VERSION_MISMATCH`       | `tokenVersionMismatchError()`      | `401` |
+| `SESSION_NOT_FOUND`            | `sessionNotFoundError()`           | `401` |
+| `SESSION_EXPIRED`              | `sessionExpiredError()`            | `401` |
+| `SESSION_REVOKED`              | `sessionRevokedError()`            | `401` |
 
 ### Codes du domaine books
 

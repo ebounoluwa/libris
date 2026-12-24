@@ -47,6 +47,7 @@ const envSchema = Joi.object({
   OTP_CODE_LENGTH: Joi.number().integer().min(4).max(10).default(6),
   OTP_MAX_ATTEMPTS: Joi.number().integer().min(1).default(5),
   OTP_TTL_MINUTES: Joi.number().integer().min(1).default(10),
+  PASSWORD_RESET_TOKEN_TTL_MINUTES: Joi.number().integer().min(1).default(10),
 
   // Prêts
   LOAN_DURATION_DAYS: Joi.number().integer().min(1).max(90).default(14),
@@ -167,6 +168,10 @@ module.exports = {
     codeLength: envVars.OTP_CODE_LENGTH,
     maxAttempts: envVars.OTP_MAX_ATTEMPTS,
     ttlMinutes: envVars.OTP_TTL_MINUTES,
+  },
+
+  passwordReset: {
+    tokenTtlMinutes: envVars.PASSWORD_RESET_TOKEN_TTL_MINUTES,
   },
 
   loans: {

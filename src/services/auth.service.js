@@ -42,6 +42,34 @@ exports.resendOtp = async (data) => {
   await notifications.notifyEmailVerificationCode(verification);
 };
 
+/** Prépare l'envoi d'un code de réinitialisation si l'utilisateur existe. */
+exports.forgotPassword = async (data) => {
+  const resetRequest = await helpers.preparePasswordResetRequest(data);
+
+  // Le notifier ignore null (email inconnu) pour préserver l'anti-énumération.
+  await notifications.notifyPasswordResetCode(resetRequest);
+};
+
+/** Vérifie le code de réinitialisation puis crée le jeton opaque à usage unique. */
+exports.verifyResetCode = async (data) => {
+  const payload = await helpers.preparePasswordResetVerification(data);
+
+  await repositories.consumeOtpAndCreatePasswordResetToken(payload);
+
+  return { resetToken: payload.resetToken };
+};
+
+/** Vérifie le jeton de réinitialisation puis remplace le mot de passe et révoque les sessions. */
+exports.resetPassword = async (data) => {
+  const payload = await helpers.preparePasswordReset(data);
+  const user = await repositories.resetUserPasswordWithToken(
+    payload,
+    views.USER_PUBLIC_VIEW,
+  );
+
+  rules.ensurePasswordResetCompleted(user);
+};
+
 /** Vérifie le mot de passe actuel puis remplace le hash et révoque les sessions. */
 exports.changePassword = async ({ userId, currentPassword, newPassword }) => {
   const payload = await helpers.preparePasswordChange({

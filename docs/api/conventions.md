@@ -61,14 +61,18 @@
   incrémenter `User.tokenVersion` ; les autres sessions restent actives. `POST
 /api/v1/auth/change-password` incrémente `User.tokenVersion`, révoque toutes les sessions
   actives de l'utilisateur et efface le cookie refresh : tous ses jetons deviennent
-  invalides (`TOKEN_VERSION_MISMATCH`).
+  invalides (`TOKEN_VERSION_MISMATCH`). `POST /api/v1/auth/reset-password` applique la même
+  révocation globale via un reset token opaque à usage unique émis par
+  `verify-reset-code` après vérification du code OTP `PASSWORD_RESET` ; le reset token est
+  haché SHA-256 en base et effacé cookie refresh compris.
 
 ---
 
 ## Rate limiting
 
 Les routes d'authentification (`register`, `verify-email`, `resend-otp`, `login`,
-`refresh`, `change-password`) partagent un limiteur par IP (`express-rate-limit`) :
+`refresh`, `change-password`, `forgot-password`, `verify-reset-code`, `reset-password`)
+partagent un limiteur par IP (`express-rate-limit`) :
 
 | Variable                    | Défaut | Rôle                                         |
 | --------------------------- | ------ | -------------------------------------------- |

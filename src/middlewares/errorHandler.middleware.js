@@ -24,7 +24,7 @@ exports.errorHandler = (err, req, res, next) => {
     success: false,
     statusCode: error.statusCode || 500,
     message: error.message || "Erreur serveur interne.",
-    data: null,
+    data: error.data ?? null,
   };
 
   // Détails de diagnostic exposés uniquement en développement.

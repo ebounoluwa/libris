@@ -67,6 +67,8 @@ model User {
   // ── Relations ─────────────────────────────────────────
   /// Codes OTP associés à cet utilisateur
   otpCodes OtpCode[]
+  /// Jetons de réinitialisation du mot de passe associés à cet utilisateur
+  passwordResetTokens PasswordResetToken[]
   /// Sessions authentifiées associées à cet utilisateur
   sessions UserSession[]
 
@@ -237,6 +239,37 @@ model OtpCode {
   createdAt DateTime @default(now())
   /// Date de dernière mise à jour
   updatedAt DateTime @updatedAt
+
+  // ── Index ─────────────────────────────────────────────
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// ═══════════════════════════════════════════════════════════
+// PASSWORD RESET TOKEN (Jeton de réinitialisation)
+// ═══════════════════════════════════════════════════════════
+model PasswordResetToken {
+  // ── Identité ──────────────────────────────────────────
+  /// Identifiant unique (UUID)
+  id        String @id @default(dbgenerated("gen_random_uuid()"))
+  /// Hash SHA-256 du jeton (le jeton en clair n'est jamais stocké)
+  tokenHash String @unique
+
+  // ── Appartenance ──────────────────────────────────────
+  /// Utilisateur propriétaire du jeton
+  userId String
+  /// Utilisateur concerné
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // ── Cycle de vie ──────────────────────────────────────
+  /// Date d'expiration du jeton
+  expiresAt DateTime
+  /// Date d'utilisation du jeton (null tant qu'il n'est pas utilisé)
+  usedAt    DateTime?
+
+  // ── Horodatage ────────────────────────────────────────
+  /// Date de création
+  createdAt DateTime @default(now())
 
   // ── Index ─────────────────────────────────────────────
   @@index([userId])

@@ -30,6 +30,26 @@ describe("middlewares/errorHandler", () => {
     });
   });
 
+  it("transmet les données métier d’une AppError dans la réponse", () => {
+    // Arrange
+    const res = buildRes();
+    const error = errors.invalidOtpError(undefined, undefined, {
+      requiresNewCode: false,
+    });
+
+    // Act
+    errorHandler(error, { originalUrl: "/x" }, res, jest.fn());
+
+    // Assert
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({
+      success: false,
+      statusCode: 400,
+      message: "Code de vérification invalide.",
+      data: { requiresNewCode: false },
+    });
+  });
+
   it("renvoie 500 pour une erreur technique", () => {
     // Arrange
     const res = buildRes();

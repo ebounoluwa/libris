@@ -27,6 +27,12 @@ describe("errors/auth.errors", () => {
       "Le nouveau mot de passe doit être différent du mot de passe actuel.",
     ],
     [
+      "invalidPasswordResetTokenError",
+      400,
+      "INVALID_PASSWORD_RESET_TOKEN",
+      "Lien de réinitialisation invalide ou expiré.",
+    ],
+    [
       "emailNotVerifiedError",
       403,
       "EMAIL_NOT_VERIFIED",
@@ -99,4 +105,28 @@ describe("errors/auth.errors", () => {
     expect(error.message).toBe("Code inconnu.");
     expect(error.errorCode).toBe("CUSTOM_CODE");
   });
+
+  it.each([
+    ["invalidOtpError", errors.invalidOtpError(), true],
+    ["otpExpiredError", errors.otpExpiredError(), true],
+    ["otpMaxAttemptsReachedError", errors.otpMaxAttemptsReachedError(), true],
+    [
+      "invalidPasswordResetTokenError",
+      errors.invalidPasswordResetTokenError(),
+      true,
+    ],
+    [
+      "invalidOtpError avec données personnalisées",
+      errors.invalidOtpError(undefined, undefined, {
+        requiresNewCode: false,
+      }),
+      false,
+    ],
+  ])(
+    "%s expose le drapeau requiresNewCode dans data",
+    (_label, error, requiresNewCode) => {
+      // Assert
+      expect(error.data).toEqual({ requiresNewCode });
+    },
+  );
 });

@@ -28,6 +28,45 @@ exports.verifyEmail = async (req, res) => {
   });
 };
 
+/** Adaptation HTTP de la demande de mot de passe oublié : réponse générique. */
+exports.forgotPassword = async (req, res) => {
+  await services.forgotPassword(req.body);
+
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    statusCode: HTTP_STATUS.OK,
+    message:
+      "Si un compte existe pour cette adresse, un email de réinitialisation a été envoyé.",
+    data: null,
+  });
+};
+
+/** Adaptation HTTP de la vérification du code de réinitialisation : renvoie le jeton. */
+exports.verifyResetCode = async (req, res) => {
+  const { resetToken } = await services.verifyResetCode(req.body);
+
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    statusCode: HTTP_STATUS.OK,
+    message: "Code de réinitialisation vérifié.",
+    data: { resetToken },
+  });
+};
+
+/** Adaptation HTTP de la réinitialisation : efface le cookie refresh et répond 200. */
+exports.resetPassword = async (req, res) => {
+  await services.resetPassword(req.body);
+  utils.clearRefreshCookie(res);
+
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    statusCode: HTTP_STATUS.OK,
+    message:
+      "Mot de passe réinitialisé avec succès. Veuillez vous reconnecter.",
+    data: null,
+  });
+};
+
 /** Adaptation HTTP du changement de mot de passe : met à jour puis efface le cookie refresh. */
 exports.changePassword = async (req, res) => {
   await services.changePassword({

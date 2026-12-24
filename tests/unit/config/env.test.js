@@ -17,6 +17,7 @@ const ENV_KEYS = [
   "OTP_CODE_LENGTH",
   "OTP_MAX_ATTEMPTS",
   "OTP_TTL_MINUTES",
+  "PASSWORD_RESET_TOKEN_TTL_MINUTES",
   "LOAN_DURATION_DAYS",
   "LOAN_MAX_ACTIVE_PER_MEMBER",
   "FINE_PER_DAY",
@@ -110,6 +111,7 @@ describe("config/env", () => {
       maxAttempts: 5,
       ttlMinutes: 10,
     });
+    expect(config.passwordReset).toEqual({ tokenTtlMinutes: 10 });
     expect(config.loans).toEqual({
       durationDays: 14,
       maxActivePerMember: 3,
@@ -191,6 +193,23 @@ describe("config/env", () => {
 
     // Act & Assert
     expect(() => loadConfig()).toThrow(/OTP_CODE_LENGTH/);
+  });
+
+  it("convertit la durée de vie du jeton de réinitialisation et refuse une valeur invalide", () => {
+    // Arrange
+    process.env.PASSWORD_RESET_TOKEN_TTL_MINUTES = "15";
+
+    // Act
+    const config = loadConfig();
+
+    // Assert
+    expect(config.passwordReset).toEqual({ tokenTtlMinutes: 15 });
+
+    // Arrange
+    process.env.PASSWORD_RESET_TOKEN_TTL_MINUTES = "0";
+
+    // Act & Assert
+    expect(() => loadConfig()).toThrow(/PASSWORD_RESET_TOKEN_TTL_MINUTES/);
   });
 
   it("convertit et expose la configuration Argon2", () => {
