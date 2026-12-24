@@ -55,3 +55,17 @@ exports.ensureLoanReturnable = (loan) => {
   exports.ensureLoanExists(loan);
   exports.ensureLoanNotReturned(loan);
 };
+
+/** Lève BOOK_UNAVAILABLE si la décrémentation transactionnelle du stock a échoué. */
+exports.ensureBookReserved = (loan) => {
+  if (!loan) {
+    throw errors.bookUnavailableError();
+  }
+};
+
+/** Lève LOAN_ALREADY_RETURNED si la mise à jour transactionnelle du retour a échoué. */
+exports.ensureLoanReturnCompleted = (loan) => {
+  if (!loan) {
+    throw errors.loanAlreadyReturnedError();
+  }
+};
