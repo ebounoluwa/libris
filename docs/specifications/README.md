@@ -80,8 +80,8 @@ testé et documenté.
 ## 📚 Liste des spécifications
 
 - 🔐 [**01-authentification.md**](./01-authentification.md) — Login, session persistée
-  (`UserSession`), vérification d'email, rafraîchissement, déconnexion, évolutions futures
-  (mot de passe oublié, seed admin).
+  (`UserSession`), vérification d'email, rafraîchissement, déconnexion, changement de mot
+  de passe, évolutions futures (mot de passe oublié, seed admin).
 - 📚 [**02-catalogue-livres.md**](./02-catalogue-livres.md) — CRUD et recherche des livres,
   gestion des exemplaires.
 - 👥 [**03-membres.md**](./03-membres.md) — CRUD, recherche et statut des membres.

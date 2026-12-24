@@ -20,6 +20,10 @@ vérifier son adresse email, de maintenir une session via JWT et de la révoquer
   `sessionId`, profil protégé par la chaîne `authenticate` → `verifyUserExists` →
   `verifySession`, rafraîchissement de l'access token sans rotation du cookie et
   révocation de la session courante.
+- `POST /api/v1/auth/change-password` : vérification du mot de passe actuel (argon2),
+  refus d'un nouveau mot de passe identique, hachage argon2 du nouveau mot de passe,
+  incrément de `User.tokenVersion` et révocation de toutes les sessions actives dans une
+  transaction, effacement du cookie refresh.
 - Middlewares `authenticate`, `authorize(...roles)`, `verifyUserExists` et
   `verifySession`.
 
@@ -188,7 +192,28 @@ refresh (`Max-Age=0`). Les autres sessions de l'utilisateur restent actives.
 
 **204 No Content**.
 
-### 7. Mot de passe oublié _(phase complémentaire)_
+### 7. Changer le mot de passe _(implémenté)_
+
+**POST** `/api/v1/auth/change-password` — authentifié (`authenticate` → `verifyUserExists`
+→ `verifySession`)
+
+```json
+{
+  "currentPassword": "Motdepasse-solide1!",
+  "newPassword": "Nouveau-mot-de-passe1!"
+}
+```
+
+Règles : vérifier `currentPassword` contre le hash argon2 (`INVALID_CURRENT_PASSWORD`
+`400` sinon), refuser un `newPassword` identique (`PASSWORD_UNCHANGED` `400`), hacher le
+nouveau mot de passe avec argon2 (mêmes règles de complexité qu'à l'inscription), puis
+dans une transaction remplacer `User.passwordHash`, incrémenter `User.tokenVersion` et
+révoquer toutes les sessions actives (`UserSession.revokedAt`). Effacer le cookie refresh.
+
+**200 OK** : message de confirmation, `data: null` ; tous les jetons antérieurs sont
+refusés (`TOKEN_VERSION_MISMATCH` `401`).
+
+### 8. Mot de passe oublié _(phase complémentaire)_
 
 **POST** `/api/v1/auth/forgot-password` — public
 
@@ -200,7 +225,7 @@ refresh (`Max-Age=0`). Les autres sessions de l'utilisateur restent actives.
 OTP `PASSWORD_RESET` et l'envoyer par email (nouveau template `passwordResetCode` et
 notifier dédié).
 
-### 8. Réinitialiser le mot de passe _(phase complémentaire)_
+### 9. Réinitialiser le mot de passe _(phase complémentaire)_
 
 **POST** `/api/v1/auth/reset-password` — public
 
@@ -237,20 +262,22 @@ Fichiers : `src/middlewares/auth.middleware.js`, `src/middlewares/user.middlewar
 
 ## Codes d'erreur du domaine `auth`
 
-| Code                       | HTTP  | Cas                                                     |
-| -------------------------- | ----- | ------------------------------------------------------- |
-| `EMAIL_ALREADY_EXISTS`     | `409` | Email déjà utilisé à l'inscription.                     |
-| `INVALID_CREDENTIALS`      | `401` | Email inconnu ou mot de passe incorrect à la connexion. |
-| `EMAIL_NOT_VERIFIED`       | `403` | Connexion refusée avant vérification de l'email.        |
-| `INVALID_OTP`              | `400` | Code OTP absent, déjà consommé ou incorrect.            |
-| `OTP_EXPIRED`              | `400` | Code OTP expiré.                                        |
-| `OTP_MAX_ATTEMPTS_REACHED` | `429` | Nombre maximal de tentatives atteint.                   |
-| `TOKEN_INVALID_OR_EXPIRED` | `401` | Jeton absent, invalide, expiré ou incomplet.            |
-| `INVALID_TOKEN_TYPE`       | `401` | Type de jeton incorrect.                                |
-| `TOKEN_VERSION_MISMATCH`   | `401` | `tokenVersion` du jeton obsolète.                       |
-| `SESSION_NOT_FOUND`        | `401` | Session absente de la base.                             |
-| `SESSION_EXPIRED`          | `401` | Session expirée.                                        |
-| `SESSION_REVOKED`          | `401` | Session révoquée.                                       |
+| Code                       | HTTP  | Cas                                                               |
+| -------------------------- | ----- | ----------------------------------------------------------------- |
+| `EMAIL_ALREADY_EXISTS`     | `409` | Email déjà utilisé à l'inscription.                               |
+| `INVALID_CREDENTIALS`      | `401` | Email inconnu ou mot de passe incorrect à la connexion.           |
+| `INVALID_CURRENT_PASSWORD` | `400` | Mot de passe actuel incorrect lors du changement de mot de passe. |
+| `PASSWORD_UNCHANGED`       | `400` | Nouveau mot de passe identique à l'actuel.                        |
+| `EMAIL_NOT_VERIFIED`       | `403` | Connexion refusée avant vérification de l'email.                  |
+| `INVALID_OTP`              | `400` | Code OTP absent, déjà consommé ou incorrect.                      |
+| `OTP_EXPIRED`              | `400` | Code OTP expiré.                                                  |
+| `OTP_MAX_ATTEMPTS_REACHED` | `429` | Nombre maximal de tentatives atteint.                             |
+| `TOKEN_INVALID_OR_EXPIRED` | `401` | Jeton absent, invalide, expiré ou incomplet.                      |
+| `INVALID_TOKEN_TYPE`       | `401` | Type de jeton incorrect.                                          |
+| `TOKEN_VERSION_MISMATCH`   | `401` | `tokenVersion` du jeton obsolète.                                 |
+| `SESSION_NOT_FOUND`        | `401` | Session absente de la base.                                       |
+| `SESSION_EXPIRED`          | `401` | Session expirée.                                                  |
+| `SESSION_REVOKED`          | `401` | Session révoquée.                                                 |
 
 Codes partagés utilisés : `VALIDATION_ERROR` (`400`), `UNAUTHORIZED` (`401`),
 `FORBIDDEN` (`403`).
@@ -259,25 +286,25 @@ Codes partagés utilisés : `VALIDATION_ERROR` (`400`), `UNAUTHORIZED` (`401`),
 
 ## Découpage en couches (fichiers à créer ou modifier)
 
-| Couche       | Fichiers                                                                                                                                                                                                                      |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Prisma       | `prisma/schema.prisma` (+ migration `UserSession`), `prisma/seed.js` (à venir)                                                                                                                                                |
-| Config       | `src/config/env.js` (`REFRESH_COOKIE_NAME`, `SESSION_EXPIRES_IN`), `.env.example`, `.env.test.example`                                                                                                                        |
-| Middlewares  | `src/middlewares/auth.middleware.js`, `src/middlewares/user.middleware.js`, `src/middlewares/session.middleware.js`, `src/middlewares/rateLimit.middleware.js`                                                                |
-| Validators   | `src/validators/auth.validator.js` (login, verifyEmail, resendOtp, forgotPassword, resetPassword)                                                                                                                             |
-| Routes       | `src/routes/auth.routes.js`                                                                                                                                                                                                   |
-| Controllers  | `src/controllers/auth.controller.js`                                                                                                                                                                                          |
-| Services     | `src/services/auth.service.js`, `src/services/notifications/auth.notifier.js`                                                                                                                                                 |
-| Rules        | `src/rules/auth.rules.js` (`ensureEmailVerified`, `ensureOtpUsable`, `ensureOtpNotExpired`, `ensureSessionExists`, `ensureSessionIsValid`)                                                                                    |
-| Helpers      | `src/helpers/auth.helper.js` (connexion, vérification OTP, `createSession`, `issueSession`, `issueAccessToken`, `findActiveSession`, résolution logout)                                                                       |
-| Builders     | `src/builders/user.builder.js`, `src/builders/session.builder.js` (`buildSessionData`, `buildSessionRevokedData`)                                                                                                             |
-| Repositories | `src/repositories/user.repository.js` (`findUserById`, `incrementTokenVersion`), `src/repositories/userSession.repository.js` (`createUserSession`, `findSessionBySessionId`, `updateUserSession`), `otpCode.repository.js`   |
-| Views        | `src/views/user.view.js` (`USER_AUTH_VIEW`, `USER_SESSION_VIEW`, `USER_PUBLIC_VIEW` enrichie de `emailVerified`)                                                                                                              |
-| Utils        | `src/utils/password.util.js`, `src/utils/otp.util.js`, `src/utils/crypto.util.js` (`generateUuid`, `hashSha256`), `src/utils/jwt.util.js` (`sessionId`), `src/utils/cookie.util.js`, `src/utils/date.util.js` (`addDuration`) |
-| Intégrations | `src/integrations/email/templates/auth/passwordResetCode.template.js` (phase complémentaire)                                                                                                                                  |
-| Erreurs      | `src/errors/codes/auth.error.codes.js`, `src/errors/domains/auth.errors.js`                                                                                                                                                   |
-| Dépendances  | `express-rate-limit`                                                                                                                                                                                                          |
-| Scripts      | `package.json` : `"db:seed": "node prisma/seed.js"`                                                                                                                                                                           |
+| Couche       | Fichiers                                                                                                                                                                                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Prisma       | `prisma/schema.prisma` (+ migration `UserSession`), `prisma/seed.js` (à venir)                                                                                                                                                                                     |
+| Config       | `src/config/env.js` (`REFRESH_COOKIE_NAME`, `SESSION_EXPIRES_IN`), `.env.example`, `.env.test.example`                                                                                                                                                             |
+| Middlewares  | `src/middlewares/auth.middleware.js`, `src/middlewares/user.middleware.js`, `src/middlewares/session.middleware.js`, `src/middlewares/rateLimit.middleware.js`                                                                                                     |
+| Validators   | `src/validators/auth.validator.js` (login, verifyEmail, resendOtp, changePassword, forgotPassword, resetPassword)                                                                                                                                                  |
+| Routes       | `src/routes/auth.routes.js`                                                                                                                                                                                                                                        |
+| Controllers  | `src/controllers/auth.controller.js`                                                                                                                                                                                                                               |
+| Services     | `src/services/auth.service.js`, `src/services/notifications/auth.notifier.js`                                                                                                                                                                                      |
+| Rules        | `src/rules/auth.rules.js` (`ensureEmailVerified`, `ensureOtpUsable`, `ensureOtpNotExpired`, `ensureSessionExists`, `ensureSessionIsValid`, `ensureCurrentPasswordMatches`, `ensurePasswordChanged`)                                                                |
+| Helpers      | `src/helpers/auth.helper.js` (connexion, vérification OTP, `createSession`, `issueSession`, `issueAccessToken`, `findActiveSession`, résolution logout, `preparePasswordChange`)                                                                                   |
+| Builders     | `src/builders/user.builder.js` (`buildPasswordChangePayload`), `src/builders/session.builder.js` (`buildSessionData`, `buildSessionRevokedData`)                                                                                                                   |
+| Repositories | `src/repositories/user.repository.js` (`findUserById`, `incrementTokenVersion`, `updateUserPasswordAndRevokeSessions`), `src/repositories/userSession.repository.js` (`createUserSession`, `findSessionBySessionId`, `updateUserSession`), `otpCode.repository.js` |
+| Views        | `src/views/user.view.js` (`USER_AUTH_VIEW`, `USER_SESSION_VIEW`, `USER_PUBLIC_VIEW` enrichie de `emailVerified`)                                                                                                                                                   |
+| Utils        | `src/utils/password.util.js`, `src/utils/otp.util.js`, `src/utils/crypto.util.js` (`generateUuid`, `hashSha256`), `src/utils/jwt.util.js` (`sessionId`), `src/utils/cookie.util.js`, `src/utils/date.util.js` (`addDuration`)                                      |
+| Intégrations | `src/integrations/email/templates/auth/passwordResetCode.template.js` (phase complémentaire)                                                                                                                                                                       |
+| Erreurs      | `src/errors/codes/auth.error.codes.js`, `src/errors/domains/auth.errors.js`                                                                                                                                                                                        |
+| Dépendances  | `express-rate-limit`                                                                                                                                                                                                                                               |
+| Scripts      | `package.json` : `"db:seed": "node prisma/seed.js"`                                                                                                                                                                                                                |
 
 ---
 
@@ -296,19 +323,24 @@ Codes partagés utilisés : `VALIDATION_ERROR` (`400`), `UNAUTHORIZED` (`401`),
       contrôlent utilisateur, `tokenVersion` et session ; `authorize` refuse les rôles non
       autorisés en `403`.
 - [x] `GET /me` renvoie l'utilisateur sans champs sensibles.
+- [x] `POST /change-password` vérifie le mot de passe actuel, refuse un mot de passe
+      identique, remplace le hash (argon2), révoque toutes les sessions via `tokenVersion`
+      et `revokedAt`, et efface le cookie refresh.
 - [ ] Le seed crée un compte `ADMIN` vérifié, de façon idempotente.
 - [x] Les routes publiques sensibles sont rate-limitées.
 
 ## Tests prévus
 
 - **Unitaires** : schémas Joi, règles (`emailVerified`, `otpUsable`, `otpNotExpired`,
-  `sessionExists`, `sessionValid`), helpers OTP et session, builders user/session,
-  middlewares `authenticate`/`authorize`/`verifyUserExists`/`verifySession`, utilitaires
+  `sessionExists`, `sessionValid`, `currentPasswordMatches`, `passwordChanged`), helpers
+  OTP, session et changement de mot de passe, builders user/session, middlewares
+  `authenticate`/`authorize`/`verifyUserExists`/`verifySession`, utilitaires
   crypto/date/JWT, fabriques d'erreurs.
 - **Intégration** : parcours inscription → vérification → connexion → `/me` → refresh →
-  logout ; vérification de la session en base, expiration et révocation, logout par access
-  token ou cookie et isolation entre sessions ; erreurs credentials/OTP ; repository
-  `UserSession`.
+  logout → changement de mot de passe ; vérification de la session en base, expiration et
+  révocation, logout par access token ou cookie et isolation entre sessions ; révocation
+  globale et invalidation des jetons après changement de mot de passe ; erreurs
+  credentials/OTP ; repository `UserSession`.
 
 ## Évolutions futures laissées de côté
 
@@ -326,4 +358,4 @@ ultérieures :
 
 ---
 
-**Dernière mise à jour** : 22 décembre 2026
+**Dernière mise à jour** : 24 décembre 2026

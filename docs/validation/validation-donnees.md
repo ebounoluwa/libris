@@ -27,11 +27,11 @@ La validation intervient **avant** le contrôleur. Si elle échoue, le contrôle
 | Fichier                              | Rôle                                                                                                                                                                                                                                                                           |
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/middlewares/joi.middleware.js`  | Middleware `joiValidator` : exécute le schéma, remplace `req[source]`, transmet l'erreur.                                                                                                                                                                                      |
-| `src/validators/auth.validator.js`   | Schémas Joi : inscription (`name`, `email`, `password`), vérification d'email (`email`, `code`), renvoi de code (`email`) et connexion (`email`, `password`).                                                                                                                  |
+| `src/validators/auth.validator.js`   | Schémas Joi : inscription (`name`, `email`, `password`), vérification d'email (`email`, `code`), renvoi de code (`email`), connexion (`email`, `password`) et changement de mot de passe (`currentPassword`, `newPassword`).                                                   |
 | `src/validators/member.validator.js` | Schémas Joi Members : création, mise à jour partielle, changement de statut, query de liste et identifiant UUID v4.                                                                                                                                                            |
 | `src/validators/loan.validator.js`   | Schémas Joi Loans : création, query de liste, query de l'historique d'un membre et identifiant UUID v4.                                                                                                                                                                        |
 | `src/validators/index.js`            | Barrel : exporte tous les validators via spread operator.                                                                                                                                                                                                                      |
-| `src/routes/auth.routes.js`          | Applique les validators sur `register`, `verify-email`, `resend-otp` et `login` après le rate limiter.                                                                                                                                                                         |
+| `src/routes/auth.routes.js`          | Applique les validators sur `register`, `verify-email`, `resend-otp`, `login` et `change-password` (après authentification et contrôle de session pour ce dernier).                                                                                                            |
 | `src/routes/loan.routes.js`          | Applique les validators Loans après `staffAccess` (authentification, session et rôle).                                                                                                                                                                                         |
 | `src/routes/member.routes.js`        | Applique les validators Members après authentification, vérification de session et contrôle de rôle.                                                                                                                                                                           |
 | Tests existants                      | `tests/unit/validators/auth.validator.test.js`, `tests/unit/validators/member.validator.test.js`, `tests/unit/validators/loan.validator.test.js`, `tests/integration/auth.routes.test.js`, `tests/integration/member.routes.test.js`, `tests/integration/loan.routes.test.js`. |
@@ -172,25 +172,26 @@ router.get(
 
 ## 7. Validators existants
 
-| Export                   | Fichier               | Route concernée                                                                                               |
-| ------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `authRegisterSchema`     | `auth.validator.js`   | `POST /api/v1/auth/register`                                                                                  |
-| `authVerifyEmailSchema`  | `auth.validator.js`   | `POST /api/v1/auth/verify-email`                                                                              |
-| `authResendOtpSchema`    | `auth.validator.js`   | `POST /api/v1/auth/resend-otp`                                                                                |
-| `authLoginSchema`        | `auth.validator.js`   | `POST /api/v1/auth/login`                                                                                     |
-| `bookCreateSchema`       | `book.validator.js`   | `POST /api/v1/books`                                                                                          |
-| `bookUpdateSchema`       | `book.validator.js`   | `PATCH /api/v1/books/:id`                                                                                     |
-| `bookListQuerySchema`    | `book.validator.js`   | `GET /api/v1/books`                                                                                           |
-| `bookIdSchema`           | `book.validator.js`   | `GET/PATCH/DELETE /api/v1/books/:id`                                                                          |
-| `memberCreateSchema`     | `member.validator.js` | `POST /api/v1/members`                                                                                        |
-| `memberUpdateSchema`     | `member.validator.js` | `PATCH /api/v1/members/:id`                                                                                   |
-| `memberStatusSchema`     | `member.validator.js` | `PATCH /api/v1/members/:id/status`                                                                            |
-| `memberListQuerySchema`  | `member.validator.js` | `GET /api/v1/members`                                                                                         |
-| `memberIdSchema`         | `member.validator.js` | `GET/PATCH/DELETE /api/v1/members/:id`, `PATCH /api/v1/members/:id/status` et `GET /api/v1/members/:id/loans` |
-| `loanCreateSchema`       | `loan.validator.js`   | `POST /api/v1/loans`                                                                                          |
-| `loanListQuerySchema`    | `loan.validator.js`   | `GET /api/v1/loans`                                                                                           |
-| `loanHistoryQuerySchema` | `loan.validator.js`   | `GET /api/v1/members/:id/loans`                                                                               |
-| `loanIdSchema`           | `loan.validator.js`   | `GET /api/v1/loans/:id` et `POST /api/v1/loans/:id/return`                                                    |
+| Export                     | Fichier               | Route concernée                                                                                               |
+| -------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `authRegisterSchema`       | `auth.validator.js`   | `POST /api/v1/auth/register`                                                                                  |
+| `authVerifyEmailSchema`    | `auth.validator.js`   | `POST /api/v1/auth/verify-email`                                                                              |
+| `authResendOtpSchema`      | `auth.validator.js`   | `POST /api/v1/auth/resend-otp`                                                                                |
+| `authLoginSchema`          | `auth.validator.js`   | `POST /api/v1/auth/login`                                                                                     |
+| `authChangePasswordSchema` | `auth.validator.js`   | `POST /api/v1/auth/change-password`                                                                           |
+| `bookCreateSchema`         | `book.validator.js`   | `POST /api/v1/books`                                                                                          |
+| `bookUpdateSchema`         | `book.validator.js`   | `PATCH /api/v1/books/:id`                                                                                     |
+| `bookListQuerySchema`      | `book.validator.js`   | `GET /api/v1/books`                                                                                           |
+| `bookIdSchema`             | `book.validator.js`   | `GET/PATCH/DELETE /api/v1/books/:id`                                                                          |
+| `memberCreateSchema`       | `member.validator.js` | `POST /api/v1/members`                                                                                        |
+| `memberUpdateSchema`       | `member.validator.js` | `PATCH /api/v1/members/:id`                                                                                   |
+| `memberStatusSchema`       | `member.validator.js` | `PATCH /api/v1/members/:id/status`                                                                            |
+| `memberListQuerySchema`    | `member.validator.js` | `GET /api/v1/members`                                                                                         |
+| `memberIdSchema`           | `member.validator.js` | `GET/PATCH/DELETE /api/v1/members/:id`, `PATCH /api/v1/members/:id/status` et `GET /api/v1/members/:id/loans` |
+| `loanCreateSchema`         | `loan.validator.js`   | `POST /api/v1/loans`                                                                                          |
+| `loanListQuerySchema`      | `loan.validator.js`   | `GET /api/v1/loans`                                                                                           |
+| `loanHistoryQuerySchema`   | `loan.validator.js`   | `GET /api/v1/members/:id/loans`                                                                               |
+| `loanIdSchema`             | `loan.validator.js`   | `GET /api/v1/loans/:id` et `POST /api/v1/loans/:id/return`                                                    |
 
 - `authRegisterSchema` : `name` (2–100 caractères), `email` normalisé et valide,
   `password` d'au moins 8 caractères avec majuscule, minuscule, chiffre et caractère spécial.
@@ -198,6 +199,7 @@ router.get(
   exacte `OTP_CODE_LENGTH` (6 par défaut), tous deux nettoyés par `trim`.
 - `authResendOtpSchema` : `email` normalisé et valide.
 - `authLoginSchema` : `email` normalisé et valide, `password` chaîne non vide (non nettoyée pour ne pas altérer les espaces significatifs).
+- `authChangePasswordSchema` : `currentPassword` chaîne non vide, `newPassword` d'au moins 8 caractères avec majuscule, minuscule, chiffre et caractère spécial ; les deux ne sont pas nettoyés.
 - `bookCreateSchema` : `title` (1–200 caractères), `author` (1–150 caractères),
   `isbn` normalisé (`trim`, retrait des espaces/tirets, majuscules) puis validé en ISBN-10
   ou ISBN-13, `copiesTotal` entier 1–1000 avec défaut `1`.
@@ -277,14 +279,14 @@ middlewares.joiValidator(validators.<action>Dto, 'params');
 
 Tests existants :
 
-| Fichier                                          | Couverture                                                                         |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `tests/unit/validators/auth.validator.test.js`   | Champs requis, formats, normalisation `name`/`email`/`code`, schémas OTP.          |
-| `tests/unit/validators/book.validator.test.js`   | Normalisation ISBN, formats ISBN-10/ISBN-13, bornes des champs, query liste, UUID. |
-| `tests/unit/validators/member.validator.test.js` | Normalisation email, bornes des champs, statut, query liste et UUID.               |
-| `tests/unit/validators/loan.validator.test.js`   | Création, query liste, historique membre, filtres interdits et UUID.               |
-| `tests/unit/middleware/joi.middleware.test.js`   | Transformation du body, `AppError` 400, `req.query` figée.                         |
-| `tests/integration/auth.routes.test.js`          | Comportement de la route d'inscription de bout en bout.                            |
-| `tests/integration/book.routes.test.js`          | Validation des corps, query et params Books et réponses `400` du domaine.          |
-| `tests/integration/member.routes.test.js`        | Validation des corps, query et params Members et réponses `400` du domaine.        |
-| `tests/integration/loan.routes.test.js`          | Validation des corps, query et params Loans et réponses `400` du domaine.          |
+| Fichier                                          | Couverture                                                                                              |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `tests/unit/validators/auth.validator.test.js`   | Champs requis, formats, normalisation `name`/`email`/`code`, schémas OTP et changement de mot de passe. |
+| `tests/unit/validators/book.validator.test.js`   | Normalisation ISBN, formats ISBN-10/ISBN-13, bornes des champs, query liste, UUID.                      |
+| `tests/unit/validators/member.validator.test.js` | Normalisation email, bornes des champs, statut, query liste et UUID.                                    |
+| `tests/unit/validators/loan.validator.test.js`   | Création, query liste, historique membre, filtres interdits et UUID.                                    |
+| `tests/unit/middleware/joi.middleware.test.js`   | Transformation du body, `AppError` 400, `req.query` figée.                                              |
+| `tests/integration/auth.routes.test.js`          | Comportement de la route d'inscription de bout en bout.                                                 |
+| `tests/integration/book.routes.test.js`          | Validation des corps, query et params Books et réponses `400` du domaine.                               |
+| `tests/integration/member.routes.test.js`        | Validation des corps, query et params Members et réponses `400` du domaine.                             |
+| `tests/integration/loan.routes.test.js`          | Validation des corps, query et params Loans et réponses `400` du domaine.                               |
