@@ -13,6 +13,8 @@ les évolutions antérieures correspondent à l'initialisation du projet.
 
 ## [Non publié]
 
+## [0.6.0] - 2026-12-24
+
 ### Ajouté
 
 - **[API]** Gestion des prêts : `POST /api/v1/loans`, `POST /api/v1/loans/:id/return`,
@@ -69,7 +71,8 @@ les évolutions antérieures correspondent à l'initialisation du projet.
   `npm run test:integration`).
 - **[Docs]** Spécifications fonctionnelles du MVP et protocole de contribution.
 
-[non publié]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.5.0...HEAD
+[non publié]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.2.0...v0.3.0
