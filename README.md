@@ -130,7 +130,7 @@ et [docs/tooling/](./docs/tooling/implementation-prettier-layered-backend.md).
 Les quatre domaines du MVP sont implémentés, testés et documentés : **auth**
 (11 endpoints), **books** (5 endpoints), **members** (6 endpoints) et **loans**
 (5 endpoints), soit **27 endpoints**, avec le script `npm run loans:mark-overdue` pour
-basculer les prêts échus en `OVERDUE`. La version courante est `v0.6.0`.
+basculer les prêts échus en `OVERDUE`. La version courante est `v0.7.0`.
 
 ## 🤝 Contribution
 

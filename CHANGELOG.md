@@ -13,6 +13,8 @@ les évolutions antérieures correspondent à l'initialisation du projet.
 
 ## [Non publié]
 
+## [0.7.0] - 2026-12-24
+
 ### Ajouté
 
 - **[API]** Mot de passe oublié et réinitialisation en trois étapes :
@@ -90,7 +92,8 @@ les évolutions antérieures correspondent à l'initialisation du projet.
   `npm run test:integration`).
 - **[Docs]** Spécifications fonctionnelles du MVP et protocole de contribution.
 
-[non publié]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.6.0...HEAD
+[non publié]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.3.0...v0.4.0
