@@ -1,6 +1,7 @@
 const helpers = require("../../../src/helpers");
 const repositories = require("../../../src/repositories");
 const utils = require("../../../src/utils");
+const rules = require("../../../src/rules");
 const builders = require("../../../src/builders");
 const views = require("../../../src/views");
 const errors = require("../../../src/errors");
@@ -99,6 +100,120 @@ describe("helpers/auth.helper", () => {
       code: "001234",
       expiresInMinutes: config.otp.ttlMinutes,
     });
+  });
+});
+
+describe("helpers/auth.helper — changement de mot de passe", () => {
+  const currentPassword = "Secret123!";
+  const newPassword = "Nouveau123!";
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("vérifie le mot de passe actuel, hache le nouveau et assemble le payload", async () => {
+    // Arrange
+    const user = {
+      id: "user-1",
+      email: "alice@example.com",
+      passwordHash: "old-hash",
+      tokenVersion: 0,
+    };
+    const payload = {
+      userId: "user-1",
+      passwordHash: "new-hash",
+      revokedAt: expect.any(Date),
+    };
+    const find = jest
+      .spyOn(repositories, "findUserById")
+      .mockResolvedValue(user);
+    const exists = jest.spyOn(rules, "ensureUserExists");
+    const current = jest
+      .spyOn(rules, "ensureCurrentPasswordMatches")
+      .mockResolvedValue(undefined);
+    const changed = jest.spyOn(rules, "ensurePasswordChanged");
+    const hash = jest
+      .spyOn(utils, "hashPassword")
+      .mockResolvedValue("new-hash");
+    const build = jest
+      .spyOn(builders, "buildPasswordChangePayload")
+      .mockReturnValue(payload);
+
+    // Act
+    const result = await helpers.preparePasswordChange({
+      userId: user.id,
+      currentPassword,
+      newPassword,
+    });
+
+    // Assert
+    expect(find).toHaveBeenCalledWith("user-1", views.USER_AUTH_VIEW);
+    expect(exists).toHaveBeenCalledWith(user);
+    expect(current).toHaveBeenCalledWith(user, currentPassword);
+    expect(changed).toHaveBeenCalledWith(currentPassword, newPassword);
+    expect(hash).toHaveBeenCalledWith(newPassword);
+    expect(build).toHaveBeenCalledWith({
+      userId: user.id,
+      passwordHash: "new-hash",
+      revokedAt: expect.any(Date),
+    });
+    expect(find.mock.invocationCallOrder[0]).toBeLessThan(
+      current.mock.invocationCallOrder[0],
+    );
+    expect(current.mock.invocationCallOrder[0]).toBeLessThan(
+      changed.mock.invocationCallOrder[0],
+    );
+    expect(changed.mock.invocationCallOrder[0]).toBeLessThan(
+      hash.mock.invocationCallOrder[0],
+    );
+    expect(result).toBe(payload);
+  });
+
+  it("refuse un mot de passe actuel incorrect sans hacher le nouveau", async () => {
+    // Arrange
+    jest.spyOn(repositories, "findUserById").mockResolvedValue({
+      id: "user-1",
+      passwordHash: "old-hash",
+    });
+    const error = errors.invalidCurrentPasswordError();
+    jest.spyOn(rules, "ensureCurrentPasswordMatches").mockRejectedValue(error);
+    const hash = jest.spyOn(utils, "hashPassword");
+
+    // Act
+    const promise = helpers.preparePasswordChange({
+      userId: "user-1",
+      currentPassword,
+      newPassword,
+    });
+
+    // Assert
+    await expect(promise).rejects.toBe(error);
+    expect(hash).not.toHaveBeenCalled();
+  });
+
+  it("refuse un nouveau mot de passe identique sans hacher", async () => {
+    // Arrange
+    jest.spyOn(repositories, "findUserById").mockResolvedValue({
+      id: "user-1",
+      passwordHash: "old-hash",
+    });
+    jest.spyOn(rules, "ensureCurrentPasswordMatches").mockResolvedValue();
+    const error = errors.passwordUnchangedError();
+    jest.spyOn(rules, "ensurePasswordChanged").mockImplementation(() => {
+      throw error;
+    });
+    const hash = jest.spyOn(utils, "hashPassword");
+
+    // Act
+    const promise = helpers.preparePasswordChange({
+      userId: "user-1",
+      currentPassword,
+      newPassword: currentPassword,
+    });
+
+    // Assert
+    await expect(promise).rejects.toBe(error);
+    expect(hash).not.toHaveBeenCalled();
   });
 });
 

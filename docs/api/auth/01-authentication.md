@@ -16,21 +16,23 @@ l'access token est renvoyé dans le corps de la réponse et le refresh token est
 dans un cookie `httpOnly`. Les deux jetons portent le `sessionId` de la session, dont
 seul le hash SHA-256 est conservé en base. `GET /me` expose le profil courant après
 vérification de l'utilisateur et de sa session, `POST /refresh` émet un nouvel access
-token pour la même session sans reposer le cookie, et `POST /logout` révoque la session
-courante.
+token pour la même session sans reposer le cookie, `POST /logout` révoque la session
+courante et `POST /change-password` remplace le mot de passe puis révoque toutes les
+sessions de l'utilisateur.
 
-| Endpoint                         | Accès                  | Rôle                                                                  |
-| -------------------------------- | ---------------------- | --------------------------------------------------------------------- |
-| `POST /api/v1/auth/register`     | Public                 | Créer un compte et envoyer le code de vérification                    |
-| `POST /api/v1/auth/verify-email` | Public                 | Vérifier l'adresse email avec le code OTP                             |
-| `POST /api/v1/auth/resend-otp`   | Public                 | Renvoyer un code de vérification                                      |
-| `POST /api/v1/auth/login`        | Public                 | Ouvrir une session persistée (access token + cookie refresh)          |
-| `GET /api/v1/auth/me`            | Authentifié            | Renvoyer le profil courant si l'utilisateur et la session sont actifs |
-| `POST /api/v1/auth/refresh`      | Cookie refresh         | Émettre un nouvel access token pour la session active                 |
-| `POST /api/v1/auth/logout`       | Access token ou cookie | Révoquer la session courante et effacer le cookie refresh             |
+| Endpoint                            | Accès                  | Rôle                                                                     |
+| ----------------------------------- | ---------------------- | ------------------------------------------------------------------------ |
+| `POST /api/v1/auth/register`        | Public                 | Créer un compte et envoyer le code de vérification                       |
+| `POST /api/v1/auth/verify-email`    | Public                 | Vérifier l'adresse email avec le code OTP                                |
+| `POST /api/v1/auth/resend-otp`      | Public                 | Renvoyer un code de vérification                                         |
+| `POST /api/v1/auth/login`           | Public                 | Ouvrir une session persistée (access token + cookie refresh)             |
+| `GET /api/v1/auth/me`               | Authentifié            | Renvoyer le profil courant si l'utilisateur et la session sont actifs    |
+| `POST /api/v1/auth/refresh`         | Cookie refresh         | Émettre un nouvel access token pour la session active                    |
+| `POST /api/v1/auth/logout`          | Access token ou cookie | Révoquer la session courante et effacer le cookie refresh                |
+| `POST /api/v1/auth/change-password` | Authentifié            | Changer le mot de passe et révoquer toutes les sessions de l'utilisateur |
 
-Les routes publiques d'authentification (`register`, `verify-email`, `resend-otp`,
-`login`, `refresh`) partagent le même rate limiter par IP
+Les routes d'authentification (`register`, `verify-email`, `resend-otp`, `login`,
+`refresh`, `change-password`) partagent le même rate limiter par IP
 (`RATE_LIMIT_AUTH_MAX` requêtes par `RATE_LIMIT_WINDOW_MINUTES` minutes ; voir
 [conventions](../../api/conventions.md)). Un dépassement renvoie `429 TOO_MANY_REQUESTS`.
 
@@ -510,7 +512,79 @@ par un cookie refresh valide (`Cookie: refreshToken=<jwt>`).
 
 ---
 
-## 1.8 Traitement interne
+## 1.8 Changer le mot de passe
+
+**POST** `/api/v1/auth/change-password`
+
+Remplace le mot de passe de l'utilisateur authentifié après vérification du mot de passe
+actuel, puis révoque toutes ses sessions.
+
+### Requête
+
+Authentifié par un access token valide (`Authorization: Bearer <accessToken>`), avec le
+même contrôle de l'utilisateur et de la session que `GET /me`.
+
+```json
+{
+  "currentPassword": "Motdepasse-solide1!",
+  "newPassword": "Nouveau-mot-de-passe1!"
+}
+```
+
+| Champ           | Type   | Requis | Validation                                                               |
+| --------------- | ------ | ------ | ------------------------------------------------------------------------ |
+| currentPassword | string | ✅     | chaîne non vide (non nettoyée pour préserver les espaces significatifs)  |
+| newPassword     | string | ✅     | 8 caractères minimum, majuscule, minuscule, chiffre et caractère spécial |
+
+### Réponse
+
+**✅ 200 OK**
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Mot de passe modifié avec succès. Veuillez vous reconnecter.",
+  "data": null
+}
+```
+
+Le cookie refresh est effacé (`Max-Age=0`).
+
+### Règles métier
+
+1. L'utilisateur est rechargé avec `USER_AUTH_VIEW` (incluant `passwordHash` et
+   `tokenVersion`) ; introuvable → `UNAUTHORIZED` (`401`).
+2. `currentPassword` est vérifié contre le hash argon2 (`ensureCurrentPasswordMatches`) ;
+   incorrect → `INVALID_CURRENT_PASSWORD` (`400`).
+3. `newPassword` doit être différent de `currentPassword` ; identique →
+   `PASSWORD_UNCHANGED` (`400`).
+4. Le nouveau mot de passe est haché avec argon2, puis dans une transaction :
+   `User.passwordHash` est remplacé, `User.tokenVersion` est incrémentée et toutes les
+   sessions actives (`revokedAt = null`) de l'utilisateur reçoivent `revokedAt`.
+5. Les access et refresh tokens émis avant le changement sont refusés en `401
+TOKEN_VERSION_MISMATCH` ; l'utilisateur doit se reconnecter avec le nouveau mot de
+   passe.
+
+**❌ Erreurs**
+
+| Code HTTP | Code                       | Description                                                       |
+| --------- | -------------------------- | ----------------------------------------------------------------- |
+| 400       | `VALIDATION_ERROR`         | Corps invalide (champ manquant, nouveau mot de passe trop faible) |
+| 400       | `INVALID_CURRENT_PASSWORD` | Mot de passe actuel incorrect                                     |
+| 400       | `PASSWORD_UNCHANGED`       | Nouveau mot de passe identique à l'actuel                         |
+| 401       | `TOKEN_INVALID_OR_EXPIRED` | Token absent, invalide, expiré ou incomplet                       |
+| 401       | `INVALID_TOKEN_TYPE`       | Refresh token utilisé à la place d'un access token                |
+| 401       | `UNAUTHORIZED`             | Utilisateur introuvable                                           |
+| 401       | `TOKEN_VERSION_MISMATCH`   | Version de jetons obsolète                                        |
+| 401       | `SESSION_NOT_FOUND`        | Session absente de la base                                        |
+| 401       | `SESSION_EXPIRED`          | Session expirée (`expiresAt <= now`)                              |
+| 401       | `SESSION_REVOKED`          | Session révoquée (`revokedAt` renseignée)                         |
+| 429       | `TOO_MANY_REQUESTS`        | Rate limiting dépassé                                             |
+
+---
+
+## 1.9 Traitement interne
 
 ### Inscription
 
@@ -618,9 +692,27 @@ route → controller → service → helper → repositories → Prisma
    `repositories.updateUserSession(session.sessionIdHash, { revokedAt })` ; le
    **controller** efface le cookie et répond `204`.
 
+### Changement de mot de passe
+
+```text
+route → rate limiter → authenticate → verifyUserExists → verifySession → validator → controller → service → helper → rules → repositories → Prisma (transaction)
+                                                                                          └→ utils (argon2)
+```
+
+1. La chaîne `authenticate` → `verifyUserExists` → `verifySession` valide l'access token,
+   l'utilisateur et la session active ; le **validator** contrôle la forme du corps.
+2. Le **service** appelle `helpers.preparePasswordChange` : chargement de l'utilisateur
+   (`USER_AUTH_VIEW`), vérification du mot de passe actuel (`ensureCurrentPasswordMatches`),
+   refus d'un mot de passe identique (`ensurePasswordChanged`) puis hachage argon2 du
+   nouveau mot de passe et assemblage du payload par `builders.buildPasswordChangePayload`.
+3. Le **repository** `updateUserPasswordAndRevokeSessions` met à jour `passwordHash` et
+   incrémente `tokenVersion` puis révoque toutes les sessions actives de l'utilisateur dans
+   la même transaction Prisma.
+4. Le **controller** efface le cookie refresh et répond `200` avec `data: null`.
+
 ---
 
-## 1.9 Modèle de session et évolutions futures
+## 1.10 Modèle de session et évolutions futures
 
 Le modèle `UserSession` conserve uniquement `id`, `sessionIdHash` (`@unique`), `userId`
 (relation `User.sessions`, suppression en cascade), `expiresAt`, `revokedAt` et
@@ -637,8 +729,8 @@ Cette version allégée laisse volontairement hors périmètre, pour des évolut
 - la purge périodique des sessions expirées, la rétention (`SESSION_RETENTION_DAYS`), les
   jobs planifiés et l'arrêt gracieux associé ;
 - la rotation du refresh token et la détection de réutilisation ;
-- la révocation globale des sessions d'un utilisateur (`tokenVersion` incrémentée) et les
-  endpoints de gestion ou de liste des sessions ;
+- les endpoints de gestion ou de liste des sessions (la révocation globale via
+  `tokenVersion` est déjà utilisée par `change-password`) ;
 - le mot de passe oublié et la réinitialisation du mot de passe.
 
 ---
@@ -653,4 +745,4 @@ Cette version allégée laisse volontairement hors périmètre, pour des évolut
 
 ---
 
-**Dernière mise à jour** : 22 décembre 2026
+**Dernière mise à jour** : 24 décembre 2026

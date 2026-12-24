@@ -186,6 +186,58 @@ describe("services/auth.service", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
+  it("orchestre la préparation puis la mise à jour du mot de passe et la révocation des sessions", async () => {
+    // Arrange
+    const data = {
+      userId: "user-1",
+      currentPassword: "Secret123!",
+      newPassword: "Nouveau123!",
+    };
+    const payload = {
+      userId: "user-1",
+      passwordHash: "new-hash",
+      revokedAt: new Date("2026-12-24T12:00:00.000Z"),
+    };
+    const prepare = jest
+      .spyOn(helpers, "preparePasswordChange")
+      .mockResolvedValue(payload);
+    const update = jest
+      .spyOn(repositories, "updateUserPasswordAndRevokeSessions")
+      .mockResolvedValue({ id: "user-1" });
+
+    // Act
+    const result = await services.changePassword(data);
+
+    // Assert
+    expect(prepare).toHaveBeenCalledWith(data);
+    expect(update).toHaveBeenCalledWith(payload, views.USER_PUBLIC_VIEW);
+    expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(
+      update.mock.invocationCallOrder[0],
+    );
+    expect(result).toBeUndefined();
+  });
+
+  it("propage l’erreur de préparation sans mettre à jour le mot de passe", async () => {
+    // Arrange
+    const error = errors.invalidCurrentPasswordError();
+    jest.spyOn(helpers, "preparePasswordChange").mockRejectedValue(error);
+    const update = jest.spyOn(
+      repositories,
+      "updateUserPasswordAndRevokeSessions",
+    );
+
+    // Act
+    const promise = services.changePassword({
+      userId: "user-1",
+      currentPassword: "Mauvais123!",
+      newPassword: "Nouveau123!",
+    });
+
+    // Assert
+    await expect(promise).rejects.toBe(error);
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it("orchestre la connexion, la création de session puis l’émission des jetons", async () => {
     // Arrange
     const data = { email: "alice@example.com", password: "secret123" };

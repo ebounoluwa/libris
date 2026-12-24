@@ -13,6 +13,8 @@
 | `OTP_EXPIRED`              | `400` | Code OTP expiré.                                        |
 | `OTP_MAX_ATTEMPTS_REACHED` | `429` | Nombre maximal de tentatives de vérification atteint.   |
 | `INVALID_CREDENTIALS`      | `401` | Email inconnu ou mot de passe incorrect à la connexion. |
+| `INVALID_CURRENT_PASSWORD` | `400` | Mot de passe actuel incorrect lors du changement.       |
+| `PASSWORD_UNCHANGED`       | `400` | Nouveau mot de passe identique à l'actuel.              |
 | `EMAIL_NOT_VERIFIED`       | `403` | Connexion refusée avant vérification de l'email.        |
 | `TOKEN_INVALID_OR_EXPIRED` | `401` | Access token absent, invalide, expiré ou incomplet.     |
 | `INVALID_TOKEN_TYPE`       | `401` | Type de jeton incorrect (refresh au lieu d'access).     |
@@ -30,7 +32,7 @@
 | `VALIDATION_ERROR`  | `400` | Corps invalide sur les routes auth (dont `login`).                                                          |
 | `UNAUTHORIZED`      | `401` | Access token absent/invalide/expiré, session révoquée, refresh invalide ou email inconnu à la vérification. |
 | `FORBIDDEN`         | `403` | Rôle insuffisant sur une route protégée par `authorize`.                                                    |
-| `TOO_MANY_REQUESTS` | `429` | Rate limiting dépassé sur les routes publiques (inscription, OTP, login, refresh).                          |
+| `TOO_MANY_REQUESTS` | `429` | Rate limiting dépassé sur les routes auth (inscription, OTP, login, refresh, changement de mot de passe).   |
 
 L'enveloppe, les codes partagés et les traductions Prisma/JWT sont décrits dans
 la [référence des erreurs](../../errors/reference-erreurs.md).
@@ -52,4 +54,4 @@ Voir les [conventions de l'API](../../api/conventions.md).
 
 ---
 
-**Dernière mise à jour** : 22 décembre 2026
+**Dernière mise à jour** : 24 décembre 2026

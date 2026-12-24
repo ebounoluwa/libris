@@ -69,7 +69,8 @@ construit `meta` ; les repositories reçoivent `skip`/`take`/filtres déjà calc
 - **Rate limiting** : ajouter la dépendance `express-rate-limit` et un middleware
   `src/middlewares/rateLimit.middleware.js`, appliqué aux routes publiques sensibles
   (`/auth/login`, `/auth/register`, `/auth/verify-email`, `/auth/resend-otp`,
-  `/auth/forgot-password`, `/auth/reset-password`, `/auth/refresh`). Limite indicative :
+  `/auth/change-password`, `/auth/forgot-password`, `/auth/reset-password`,
+  `/auth/refresh`). Limite indicative :
   10 requêtes / 15 min / IP sur `login` et les OTP ; réponse `429` au format d'erreur commun
   (code `TOO_MANY_REQUESTS` à ajouter aux codes partagés).
 - **Autorisation** : toutes les routes `books`, `members`, `loans` sont protégées par

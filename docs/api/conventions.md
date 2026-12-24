@@ -58,15 +58,17 @@
 - **Vérification et révocation** : les routes protégées et `refresh` vérifient
   l'utilisateur (`tokenVersion`) puis la session (`expiresAt`, `revokedAt`). `POST
 /api/v1/auth/logout` révoque la session courante en renseignant `revokedAt`, sans
-  incrémenter `User.tokenVersion` ; les autres sessions restent actives. `tokenVersion`
-  reste contrôlé et disponible pour une future révocation globale.
+  incrémenter `User.tokenVersion` ; les autres sessions restent actives. `POST
+/api/v1/auth/change-password` incrémente `User.tokenVersion`, révoque toutes les sessions
+  actives de l'utilisateur et efface le cookie refresh : tous ses jetons deviennent
+  invalides (`TOKEN_VERSION_MISMATCH`).
 
 ---
 
 ## Rate limiting
 
-Les routes publiques d'authentification (`register`, `verify-email`, `resend-otp`, `login`,
-`refresh`) partagent un limiteur par IP (`express-rate-limit`) :
+Les routes d'authentification (`register`, `verify-email`, `resend-otp`, `login`,
+`refresh`, `change-password`) partagent un limiteur par IP (`express-rate-limit`) :
 
 | Variable                    | Défaut | Rôle                                         |
 | --------------------------- | ------ | -------------------------------------------- |
@@ -124,4 +126,4 @@ Les erreurs sont décrites dans [errors.md](../errors/reference-erreurs.md).
 
 ---
 
-**Dernière mise à jour** : 22 décembre 2026
+**Dernière mise à jour** : 24 décembre 2026
