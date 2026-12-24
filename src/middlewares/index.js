@@ -10,6 +10,7 @@ const sessionMiddleware = require("./session.middleware");
 const notFoundMiddleware = require("./notFound.middleware");
 const joiMiddleware = require("./joi.middleware");
 const rateLimitMiddleware = require("./rateLimit.middleware");
+const staffMiddleware = require("./staff.middleware");
 
 module.exports = {
   ...errorHandlerMiddleware,
@@ -19,5 +20,6 @@ module.exports = {
   ...sessionMiddleware,
   ...notFoundMiddleware,
   ...rateLimitMiddleware,
+  ...staffMiddleware,
   validate: joiMiddleware,
 };
