@@ -1,4 +1,4 @@
-const { MEMBER_STATUS } = require("../../../src/constants");
+const { MEMBER_STATUS, LOAN_STATUS } = require("../../../src/constants");
 const controllers = require("../../../src/controllers");
 const services = require("../../../src/services");
 const { buildRes } = require("../../helpers/http.helper");
@@ -110,6 +110,53 @@ describe("controllers/member.controller", () => {
 
     // Act
     const promise = controllers.createMember({ body: {} }, buildRes());
+
+    // Assert
+    await expect(promise).rejects.toBe(error);
+  });
+
+  it("répond 200 avec l'historique des prêts d'un membre formaté", async () => {
+    // Arrange
+    const page = {
+      items: [{ id: "loan-1", fineAmount: "2" }],
+      meta: { page: 2, limit: 5, total: 6, totalPages: 2 },
+    };
+    const list = jest
+      .spyOn(services, "listMemberLoans")
+      .mockResolvedValue(page);
+    const req = {
+      params: { id: "member-1" },
+      query: { page: "2", limit: "5", status: LOAN_STATUS.RETURNED },
+    };
+    const res = buildRes();
+
+    // Act
+    await controllers.listMemberLoans(req, res);
+
+    // Assert
+    expect(list).toHaveBeenCalledWith("member-1", req.query);
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      statusCode: 200,
+      message: "Historique des prêts du membre récupéré avec succès.",
+      data: {
+        items: [{ id: "loan-1", fineAmount: "2.00" }],
+        meta: page.meta,
+      },
+    });
+  });
+
+  it("propage le rejet du service d'historique membre", async () => {
+    // Arrange
+    const error = new Error("member not found");
+    jest.spyOn(services, "listMemberLoans").mockRejectedValue(error);
+
+    // Act
+    const promise = controllers.listMemberLoans(
+      { params: { id: "member-1" }, query: {} },
+      buildRes(),
+    );
 
     // Assert
     await expect(promise).rejects.toBe(error);

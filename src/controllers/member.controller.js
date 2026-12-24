@@ -1,4 +1,5 @@
 const services = require("../services");
+const utils = require("../utils");
 const { HTTP_STATUS } = require("../constants");
 
 /** Adaptation HTTP de la liste paginée des membres. */
@@ -9,6 +10,25 @@ exports.listMembers = async (req, res) => {
     success: true,
     statusCode: HTTP_STATUS.OK,
     message: "Liste des membres récupérée avec succès.",
+    data,
+  });
+};
+
+/** Adaptation HTTP de l'historique des prêts d'un membre. */
+exports.listMemberLoans = async (req, res) => {
+  const page = await services.listMemberLoans(req.params.id, req.query);
+  const data = {
+    ...page,
+    items: page.items.map((loan) => ({
+      ...loan,
+      fineAmount: utils.formatMoney(loan.fineAmount),
+    })),
+  };
+
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    statusCode: HTTP_STATUS.OK,
+    message: "Historique des prêts du membre récupéré avec succès.",
     data,
   });
 };

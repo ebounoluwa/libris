@@ -3,17 +3,11 @@ const express = require("express");
 const middlewares = require("../middlewares");
 const validators = require("../validators");
 const controllers = require("../controllers");
-const { ROLE } = require("../constants");
 
 const router = express.Router();
 
 // Toutes les routes Books exigent un personnel authentifié avec une session active.
-router.use(
-  middlewares.authenticate,
-  middlewares.verifyUserExists,
-  middlewares.verifySession,
-  middlewares.authorize(ROLE.ADMIN, ROLE.LIBRARIAN),
-);
+router.use(middlewares.staffAccess);
 
 /** Déclare GET /books pour la liste paginée des livres. */
 router.get(
