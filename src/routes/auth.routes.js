@@ -49,6 +49,17 @@ router.get(
   controllers.getCurrentUser,
 );
 
+/** Déclare POST /auth/change-password pour un utilisateur authentifié. */
+router.post(
+  "/change-password",
+  middlewares.authOtpRateLimiter,
+  middlewares.authenticate,
+  middlewares.verifyUserExists,
+  middlewares.verifySession,
+  middlewares.validate(validators.authChangePasswordSchema),
+  controllers.changePassword,
+);
+
 /** Déclare POST /auth/refresh (cookie refresh) et le branche sur le contrôleur auth. */
 router.post("/refresh", middlewares.authOtpRateLimiter, controllers.refresh);
 

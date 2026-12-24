@@ -28,6 +28,22 @@ exports.verifyEmail = async (req, res) => {
   });
 };
 
+/** Adaptation HTTP du changement de mot de passe : met à jour puis efface le cookie refresh. */
+exports.changePassword = async (req, res) => {
+  await services.changePassword({
+    userId: req.user.userId,
+    ...req.body,
+  });
+  utils.clearRefreshCookie(res);
+
+  return res.status(HTTP_STATUS.OK).json({
+    success: true,
+    statusCode: HTTP_STATUS.OK,
+    message: "Mot de passe modifié avec succès. Veuillez vous reconnecter.",
+    data: null,
+  });
+};
+
 /** Adaptation HTTP du renvoi de code : répond de façon générique sans révéler le compte. */
 exports.resendOtp = async (req, res) => {
   // Le résultat n'est pas exposé : la réponse reste identique pour tous les emails.
