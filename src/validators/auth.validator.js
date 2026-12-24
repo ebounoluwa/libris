@@ -1,13 +1,6 @@
 const Joi = require("joi");
 const config = require("../config");
-const {
-  EMAIL_MESSAGES,
-  NAME_MESSAGES,
-  PASSWORD_REQUIRED_MESSAGES,
-  PASSWORD_MESSAGES,
-  NEW_PASSWORD_MESSAGES,
-  CURRENT_PASSWORD_MESSAGES,
-} = require("../constants");
+const constants = require("../constants");
 
 // Au moins 8 caractères, une minuscule, une majuscule, un chiffre et un caractère spécial.
 const PASSWORD_COMPLEXITY_PATTERN =
@@ -15,20 +8,25 @@ const PASSWORD_COMPLEXITY_PATTERN =
 
 /** Schéma Joi du corps d'inscription (name, email, password). */
 exports.authRegisterSchema = Joi.object({
-  name: Joi.string().trim().min(2).max(100).required().messages(NAME_MESSAGES),
+  name: Joi.string()
+    .trim()
+    .min(2)
+    .max(100)
+    .required()
+    .messages({ ...constants.NAME_MESSAGES }),
 
   email: Joi.string()
     .trim()
     .lowercase()
     .email()
     .required()
-    .messages(EMAIL_MESSAGES),
+    .messages({ ...constants.EMAIL_MESSAGES }),
 
   password: Joi.string()
     .min(8)
     .pattern(PASSWORD_COMPLEXITY_PATTERN)
     .required()
-    .messages(PASSWORD_MESSAGES),
+    .messages({ ...constants.PASSWORD_MESSAGES }),
 });
 
 /** Schéma Joi du corps de renvoi du code de vérification (email). */
@@ -38,7 +36,7 @@ exports.authResendOtpSchema = Joi.object({
     .lowercase()
     .email()
     .required()
-    .messages(EMAIL_MESSAGES),
+    .messages({ ...constants.EMAIL_MESSAGES }),
 });
 
 /** Schéma Joi du corps de vérification d'email (email, code). */
@@ -48,7 +46,7 @@ exports.authVerifyEmailSchema = Joi.object({
     .lowercase()
     .email()
     .required()
-    .messages(EMAIL_MESSAGES),
+    .messages({ ...constants.EMAIL_MESSAGES }),
 
   // Code OTP : chiffres uniquement, longueur exacte issue de OTP_CODE_LENGTH.
   code: Joi.string()
@@ -68,13 +66,15 @@ exports.authVerifyEmailSchema = Joi.object({
 
 /** Schéma Joi du changement de mot de passe (mot de passe actuel + nouveau). */
 exports.authChangePasswordSchema = Joi.object({
-  currentPassword: Joi.string().required().messages(CURRENT_PASSWORD_MESSAGES),
+  currentPassword: Joi.string()
+    .required()
+    .messages({ ...constants.CURRENT_PASSWORD_MESSAGES }),
 
   newPassword: Joi.string()
     .min(8)
     .pattern(PASSWORD_COMPLEXITY_PATTERN)
     .required()
-    .messages(NEW_PASSWORD_MESSAGES),
+    .messages({ ...constants.NEW_PASSWORD_MESSAGES }),
 });
 
 /** Schéma Joi du corps de connexion (email, password). */
@@ -84,7 +84,9 @@ exports.authLoginSchema = Joi.object({
     .lowercase()
     .email()
     .required()
-    .messages(EMAIL_MESSAGES),
+    .messages({ ...constants.EMAIL_MESSAGES }),
 
-  password: Joi.string().required().messages(PASSWORD_REQUIRED_MESSAGES),
+  password: Joi.string()
+    .required()
+    .messages({ ...constants.PASSWORD_REQUIRED_MESSAGES }),
 });

@@ -1,12 +1,5 @@
 const Joi = require("joi");
-const {
-  PAGE_MESSAGES,
-  LIMIT_MESSAGES,
-  PARTIAL_UPDATE_MESSAGES,
-  BOOK_TITLE_MESSAGES,
-  BOOK_AUTHOR_MESSAGES,
-  BOOK_COPIES_MESSAGES,
-} = require("../constants");
+const constants = require("../constants");
 
 const ISBN_PATTERN = /^(?:\d{9}[\dX]|\d{13})$/;
 
@@ -32,13 +25,13 @@ exports.bookCreateSchema = Joi.object({
     .min(1)
     .max(200)
     .required()
-    .messages(BOOK_TITLE_MESSAGES),
+    .messages({ ...constants.BOOK_TITLE_MESSAGES }),
   author: Joi.string()
     .trim()
     .min(1)
     .max(150)
     .required()
-    .messages(BOOK_AUTHOR_MESSAGES),
+    .messages({ ...constants.BOOK_AUTHOR_MESSAGES }),
   isbn: isbnBaseSchema.required().messages({
     "any.required": "L'ISBN est requis.",
   }),
@@ -47,32 +40,44 @@ exports.bookCreateSchema = Joi.object({
     .min(1)
     .max(1000)
     .default(1)
-    .messages(BOOK_COPIES_MESSAGES),
+    .messages({ ...constants.BOOK_COPIES_MESSAGES }),
 });
 
 /** Schéma Joi du corps de mise à jour partielle d'un livre. */
 exports.bookUpdateSchema = Joi.object({
-  title: Joi.string().trim().min(1).max(200).messages(BOOK_TITLE_MESSAGES),
-  author: Joi.string().trim().min(1).max(150).messages(BOOK_AUTHOR_MESSAGES),
+  title: Joi.string()
+    .trim()
+    .min(1)
+    .max(200)
+    .messages({ ...constants.BOOK_TITLE_MESSAGES }),
+  author: Joi.string()
+    .trim()
+    .min(1)
+    .max(150)
+    .messages({ ...constants.BOOK_AUTHOR_MESSAGES }),
   isbn: isbnBaseSchema,
   copiesTotal: Joi.number()
     .integer()
     .min(1)
     .max(1000)
-    .messages(BOOK_COPIES_MESSAGES),
+    .messages({ ...constants.BOOK_COPIES_MESSAGES }),
 })
   .min(1)
-  .messages(PARTIAL_UPDATE_MESSAGES);
+  .messages({ ...constants.PARTIAL_UPDATE_MESSAGES });
 
 /** Schéma Joi des paramètres de liste des livres. */
 exports.bookListQuerySchema = Joi.object({
-  page: Joi.number().integer().min(1).default(1).messages(PAGE_MESSAGES),
+  page: Joi.number()
+    .integer()
+    .min(1)
+    .default(1)
+    .messages({ ...constants.PAGE_MESSAGES }),
   limit: Joi.number()
     .integer()
     .min(1)
     .max(100)
     .default(20)
-    .messages(LIMIT_MESSAGES),
+    .messages({ ...constants.LIMIT_MESSAGES }),
   search: Joi.string().trim().allow("").messages({
     "string.base": "La recherche doit être une chaîne de caractères.",
   }),
