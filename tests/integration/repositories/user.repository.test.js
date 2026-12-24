@@ -154,4 +154,120 @@ describe("repositories/user.repository (intégration)", () => {
     expect(tokenVersion).toBe(1);
     expect(user.tokenVersion).toBe(1);
   });
+
+  it("réinitialise le mot de passe avec un jeton, révoque les sessions et consomme les jetons", async () => {
+    // Arrange
+    const email = uniqueEmail();
+    const created = await repositories.createUser(
+      { name: "Test User", email, passwordHash: "old-hash" },
+      views.USER_PUBLIC_VIEW,
+    );
+    createdIds.push(created.id);
+
+    const activeSessionHash = `active-${created.id}`;
+    const revokedAt = new Date("2026-12-24T12:00:00.000Z");
+    const expiresAt = new Date("2026-12-24T12:10:00.000Z");
+    const targetHash = `target-${created.id}`;
+    const otherHash = `other-${created.id}`;
+    await repositories.createUserSession({
+      sessionIdHash: activeSessionHash,
+      userId: created.id,
+      expiresAt: new Date("2026-12-25T12:00:00.000Z"),
+    });
+    const target = await repositories.createPasswordResetToken({
+      userId: created.id,
+      tokenHash: targetHash,
+      expiresAt,
+    });
+    await repositories.createPasswordResetToken({
+      userId: created.id,
+      tokenHash: otherHash,
+      expiresAt,
+    });
+    const payload = {
+      tokenId: target.id,
+      userId: created.id,
+      passwordHash: "new-hash",
+      revokedAt,
+    };
+
+    // Act
+    const updated = await repositories.resetUserPasswordWithToken(
+      payload,
+      views.USER_PUBLIC_VIEW,
+    );
+    const replayed = await repositories.resetUserPasswordWithToken(
+      { ...payload, passwordHash: "other-hash" },
+      views.USER_PUBLIC_VIEW,
+    );
+
+    // Assert
+    expect(updated).toMatchObject({ id: created.id, email });
+    expect(updated).not.toHaveProperty("passwordHash");
+    expect(replayed).toBeNull();
+
+    const user = await repositories.findUserById(
+      created.id,
+      views.USER_AUTH_VIEW,
+    );
+    expect(user).toMatchObject({ passwordHash: "new-hash", tokenVersion: 1 });
+
+    const session =
+      await repositories.findSessionBySessionId(activeSessionHash);
+    const consumedTarget =
+      await repositories.findPasswordResetTokenByHash(targetHash);
+    const consumedOther =
+      await repositories.findPasswordResetTokenByHash(otherHash);
+    expect(session.revokedAt).toEqual(revokedAt);
+    expect(consumedTarget.usedAt).toEqual(revokedAt);
+    expect(consumedOther.usedAt).toEqual(revokedAt);
+  });
+
+  it("refuse un jeton expiré ou inconnu sans modifier le compte", async () => {
+    // Arrange
+    const email = uniqueEmail();
+    const created = await repositories.createUser(
+      { name: "Test User", email, passwordHash: "old-hash" },
+      views.USER_PUBLIC_VIEW,
+    );
+    createdIds.push(created.id);
+
+    const sessionHash = `active-${created.id}`;
+    const revokedAt = new Date("2026-12-24T12:00:00.000Z");
+    const tokenHash = `expired-${created.id}`;
+    await repositories.createUserSession({
+      sessionIdHash: sessionHash,
+      userId: created.id,
+      expiresAt: new Date("2026-12-25T12:00:00.000Z"),
+    });
+    const token = await repositories.createPasswordResetToken({
+      userId: created.id,
+      tokenHash,
+      expiresAt: new Date("2026-12-24T11:59:59.000Z"),
+    });
+
+    // Act
+    const result = await repositories.resetUserPasswordWithToken(
+      {
+        tokenId: token.id,
+        userId: created.id,
+        passwordHash: "new-hash",
+        revokedAt,
+      },
+      views.USER_PUBLIC_VIEW,
+    );
+
+    // Assert
+    expect(result).toBeNull();
+    const user = await repositories.findUserById(
+      created.id,
+      views.USER_AUTH_VIEW,
+    );
+    const session = await repositories.findSessionBySessionId(sessionHash);
+    const storedToken =
+      await repositories.findPasswordResetTokenByHash(tokenHash);
+    expect(user).toMatchObject({ passwordHash: "old-hash", tokenVersion: 0 });
+    expect(session.revokedAt).toBeNull();
+    expect(storedToken.usedAt).toBeNull();
+  });
 });

@@ -18,6 +18,7 @@ describe("rules/auth.otpAttemptsRemaining.rule", () => {
     } catch (error) {
       expect(error.statusCode).toBe(429);
       expect(error.errorCode).toBe(errors.ERROR_CODES.OTP_MAX_ATTEMPTS_REACHED);
+      expect(error.data).toEqual({ requiresNewCode: true });
     }
   });
 });

@@ -29,3 +29,19 @@ exports.CURRENT_PASSWORD_MESSAGES = {
   "string.base": "Le mot de passe actuel doit être une chaîne de caractères.",
   "string.empty": "Le mot de passe actuel est requis.",
 };
+
+/** Messages Joi du code de réinitialisation du mot de passe. */
+exports.RESET_CODE_MESSAGES = {
+  "any.required": "Le code de réinitialisation est requis.",
+  "string.base":
+    "Le code de réinitialisation doit être une chaîne de caractères.",
+  "string.empty": "Le code de réinitialisation est requis.",
+};
+
+/** Messages Joi du jeton de réinitialisation du mot de passe. */
+exports.RESET_TOKEN_MESSAGES = {
+  "any.required": "Le jeton de réinitialisation est requis.",
+  "string.base":
+    "Le jeton de réinitialisation doit être une chaîne de caractères.",
+  "string.empty": "Le jeton de réinitialisation est requis.",
+};

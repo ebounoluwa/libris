@@ -18,22 +18,29 @@ seul le hash SHA-256 est conservé en base. `GET /me` expose le profil courant a
 vérification de l'utilisateur et de sa session, `POST /refresh` émet un nouvel access
 token pour la même session sans reposer le cookie, `POST /logout` révoque la session
 courante et `POST /change-password` remplace le mot de passe puis révoque toutes les
-sessions de l'utilisateur.
+sessions de l'utilisateur. Le flux mot de passe oublié enchaîne `POST /forgot-password`
+(réponse générique anti-énumération et envoi d'un code OTP `PASSWORD_RESET`),
+`POST /verify-reset-code` (vérification du code puis émission d'un reset token opaque à
+usage unique) et `POST /reset-password` (nouveau mot de passe et révocation globale).
 
-| Endpoint                            | Accès                  | Rôle                                                                     |
-| ----------------------------------- | ---------------------- | ------------------------------------------------------------------------ |
-| `POST /api/v1/auth/register`        | Public                 | Créer un compte et envoyer le code de vérification                       |
-| `POST /api/v1/auth/verify-email`    | Public                 | Vérifier l'adresse email avec le code OTP                                |
-| `POST /api/v1/auth/resend-otp`      | Public                 | Renvoyer un code de vérification                                         |
-| `POST /api/v1/auth/login`           | Public                 | Ouvrir une session persistée (access token + cookie refresh)             |
-| `GET /api/v1/auth/me`               | Authentifié            | Renvoyer le profil courant si l'utilisateur et la session sont actifs    |
-| `POST /api/v1/auth/refresh`         | Cookie refresh         | Émettre un nouvel access token pour la session active                    |
-| `POST /api/v1/auth/logout`          | Access token ou cookie | Révoquer la session courante et effacer le cookie refresh                |
-| `POST /api/v1/auth/change-password` | Authentifié            | Changer le mot de passe et révoquer toutes les sessions de l'utilisateur |
+| Endpoint                              | Accès                  | Rôle                                                                     |
+| ------------------------------------- | ---------------------- | ------------------------------------------------------------------------ |
+| `POST /api/v1/auth/register`          | Public                 | Créer un compte et envoyer le code de vérification                       |
+| `POST /api/v1/auth/verify-email`      | Public                 | Vérifier l'adresse email avec le code OTP                                |
+| `POST /api/v1/auth/resend-otp`        | Public                 | Renvoyer un code de vérification                                         |
+| `POST /api/v1/auth/login`             | Public                 | Ouvrir une session persistée (access token + cookie refresh)             |
+| `GET /api/v1/auth/me`                 | Authentifié            | Renvoyer le profil courant si l'utilisateur et la session sont actifs    |
+| `POST /api/v1/auth/refresh`           | Cookie refresh         | Émettre un nouvel access token pour la session active                    |
+| `POST /api/v1/auth/logout`            | Access token ou cookie | Révoquer la session courante et effacer le cookie refresh                |
+| `POST /api/v1/auth/change-password`   | Authentifié            | Changer le mot de passe et révoquer toutes les sessions de l'utilisateur |
+| `POST /api/v1/auth/forgot-password`   | Public                 | Demander un code de réinitialisation (réponse générique)                 |
+| `POST /api/v1/auth/verify-reset-code` | Public                 | Vérifier le code OTP et obtenir un reset token à usage unique            |
+| `POST /api/v1/auth/reset-password`    | Public (reset token)   | Réinitialiser le mot de passe et révoquer toutes les sessions            |
 
 Les routes d'authentification (`register`, `verify-email`, `resend-otp`, `login`,
-`refresh`, `change-password`) partagent le même rate limiter par IP
-(`RATE_LIMIT_AUTH_MAX` requêtes par `RATE_LIMIT_WINDOW_MINUTES` minutes ; voir
+`refresh`, `change-password`, `forgot-password`, `verify-reset-code`, `reset-password`)
+partagent le même rate limiter par IP (`RATE_LIMIT_AUTH_MAX` requêtes par
+`RATE_LIMIT_WINDOW_MINUTES` minutes ; voir
 [conventions](../../api/conventions.md)). Un dépassement renvoie `429 TOO_MANY_REQUESTS`.
 
 ---
@@ -584,7 +591,195 @@ TOKEN_VERSION_MISMATCH` ; l'utilisateur doit se reconnecter avec le nouveau mot 
 
 ---
 
-## 1.9 Traitement interne
+## 1.9 Mot de passe oublié
+
+**POST** `/api/v1/auth/forgot-password`
+
+Demande l'envoi d'un code de réinitialisation (`PASSWORD_RESET`) pour un compte existant.
+La réponse est toujours générique afin de ne pas révéler l'existence du compte.
+
+### Requête
+
+```json
+{
+  "email": "ada@example.com"
+}
+```
+
+| Champ | Type   | Requis | Validation                                 |
+| ----- | ------ | ------ | ------------------------------------------ |
+| email | string | ✅     | email valide, normalisé (trim + minuscule) |
+
+### Réponse
+
+**✅ 200 OK**
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Si un compte existe pour cette adresse, un email de réinitialisation a été envoyé.",
+  "data": null
+}
+```
+
+Le statut et le message sont identiques que l'email existe ou non.
+
+### Comportement
+
+1. Rechercher l'utilisateur par email.
+2. Email inconnu : ne rien créer, ne rien envoyer et renvoyer la réponse générique `200`.
+3. Compte existant :
+   - marquer comme consommés les anciens OTP `PASSWORD_RESET` actifs et invalider
+     (`usedAt = now`) les anciens reset tokens actifs de l'utilisateur ;
+   - générer un nouveau code à `OTP_CODE_LENGTH` chiffres, le hacher avec argon2, calculer
+     `expiresAt` (`OTP_TTL_MINUTES`) puis le persister ;
+   - envoyer le code en clair par email avec le template `passwordResetCode`.
+     Si l'envoi échoue, l'échec est journalisé ; la réponse reste inchangée.
+4. Aucun compte non vérifié n'est exclu ni modifié (`emailVerified` inchangé).
+
+**❌ Erreurs**
+
+| Code HTTP | Code                | Description                |
+| --------- | ------------------- | -------------------------- |
+| 400       | `VALIDATION_ERROR`  | Email manquant ou invalide |
+| 429       | `TOO_MANY_REQUESTS` | Rate limiting dépassé      |
+
+---
+
+## 1.10 Vérifier le code de réinitialisation
+
+**POST** `/api/v1/auth/verify-reset-code`
+
+Valide le code OTP reçu par email, le consomme et délivre un reset token opaque à usage
+unique pour l'étape de réinitialisation.
+
+### Requête
+
+```json
+{
+  "email": "ada@example.com",
+  "code": "123456"
+}
+```
+
+| Champ | Type   | Requis | Validation                                                  |
+| ----- | ------ | ------ | ----------------------------------------------------------- |
+| email | string | ✅     | email valide, normalisé (trim + minuscule)                  |
+| code  | string | ✅     | numérique, longueur exacte `OTP_CODE_LENGTH` (6 par défaut) |
+
+### Réponse
+
+**✅ 200 OK**
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Code de réinitialisation vérifié.",
+  "data": {
+    "resetToken": "<jeton opaque>"
+  }
+}
+```
+
+`data` expose **uniquement** `resetToken` (aucun `expiresAt` ni `expiresInMinutes`). Le
+jeton est généré aléatoirement, seul son hash SHA-256 est stocké dans
+`PasswordResetToken` et sa durée de vie est `PASSWORD_RESET_TOKEN_TTL_MINUTES` (défaut
+`10`).
+
+### Règles métier
+
+1. Email inconnu → `INVALID_OTP` (`400`) avec
+   `data: { "requiresNewCode": true }`.
+2. Retenir le dernier code `PASSWORD_RESET` non consommé (`consumedAt = null`) ;
+   absence, consommation ou code incorrect → `INVALID_OTP` (`400`), expiration →
+   `OTP_EXPIRED` (`400`), tentatives maximales → `OTP_MAX_ATTEMPTS_REACHED` (`429`).
+   Un code incorrect incrémente `attempts`.
+3. En cas de succès, dans une transaction : marquer l'OTP `consumedAt = now`, invalider
+   les anciens reset tokens actifs de l'utilisateur puis créer le nouveau reset token.
+
+### Blocages et `data.requiresNewCode`
+
+| Situation                                      | Code                              | `data.requiresNewCode` |
+| ---------------------------------------------- | --------------------------------- | ---------------------- |
+| Code OTP incorrect (tentatives restantes)      | `400 INVALID_OTP`                 | `false`                |
+| Email inconnu, code absent, consommé ou expiré | `400 INVALID_OTP` / `OTP_EXPIRED` | `true`                 |
+| Nombre maximal de tentatives atteint           | `429 OTP_MAX_ATTEMPTS_REACHED`    | `true`                 |
+
+**❌ Erreurs**
+
+| Code HTTP | Code                       | Description                             |
+| --------- | -------------------------- | --------------------------------------- |
+| 400       | `VALIDATION_ERROR`         | Corps invalide                          |
+| 400       | `INVALID_OTP`              | Code absent, déjà consommé ou incorrect |
+| 400       | `OTP_EXPIRED`              | Code expiré                             |
+| 429       | `OTP_MAX_ATTEMPTS_REACHED` | Nombre maximal de tentatives atteint    |
+| 429       | `TOO_MANY_REQUESTS`        | Rate limiting dépassé                   |
+
+---
+
+## 1.11 Réinitialiser le mot de passe
+
+**POST** `/api/v1/auth/reset-password`
+
+Remplace le mot de passe à partir du reset token délivré par `verify-reset-code`. Aucun
+`email` ni `code` n'est accepté : seul le reset token fait foi.
+
+### Requête
+
+```json
+{
+  "resetToken": "<jeton opaque reçu de verify-reset-code>",
+  "newPassword": "Nouveau-mot-de-passe1!"
+}
+```
+
+| Champ       | Type   | Requis | Validation                                                               |
+| ----------- | ------ | ------ | ------------------------------------------------------------------------ |
+| resetToken  | string | ✅     | chaîne non vide (nettoyée)                                               |
+| newPassword | string | ✅     | 8 caractères minimum, majuscule, minuscule, chiffre et caractère spécial |
+
+### Réponse
+
+**✅ 200 OK**
+
+```json
+{
+  "success": true,
+  "statusCode": 200,
+  "message": "Mot de passe réinitialisé avec succès. Veuillez vous reconnecter.",
+  "data": null
+}
+```
+
+Le cookie refresh est effacé (`Max-Age=0`).
+
+### Règles métier
+
+1. Hacher le `resetToken` reçu en SHA-256 et retrouver le `PasswordResetToken` par
+   `tokenHash`.
+2. Jeton absent, `usedAt` renseigné, `expiresAt <= now` ou invalide →
+   `INVALID_PASSWORD_RESET_TOKEN` (`400`) avec `data: { "requiresNewCode": true }` ;
+   l'utilisateur doit refaire le flux depuis `forgot-password`.
+3. Hacher `newPassword` avec argon2 puis, dans une transaction, vérifier que
+   `expiresAt > revokedAt`, marquer le jeton `usedAt`, remplacer `User.passwordHash`,
+   incrémenter `User.tokenVersion` et révoquer toutes les sessions actives
+   (`UserSession.revokedAt`).
+4. Les access et refresh tokens émis avant la réinitialisation sont refusés en `401
+TOKEN_VERSION_MISMATCH` ; l'utilisateur se reconnecte avec le nouveau mot de passe.
+
+**❌ Erreurs**
+
+| Code HTTP | Code                           | Description                                           |
+| --------- | ------------------------------ | ----------------------------------------------------- |
+| 400       | `VALIDATION_ERROR`             | Corps invalide (jeton vide, mot de passe trop faible) |
+| 400       | `INVALID_PASSWORD_RESET_TOKEN` | Reset token absent, expiré, déjà utilisé ou invalide  |
+| 429       | `TOO_MANY_REQUESTS`            | Rate limiting dépassé                                 |
+
+---
+
+## 1.12 Traitement interne
 
 ### Inscription
 
@@ -710,9 +905,35 @@ route → rate limiter → authenticate → verifyUserExists → verifySession �
    la même transaction Prisma.
 4. Le **controller** efface le cookie refresh et répond `200` avec `data: null`.
 
+### Mot de passe oublié et réinitialisation
+
+```text
+route → rate limiter → validator → controller → service → helper → rules/repositories/utils/builders
+                                                       ├→ notifier → mailer → provider email
+                                                       └→ transaction Prisma (OTP + reset tokens)
+```
+
+1. **forgot-password** : le helper cherche l'utilisateur par email ; s'il n'existe pas, il
+   renvoie `null` et le notifier n'envoie rien. Sinon il invalide les anciens OTP
+   `PASSWORD_RESET` et reset tokens, génère/hache/persiste un OTP puis le notifier envoie
+   l'email `passwordResetCode`.
+2. **verify-reset-code** : le helper applique les règles OTP (`ensurePasswordResetUserExists`,
+   `ensureOtpUsable`, `ensureOtpNotExpired`, `verifyOtpCode`,
+   `incrementOtpAttempts`/`ensureOtpAttemptsRemaining`, `ensureOtpCodeMatches`), génère un
+   reset token aléatoire, calcule son expiration (`PASSWORD_RESET_TOKEN_TTL_MINUTES`) et
+   hache avec SHA-256. Le repository `consumeOtpAndCreatePasswordResetToken` consomme
+   l'OTP, invalide les anciens jetons et crée le nouveau dans une transaction.
+3. **reset-password** : le helper retrouve le jeton par hash et applique
+   `ensurePasswordResetTokenUsable`, hache le nouveau mot de passe avec argon2 puis
+   assemble le payload. Le repository `resetUserPasswordWithToken` vérifie
+   `expiresAt > revokedAt` et, dans une transaction, consomme le jeton, remplace le hash,
+   incrémente `tokenVersion` et révoque toutes les sessions actives. Le service vérifie
+   `ensurePasswordResetCompleted` ; le controller efface le cookie refresh et répond `200`
+   avec `data: null`.
+
 ---
 
-## 1.10 Modèle de session et évolutions futures
+## 1.13 Modèle de session et évolutions futures
 
 Le modèle `UserSession` conserve uniquement `id`, `sessionIdHash` (`@unique`), `userId`
 (relation `User.sessions`, suppression en cascade), `expiresAt`, `revokedAt` et
@@ -730,8 +951,9 @@ Cette version allégée laisse volontairement hors périmètre, pour des évolut
   jobs planifiés et l'arrêt gracieux associé ;
 - la rotation du refresh token et la détection de réutilisation ;
 - les endpoints de gestion ou de liste des sessions (la révocation globale via
-  `tokenVersion` est déjà utilisée par `change-password`) ;
-- le mot de passe oublié et la réinitialisation du mot de passe.
+  `tokenVersion` est déjà utilisée par `change-password` et `reset-password`) ;
+- les évolutions de renouvellement automatique du reset token (un jeton expiré ou invalide
+  impose de reprendre le flux depuis `forgot-password`).
 
 ---
 

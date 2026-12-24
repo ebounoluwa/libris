@@ -21,6 +21,7 @@ const expectAppError = (fn, statusCode, errorCode) => {
   expect(thrown).toBeInstanceOf(errors.AppError);
   expect(thrown.statusCode).toBe(statusCode);
   expect(thrown.errorCode).toBe(errorCode);
+  expect(thrown.data).toEqual({ requiresNewCode: true });
 };
 
 describe("rules/auth.otpUsable.rule", () => {

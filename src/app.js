@@ -11,6 +11,9 @@ const { notFound, errorHandler } = require("./middlewares");
 
 const app = express();
 
+// Fait confiance à un proxy devant l'API pour que req.ip reflète l'IP cliente.
+app.set("trust proxy", 1);
+
 // Journalisation HTTP : format combiné en production, format concis en développement.
 app.use(morgan(config.nodeEnv === "production" ? "combined" : "dev"));
 

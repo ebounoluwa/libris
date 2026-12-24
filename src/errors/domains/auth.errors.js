@@ -35,6 +35,15 @@ exports.passwordUnchangedError = (
 ) => createError(message, HTTP_STATUS.BAD_REQUEST, errorCode);
 
 /**
+ * Erreur 400 — jeton de réinitialisation absent, expiré, invalide ou déjà utilisé.
+ */
+exports.invalidPasswordResetTokenError = (
+  message = "Lien de réinitialisation invalide ou expiré.",
+  errorCode = ERROR_CODES.INVALID_PASSWORD_RESET_TOKEN,
+  data = { requiresNewCode: true },
+) => createError(message, HTTP_STATUS.BAD_REQUEST, errorCode, data);
+
+/**
  * Erreur 403 — connexion refusée avant vérification de l'adresse email.
  */
 exports.emailNotVerifiedError = (
@@ -48,7 +57,8 @@ exports.emailNotVerifiedError = (
 exports.invalidOtpError = (
   message = "Code de vérification invalide.",
   errorCode = ERROR_CODES.INVALID_OTP,
-) => createError(message, HTTP_STATUS.BAD_REQUEST, errorCode);
+  data = { requiresNewCode: true },
+) => createError(message, HTTP_STATUS.BAD_REQUEST, errorCode, data);
 
 /**
  * Erreur 400 — code OTP expiré.
@@ -56,7 +66,8 @@ exports.invalidOtpError = (
 exports.otpExpiredError = (
   message = "Code de vérification expiré.",
   errorCode = ERROR_CODES.OTP_EXPIRED,
-) => createError(message, HTTP_STATUS.BAD_REQUEST, errorCode);
+  data = { requiresNewCode: true },
+) => createError(message, HTTP_STATUS.BAD_REQUEST, errorCode, data);
 
 /**
  * Erreur 429 — nombre maximal de tentatives de vérification atteint.
@@ -64,7 +75,8 @@ exports.otpExpiredError = (
 exports.otpMaxAttemptsReachedError = (
   message = "Nombre maximal de tentatives de vérification atteint.",
   errorCode = ERROR_CODES.OTP_MAX_ATTEMPTS_REACHED,
-) => createError(message, HTTP_STATUS.TOO_MANY_REQUESTS, errorCode);
+  data = { requiresNewCode: true },
+) => createError(message, HTTP_STATUS.TOO_MANY_REQUESTS, errorCode, data);
 
 /**
  * Erreur 401 — token JWT invalide, expiré ou mal formé.

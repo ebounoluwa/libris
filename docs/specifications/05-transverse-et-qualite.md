@@ -69,8 +69,8 @@ construit `meta` ; les repositories reçoivent `skip`/`take`/filtres déjà calc
 - **Rate limiting** : ajouter la dépendance `express-rate-limit` et un middleware
   `src/middlewares/rateLimit.middleware.js`, appliqué aux routes publiques sensibles
   (`/auth/login`, `/auth/register`, `/auth/verify-email`, `/auth/resend-otp`,
-  `/auth/change-password`, `/auth/forgot-password`, `/auth/reset-password`,
-  `/auth/refresh`). Limite indicative :
+  `/auth/change-password`, `/auth/forgot-password`, `/auth/verify-reset-code`,
+  `/auth/reset-password`, `/auth/refresh`). Limite indicative :
   10 requêtes / 15 min / IP sur `login` et les OTP ; réponse `429` au format d'erreur commun
   (code `TOO_MANY_REQUESTS` à ajouter aux codes partagés).
 - **Autorisation** : toutes les routes `books`, `members`, `loans` sont protégées par
@@ -84,13 +84,13 @@ construit `meta` ; les repositories reçoivent `skip`/`take`/filtres déjà calc
 
 ## 5. Codes d'erreur — synthèse prévisionnelle
 
-| Domaine  | Codes                                                                                                                                                                                                                                                                                                                                |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Partagés | `TOO_MANY_REQUESTS` (`429`) _(à ajouter à `common.error.codes.js` et à la référence)_                                                                                                                                                                                                                                                |
-| Auth     | `INVALID_CREDENTIALS` (`401`), `EMAIL_NOT_VERIFIED` (`403`), `INVALID_OTP` (`400`), `OTP_EXPIRED` (`400`), `OTP_MAX_ATTEMPTS_REACHED` (`429`), `TOKEN_INVALID_OR_EXPIRED` (`401`), `INVALID_TOKEN_TYPE` (`401`), `TOKEN_VERSION_MISMATCH` (`401`), `SESSION_NOT_FOUND` (`401`), `SESSION_EXPIRED` (`401`), `SESSION_REVOKED` (`401`) |
-| Books    | `BOOK_NOT_FOUND` (`404`), `BOOK_ISBN_ALREADY_EXISTS` (`409`), `BOOK_COPIES_BELOW_LOANED` (`409`), `BOOK_HAS_LOANS` (`409`), `BOOK_UNAVAILABLE` (`409`)                                                                                                                                                                               |
-| Members  | `MEMBER_NOT_FOUND` (`404`), `MEMBER_EMAIL_ALREADY_EXISTS` (`409`), `MEMBER_SUSPENDED` (`409`), `MEMBER_HAS_LOANS` (`409`)                                                                                                                                                                                                            |
-| Loans    | `LOAN_NOT_FOUND` (`404`), `LOAN_ALREADY_RETURNED` (`409`), `LOAN_ALREADY_ACTIVE` (`409`), `LOAN_QUOTA_EXCEEDED` (`409`)                                                                                                                                                                                                              |
+| Domaine  | Codes                                                                                                                                                                                                                                                                                                                                                                        |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Partagés | `TOO_MANY_REQUESTS` (`429`) _(à ajouter à `common.error.codes.js` et à la référence)_                                                                                                                                                                                                                                                                                        |
+| Auth     | `INVALID_CREDENTIALS` (`401`), `EMAIL_NOT_VERIFIED` (`403`), `INVALID_OTP` (`400`), `OTP_EXPIRED` (`400`), `OTP_MAX_ATTEMPTS_REACHED` (`429`), `INVALID_PASSWORD_RESET_TOKEN` (`400`), `TOKEN_INVALID_OR_EXPIRED` (`401`), `INVALID_TOKEN_TYPE` (`401`), `TOKEN_VERSION_MISMATCH` (`401`), `SESSION_NOT_FOUND` (`401`), `SESSION_EXPIRED` (`401`), `SESSION_REVOKED` (`401`) |
+| Books    | `BOOK_NOT_FOUND` (`404`), `BOOK_ISBN_ALREADY_EXISTS` (`409`), `BOOK_COPIES_BELOW_LOANED` (`409`), `BOOK_HAS_LOANS` (`409`), `BOOK_UNAVAILABLE` (`409`)                                                                                                                                                                                                                       |
+| Members  | `MEMBER_NOT_FOUND` (`404`), `MEMBER_EMAIL_ALREADY_EXISTS` (`409`), `MEMBER_SUSPENDED` (`409`), `MEMBER_HAS_LOANS` (`409`)                                                                                                                                                                                                                                                    |
+| Loans    | `LOAN_NOT_FOUND` (`404`), `LOAN_ALREADY_RETURNED` (`409`), `LOAN_ALREADY_ACTIVE` (`409`), `LOAN_QUOTA_EXCEEDED` (`409`)                                                                                                                                                                                                                                                      |
 
 Chaque ajout de code implique la mise à jour de :
 `src/errors/codes/<domaine>.error.codes.js`, `src/errors/codes/index.js`,

@@ -53,7 +53,7 @@ tests/
 │   └── validators/
 └── integration/                  # tests HTTP et/ou base réelle
     ├── app.routes.test.js        # GET / et 404, sans base
-    ├── auth.routes.test.js       # inscription, OTP, connexion, session et logout avec Prisma
+    ├── auth.routes.test.js       # inscription, OTP, connexion, session, logout, mot de passe oublié et reset avec Prisma
     ├── book.routes.test.js       # catalogue Books : accès, CRUD, erreurs et stock
     ├── member.routes.test.js     # membres : accès, CRUD, statut, suppression et erreurs
     ├── loan.routes.test.js       # prêts : emprunt, retour, amendes, listes et historique
@@ -63,24 +63,25 @@ tests/
         ├── book.repository.test.js
         ├── loan.repository.test.js
         ├── member.repository.test.js
+        ├── passwordResetToken.repository.test.js
         ├── user.repository.test.js
         └── userSession.repository.test.js
 ```
 
 ## Rôle des dossiers et fichiers
 
-| Élément                           | Rôle                                                                                                                                                                                                                    |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `setup.unit.js`                   | Injecte un environnement factice minimal avant les imports ; ne charge pas `.env.test`.                                                                                                                                 |
-| `setup.integration.js`            | Charge `.env.test` s'il existe (sinon `.env`), vérifie `DATABASE_URL` et fixe le timeout.                                                                                                                               |
-| `fakes/`                          | Doubles de test, dont le provider email `fake` qui mémorise les messages dans `sent`.                                                                                                                                   |
-| `fixtures/`                       | Construit des données réutilisables (`uniqueEmail`, `buildRegisterPayload`, `buildUser`).                                                                                                                               |
-| `helpers/`                        | Utilitaires transverses : tokens JWT, faux `res`, nettoyage base.                                                                                                                                                       |
-| `unit/<couche>/`                  | Un fichier par unité de `src/<couche>/`, dépendances mockées.                                                                                                                                                           |
-| `integration/app.routes.test.js`  | Tests HTTP sur l'assemblage Express sans écriture en base.                                                                                                                                                              |
-| `integration/auth.routes.test.js` | Tests HTTP de bout en bout de l'inscription, de la vérification d'email, du renvoi OTP, de la connexion, de `/me`, du refresh, du logout, du changement de mot de passe et du rate limiting sur l'app réelle et Prisma. |
-| `integration/seed.test.js`        | Seed admin : création vérifiée, hash argon2, idempotence, validations.                                                                                                                                                  |
-| `integration/repositories/`       | Tests des repositories contre une vraie base PostgreSQL.                                                                                                                                                                |
+| Élément                           | Rôle                                                                                                                                                                                                                                                                                                |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setup.unit.js`                   | Injecte un environnement factice minimal avant les imports ; ne charge pas `.env.test`.                                                                                                                                                                                                             |
+| `setup.integration.js`            | Charge `.env.test` s'il existe (sinon `.env`), vérifie `DATABASE_URL` et fixe le timeout.                                                                                                                                                                                                           |
+| `fakes/`                          | Doubles de test, dont le provider email `fake` qui mémorise les messages dans `sent`.                                                                                                                                                                                                               |
+| `fixtures/`                       | Construit des données réutilisables (`uniqueEmail`, `buildRegisterPayload`, `buildUser`).                                                                                                                                                                                                           |
+| `helpers/`                        | Utilitaires transverses : tokens JWT, faux `res`, nettoyage base.                                                                                                                                                                                                                                   |
+| `unit/<couche>/`                  | Un fichier par unité de `src/<couche>/`, dépendances mockées.                                                                                                                                                                                                                                       |
+| `integration/app.routes.test.js`  | Tests HTTP sur l'assemblage Express sans écriture en base.                                                                                                                                                                                                                                          |
+| `integration/auth.routes.test.js` | Tests HTTP de bout en bout de l'inscription, de la vérification d'email, du renvoi OTP, de la connexion, de `/me`, du refresh, du logout, du changement de mot de passe, du flux complet `forgot-password` → `verify-reset-code` → `reset-password` et du rate limiting sur l'app réelle et Prisma. |
+| `integration/seed.test.js`        | Seed admin : création vérifiée, hash argon2, idempotence, validations.                                                                                                                                                                                                                              |
+| `integration/repositories/`       | Tests des repositories contre une vraie base PostgreSQL.                                                                                                                                                                                                                                            |
 
 ## Projets Jest
 
@@ -214,7 +215,8 @@ eux-mêmes les variables concernées.
 ## Limites actuelles
 
 Les routes d'inscription, de vérification d'email, de renvoi OTP, de connexion, de profil
-courant, de refresh, de logout et de changement de mot de passe, le seed admin, le rate
+courant, de refresh, de logout, de changement de mot de passe et de réinitialisation du mot
+de passe (`forgot-password`, `verify-reset-code`, `reset-password`), le seed admin, le rate
 limiting des routes publiques, les domaines Books, Members et Loans ainsi que le script
 `loans:mark-overdue` sont couverts dans `tests/integration/` (et leurs unités sous
 `tests/unit/`).
@@ -222,7 +224,6 @@ limiting des routes publiques, les domaines Books, Members et Loans ainsi que le
 Ces tests ne sont pas présents car les fonctionnalités correspondantes n'existent
 pas encore dans le projet (ne pas inventer de routes) :
 
-- `forgot-password` et `reset-password` ;
 - `/api/health` (JSON) et `/api/users` ;
 - masquage des erreurs techniques en production (comportement non implémenté) ;
 - workflow CI (optionnel, absent du dépôt).

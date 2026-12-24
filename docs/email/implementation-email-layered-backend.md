@@ -37,11 +37,12 @@ src/
 │           ├── partials/
 │           │   └── button.js                   # Bouton HTML réutilisable
 │           └── auth/
-│               └── emailVerificationCode.template.js
+│               ├── emailVerificationCode.template.js
+│               └── passwordResetCode.template.js
 ├── services/
 │   └── notifications/
 │       ├── index.js                            # Barrel des notifiers
-│       └── auth.notifier.js                    # Notifier du code de vérification
+│       └── auth.notifier.js                    # Notifiers des codes de vérification et de réinitialisation
 └── utils/
     ├── escapeHtml.util.js                      # Échappement HTML
     └── index.js                                # Barrel utils
@@ -49,19 +50,20 @@ src/
 
 ## 3. Rôle des fichiers
 
-| Fichier                                                                   | Responsabilité unique                                                 |
-| ------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `src/config/env.js`                                                       | Valider les variables `EMAIL_*` avec Joi et construire `config.email` |
-| `src/config/email.config.js`                                              | Exposer la configuration email validée                                |
-| `src/integrations/email/providers/smtp.provider.js`                       | Envoyer via SMTP avec un transport Nodemailer créé une seule fois     |
-| `src/integrations/email/providers/brevo.provider.js`                      | Envoyer via l'API HTTP Brevo (`fetch`)                                |
-| `src/integrations/email/providers/index.js`                               | Enregistrer les providers disponibles (`fake` uniquement en test)     |
-| `src/integrations/email/mailer.js`                                        | Normaliser l'enveloppe, appeler le provider, journaliser l'échec      |
-| `src/integrations/email/templates/layout.js`                              | Fournir le squelette HTML commun                                      |
-| `src/integrations/email/templates/partials/button.js`                     | Fournir un bouton HTML réutilisable                                   |
-| `src/integrations/email/templates/auth/emailVerificationCode.template.js` | Produire le HTML du code de vérification                              |
-| `src/services/notifications/auth.notifier.js`                             | Choisir destinataire, sujet et template du code de vérification       |
-| `src/utils/escapeHtml.util.js`                                            | Neutraliser les caractères HTML dangereux                             |
+| Fichier                                                                   | Responsabilité unique                                                                    |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `src/config/env.js`                                                       | Valider les variables `EMAIL_*` avec Joi et construire `config.email`                    |
+| `src/config/email.config.js`                                              | Exposer la configuration email validée                                                   |
+| `src/integrations/email/providers/smtp.provider.js`                       | Envoyer via SMTP avec un transport Nodemailer créé une seule fois                        |
+| `src/integrations/email/providers/brevo.provider.js`                      | Envoyer via l'API HTTP Brevo (`fetch`)                                                   |
+| `src/integrations/email/providers/index.js`                               | Enregistrer les providers disponibles (`fake` uniquement en test)                        |
+| `src/integrations/email/mailer.js`                                        | Normaliser l'enveloppe, appeler le provider, journaliser l'échec                         |
+| `src/integrations/email/templates/layout.js`                              | Fournir le squelette HTML commun                                                         |
+| `src/integrations/email/templates/partials/button.js`                     | Fournir un bouton HTML réutilisable                                                      |
+| `src/integrations/email/templates/auth/emailVerificationCode.template.js` | Produire le HTML du code de vérification                                                 |
+| `src/integrations/email/templates/auth/passwordResetCode.template.js`     | Produire le HTML du code de réinitialisation du mot de passe                             |
+| `src/services/notifications/auth.notifier.js`                             | Choisir destinataire, sujet et template des codes de vérification et de réinitialisation |
+| `src/utils/escapeHtml.util.js`                                            | Neutraliser les caractères HTML dangereux                                                |
 
 ## 4. Configuration
 
@@ -151,5 +153,22 @@ l'email. Pour un email inconnu ou un compte déjà vérifié, le helper renvoie 
 notifier ne fait rien (réponse générique `200`). L'échec d'envoi reste journalisé sans
 changer la réponse.
 
-Reste hors périmètre : les emails de réinitialisation du mot de passe (`PASSWORD_RESET`,
-phase complémentaire).
+## 10. Réinitialisation du mot de passe
+
+Le flux mot de passe oublié réutilise les mêmes primitives email :
+
+1. `POST /api/v1/auth/forgot-password` appelle
+   `helpers.preparePasswordResetRequest({ email })` : pour un email inconnu, le helper
+   renvoie `null` et le notifier n'envoie rien (réponse générique `200 data: null`).
+2. Pour un compte existant, le helper invalide les anciens OTP `PASSWORD_RESET` et reset
+   tokens, puis `helpers.createPasswordResetCode({ user })` génère un code via
+   `utils.generateOtpCode`, le hache avec `utils.hashOtpCode`, calcule `expiresAt`
+   (`OTP_TTL_MINUTES`) et persiste un `OtpCode` (`purpose: PASSWORD_RESET`).
+3. `notifications.notifyPasswordResetCode({ user, code, expiresInMinutes })` rend le
+   template `passwordResetCode` et appelle `sendEmail` avec le sujet
+   `Réinitialisation de votre mot de passe`.
+4. En cas d'échec d'envoi, le mailer journalise et retourne `false` : la réponse `200` et la
+   génération du code restent inchangées.
+
+Après vérification du code par `verify-reset-code`, aucun autre email n'est envoyé : le
+reset token opaque est renvoyé directement au client pour appeler `reset-password`.

@@ -15,6 +15,8 @@
   10 minutes, 10 requêtes / 15 minutes par IP)
 - `REFRESH_COOKIE_NAME` (défaut `refreshToken`) pour le cookie `httpOnly` du refresh token
 - `SESSION_EXPIRES_IN` (défaut `12h`) pour la durée de validité de la session persistée
+- `PASSWORD_RESET_TOKEN_TTL_MINUTES` (défaut `10`) pour la durée de vie du reset token
+  opaque émis par `verify-reset-code`
 
 ---
 
@@ -217,6 +219,49 @@ invalide, et les erreurs d'authentification de la chaîne `authenticate` →
 
 ---
 
+## Mot de passe oublié et réinitialisation
+
+Demander un code de réinitialisation (réponse générique, même pour un email inconnu) :
+
+```bash
+curl -X POST http://localhost:3000/api/v1/auth/forgot-password \
+  -H "Content-Type: application/json" \
+  -d '{ "email": "ada@example.com" }'
+```
+
+Vérifier le code reçu par email pour obtenir un reset token à usage unique :
+
+```bash
+curl -X POST http://localhost:3000/api/v1/auth/verify-reset-code \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "ada@example.com",
+    "code": "123456"
+  }'
+```
+
+**Réponse attendue (`200`)** : `data: { resetToken: "<jeton opaque>" }` uniquement, sans
+durée de vie exposée. Puis réinitialiser le mot de passe avec ce jeton :
+
+```bash
+curl -i -X POST http://localhost:3000/api/v1/auth/reset-password \
+  -H "Content-Type: application/json" \
+  -d '{
+    "resetToken": "<jeton opaque>",
+    "newPassword": "Nouveau-mot-de-passe1!"
+  }'
+```
+
+**Réponse attendue (`200`)** : `data: null` et cookie refresh effacé. Le jeton est consommé
+(usage unique), le hash argon2 est remplacé, `User.tokenVersion` est incrémentée et toutes
+les sessions actives sont révoquées. Un code incorrect renvoie `400 INVALID_OTP` avec
+`data.requiresNewCode: false` ; un code expiré, consommé, inconnu ou des tentatives
+épuisées renvoient `data.requiresNewCode: true`. Un reset token expiré, déjà utilisé ou
+invalide renvoie `400 INVALID_PASSWORD_RESET_TOKEN` avec `data.requiresNewCode: true` et
+impose de reprendre depuis `forgot-password`.
+
+---
+
 ## Seed du premier administrateur
 
 ---
@@ -240,7 +285,8 @@ Les valeurs par défaut correspondent à celles de la librairie `argon2`.
 ## Rate limiting
 
 Les routes d'authentification (`register`, `verify-email`, `resend-otp`, `login`,
-`refresh`, `change-password`) partagent un limiteur par IP :
+`refresh`, `change-password`, `forgot-password`, `verify-reset-code`, `reset-password`)
+partagent un limiteur par IP :
 
 - `RATE_LIMIT_WINDOW_MINUTES` (défaut `15`) : fenêtre de comptage ;
 - `RATE_LIMIT_AUTH_MAX` (défaut `10`) : nombre maximal de requêtes par fenêtre et par IP.
@@ -253,27 +299,28 @@ dépassement produit `429 TOO_MANY_REQUESTS`. En test, `.env.test.example` posit
 
 ## Cas d'erreur
 
-| Situation                               | Réponse                        |
-| --------------------------------------- | ------------------------------ |
-| Email déjà utilisé                      | `409 EMAIL_ALREADY_EXISTS`     |
-| Corps invalide                          | `400 VALIDATION_ERROR`         |
-| Code OTP absent, consommé ou incorrect  | `400 INVALID_OTP`              |
-| Code OTP expiré                         | `400 OTP_EXPIRED`              |
-| Tentatives maximales atteintes          | `429 OTP_MAX_ATTEMPTS_REACHED` |
-| Email inconnu ou mot de passe incorrect | `401 INVALID_CREDENTIALS`      |
-| Mot de passe actuel incorrect           | `400 INVALID_CURRENT_PASSWORD` |
-| Nouveau mot de passe identique          | `400 PASSWORD_UNCHANGED`       |
-| Email non vérifié à la connexion        | `403 EMAIL_NOT_VERIFIED`       |
-| Jeton absent, invalide ou incomplet     | `401 TOKEN_INVALID_OR_EXPIRED` |
-| Jeton expiré                            | `401 TOKEN_INVALID_OR_EXPIRED` |
-| Type de jeton incorrect                 | `401 INVALID_TOKEN_TYPE`       |
-| Version de jetons obsolète              | `401 TOKEN_VERSION_MISMATCH`   |
-| Session introuvable                     | `401 SESSION_NOT_FOUND`        |
-| Session expirée                         | `401 SESSION_EXPIRED`          |
-| Session révoquée                        | `401 SESSION_REVOKED`          |
-| Utilisateur introuvable                 | `401 UNAUTHORIZED`             |
-| Rôle non autorisé                       | `403 FORBIDDEN`                |
-| Trop de requêtes (rate limiting)        | `429 TOO_MANY_REQUESTS`        |
+| Situation                               | Réponse                            |
+| --------------------------------------- | ---------------------------------- |
+| Email déjà utilisé                      | `409 EMAIL_ALREADY_EXISTS`         |
+| Corps invalide                          | `400 VALIDATION_ERROR`             |
+| Code OTP absent, consommé ou incorrect  | `400 INVALID_OTP`                  |
+| Code OTP expiré                         | `400 OTP_EXPIRED`                  |
+| Tentatives maximales atteintes          | `429 OTP_MAX_ATTEMPTS_REACHED`     |
+| Reset token expiré, utilisé ou invalide | `400 INVALID_PASSWORD_RESET_TOKEN` |
+| Email inconnu ou mot de passe incorrect | `401 INVALID_CREDENTIALS`          |
+| Mot de passe actuel incorrect           | `400 INVALID_CURRENT_PASSWORD`     |
+| Nouveau mot de passe identique          | `400 PASSWORD_UNCHANGED`           |
+| Email non vérifié à la connexion        | `403 EMAIL_NOT_VERIFIED`           |
+| Jeton absent, invalide ou incomplet     | `401 TOKEN_INVALID_OR_EXPIRED`     |
+| Jeton expiré                            | `401 TOKEN_INVALID_OR_EXPIRED`     |
+| Type de jeton incorrect                 | `401 INVALID_TOKEN_TYPE`           |
+| Version de jetons obsolète              | `401 TOKEN_VERSION_MISMATCH`       |
+| Session introuvable                     | `401 SESSION_NOT_FOUND`            |
+| Session expirée                         | `401 SESSION_EXPIRED`              |
+| Session révoquée                        | `401 SESSION_REVOKED`              |
+| Utilisateur introuvable                 | `401 UNAUTHORIZED`                 |
+| Rôle non autorisé                       | `403 FORBIDDEN`                    |
+| Trop de requêtes (rate limiting)        | `429 TOO_MANY_REQUESTS`            |
 
 Détail : [annexes du domaine](./99-annexes.md) et
 [référence des erreurs](../../errors/reference-erreurs.md).

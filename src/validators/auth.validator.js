@@ -90,3 +90,48 @@ exports.authLoginSchema = Joi.object({
     .required()
     .messages({ ...constants.PASSWORD_REQUIRED_MESSAGES }),
 });
+
+/** Schéma Joi du corps de demande de réinitialisation (email). */
+exports.authForgotPasswordSchema = Joi.object({
+  email: Joi.string()
+    .trim()
+    .lowercase()
+    .email()
+    .required()
+    .messages({ ...constants.EMAIL_MESSAGES }),
+});
+
+/** Schéma Joi du corps de vérification du code de réinitialisation (email, code). */
+exports.authVerifyResetCodeSchema = Joi.object({
+  email: Joi.string()
+    .trim()
+    .lowercase()
+    .email()
+    .required()
+    .messages({ ...constants.EMAIL_MESSAGES }),
+
+  code: Joi.string()
+    .trim()
+    .length(config.otp.codeLength)
+    .pattern(/^\d+$/)
+    .required()
+    .messages({
+      ...constants.RESET_CODE_MESSAGES,
+      "string.length": `Le code de réinitialisation doit contenir ${config.otp.codeLength} chiffres.`,
+      "string.pattern.base": `Le code de réinitialisation doit contenir ${config.otp.codeLength} chiffres.`,
+    }),
+});
+
+/** Schéma Joi du corps de réinitialisation du mot de passe (reset token, nouveau mot de passe). */
+exports.authResetPasswordSchema = Joi.object({
+  resetToken: Joi.string()
+    .trim()
+    .required()
+    .messages({ ...constants.RESET_TOKEN_MESSAGES }),
+
+  newPassword: Joi.string()
+    .min(8)
+    .pattern(PASSWORD_COMPLEXITY_PATTERN)
+    .required()
+    .messages({ ...constants.NEW_PASSWORD_MESSAGES }),
+});
