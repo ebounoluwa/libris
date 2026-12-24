@@ -40,13 +40,13 @@ Permettre au personnel d'une bibliothèque de :
 L'ordre respecte les dépendances entre domaines : chaque étape produit un incrément
 testé et documenté.
 
-| Étape | Fonctionnalité               | Spécification                                                | Statut actuel                                            |
-| ----- | ---------------------------- | ------------------------------------------------------------ | -------------------------------------------------------- |
-| 1     | Authentification et sessions | [01-authentification.md](./01-authentification.md)           | Implémenté (hors mot de passe oublié / réinitialisation) |
-| 2     | Catalogue des livres         | [02-catalogue-livres.md](./02-catalogue-livres.md)           | Implémenté                                               |
-| 3     | Gestion des membres          | [03-membres.md](./03-membres.md)                             | Implémenté                                               |
-| 4     | Prêts, retours et amendes    | [04-prets.md](./04-prets.md)                                 | Implémenté                                               |
-| 5     | Socle transverse et qualité  | [05-transverse-et-qualite.md](./05-transverse-et-qualite.md) | Implémenté (appliqué progressivement aux étapes 1 à 4)   |
+| Étape | Fonctionnalité               | Spécification                                                | Statut actuel                                          |
+| ----- | ---------------------------- | ------------------------------------------------------------ | ------------------------------------------------------ |
+| 1     | Authentification et sessions | [01-authentification.md](./01-authentification.md)           | Implémenté                                             |
+| 2     | Catalogue des livres         | [02-catalogue-livres.md](./02-catalogue-livres.md)           | Implémenté                                             |
+| 3     | Gestion des membres          | [03-membres.md](./03-membres.md)                             | Implémenté                                             |
+| 4     | Prêts, retours et amendes    | [04-prets.md](./04-prets.md)                                 | Implémenté                                             |
+| 5     | Socle transverse et qualité  | [05-transverse-et-qualite.md](./05-transverse-et-qualite.md) | Implémenté (appliqué progressivement aux étapes 1 à 4) |
 
 > L'étape 5 regroupe les sujets transverses (configuration, schéma Prisma, pagination,
 > middlewares d'autorisation, seed, tests, documentation). Chaque étape 1 à 4 applique
@@ -81,7 +81,7 @@ testé et documenté.
 
 - 🔐 [**01-authentification.md**](./01-authentification.md) — Login, session persistée
   (`UserSession`), vérification d'email, rafraîchissement, déconnexion, changement de mot
-  de passe, évolutions futures (mot de passe oublié, seed admin).
+  de passe, mot de passe oublié/réinitialisation, évolutions futures (seed admin).
 - 📚 [**02-catalogue-livres.md**](./02-catalogue-livres.md) — CRUD et recherche des livres,
   gestion des exemplaires.
 - 👥 [**03-membres.md**](./03-membres.md) — CRUD, recherche et statut des membres.

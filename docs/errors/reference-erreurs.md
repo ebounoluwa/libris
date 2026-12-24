@@ -17,6 +17,11 @@ Enveloppe commune à toutes les erreurs :
 }
 ```
 
+`data` reprend `AppError.data` lorsqu'une erreur porte des informations métier (par
+exemple `{ "requiresNewCode": true }` pour les blocages OTP et reset token) ; sinon il
+vaut `null`. Aucun champ `errorCode` global n'est ajouté à l'enveloppe HTTP : le code
+reste disponible dans `debug` en développement.
+
 En développement (`NODE_ENV=development`), une clé `debug` est ajoutée :
 
 ```json
@@ -48,7 +53,8 @@ En développement (`NODE_ENV=development`), une clé `debug` est ajoutée :
 
 > Les codes propres à un domaine sont documentés dans
 > `docs/api/<domaine>/99-annexes.md` (par exemple les codes de session
-> `SESSION_NOT_FOUND`, `SESSION_EXPIRED` et `SESSION_REVOKED` dans les annexes auth).
+> `SESSION_NOT_FOUND`, `SESSION_EXPIRED`, `SESSION_REVOKED` et
+> `INVALID_PASSWORD_RESET_TOKEN` dans les annexes auth).
 
 ---
 

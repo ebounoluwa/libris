@@ -162,15 +162,16 @@ tests/
         ├── book.repository.test.js
         ├── loan.repository.test.js
         ├── member.repository.test.js
+        ├── passwordResetToken.repository.test.js
         ├── user.repository.test.js
         └── userSession.repository.test.js
 ```
 
 Inventaire à la dernière vérification (24 décembre 2026) :
 
-- **71 suites unitaires**, 568 tests ;
-- **11 suites d'intégration** (routes HTTP, repositories et script `loans:mark-overdue`) ;
-- **82 suites au total**.
+- **76 suites unitaires**, 653 tests ;
+- **12 suites d'intégration** (routes HTTP, repositories et script `loans:mark-overdue`) ;
+- **88 suites au total**.
 
 ## 6. Environnement des tests
 

@@ -15,6 +15,18 @@ les évolutions antérieures correspondent à l'initialisation du projet.
 
 ### Ajouté
 
+- **[API]** Mot de passe oublié et réinitialisation en trois étapes :
+  `POST /api/v1/auth/forgot-password` (réponse générique anti-énumération, invalidation des
+  anciens OTP `PASSWORD_RESET` et reset tokens, envoi d'un code OTP par email),
+  `POST /api/v1/auth/verify-reset-code` (vérification OTP puis émission d'un reset token
+  opaque haché SHA-256 à usage unique, sans exposer sa durée de vie) et
+  `POST /api/v1/auth/reset-password` (nouveau mot de passe argon2, incrément de
+  `tokenVersion`, révocation de toutes les sessions et effacement du cookie refresh dans
+  une transaction).
+- **[API]** Les erreurs OTP et reset token exposent `data.requiresNewCode` (`true` pour
+  expiration/consommation/tentatives épuisées/jeton invalide, `false` pour un code
+  incorrect avec tentatives restantes) ; l'enveloppe d'erreur HTTP relaie désormais
+  `error.data` sans ajouter de champ `errorCode` global.
 - **[API]** Changement de mot de passe authentifié : `POST /api/v1/auth/change-password`
   vérifie le mot de passe actuel, remplace le hash argon2 du nouveau mot de passe et
   révoque toutes les sessions actives de l'utilisateur (`tokenVersion` incrémentée et
