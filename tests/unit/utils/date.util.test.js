@@ -68,4 +68,36 @@ describe("utils/date.util", () => {
     const expected = new Date(now - 15 * 60 * 1000);
     expect(Math.abs(result - expected)).toBeLessThan(100);
   });
+
+  it("ajoute des jours à une date sans muter la date d'origine", () => {
+    // Arrange
+    const date = new Date("2026-12-17T12:00:00.000Z");
+
+    // Act
+    const result = dateUtil.addDays(date, 14);
+
+    // Assert
+    expect(result.toISOString()).toBe("2026-12-31T12:00:00.000Z");
+    expect(result).not.toBe(date);
+    expect(date.toISOString()).toBe("2026-12-17T12:00:00.000Z");
+  });
+
+  it("calcule une différence en jours arrondie au jour supérieur", () => {
+    // Arrange
+    const dueAt = new Date("2026-12-17T12:00:00.000Z");
+
+    // Act & Assert
+    expect(
+      dateUtil.diffInDaysCeil(new Date("2026-12-17T12:00:00.000Z"), dueAt),
+    ).toBe(0);
+    expect(
+      dateUtil.diffInDaysCeil(new Date("2026-12-17T12:00:01.000Z"), dueAt),
+    ).toBe(1);
+    expect(
+      dateUtil.diffInDaysCeil(new Date("2026-12-18T12:00:00.000Z"), dueAt),
+    ).toBe(1);
+    expect(
+      dateUtil.diffInDaysCeil(new Date("2026-12-18T12:00:01.000Z"), dueAt),
+    ).toBe(2);
+  });
 });
