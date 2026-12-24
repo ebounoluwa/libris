@@ -89,6 +89,16 @@ describe("API intégration (Neon dev)", () => {
     return req;
   };
 
+  const changePassword = (payload, accessToken) => {
+    const req = request(app).post("/api/v1/auth/change-password").send(payload);
+
+    if (accessToken) {
+      req.set("Authorization", `Bearer ${accessToken}`);
+    }
+
+    return req;
+  };
+
   const establishSession = async (overrides = {}) => {
     const user = await registerVerifiedUser(overrides);
     const logged = await login({ email: user.email, password: "Secret123!" });
@@ -611,6 +621,179 @@ describe("API intégration (Neon dev)", () => {
       // Assert
       expect(res.status).toBe(400);
       expect(res.body).toMatchObject({ success: false, statusCode: 400 });
+    });
+  });
+
+  describe("POST /api/v1/auth/change-password", () => {
+    const payload = {
+      currentPassword: "Secret123!",
+      newPassword: "Nouveau123!",
+    };
+
+    it("change le mot de passe, révoque toutes les sessions et efface le cookie (200)", async () => {
+      // Arrange
+      const session = await establishSession({
+        email: uniqueEmail("change-password"),
+      });
+      const secondLogin = await login({
+        email: session.user.email,
+        password: "Secret123!",
+      });
+      expect(secondLogin.status).toBe(200);
+
+      // Act
+      const res = await changePassword(payload, session.accessToken);
+      const meAfter = await getMe(session.accessToken);
+      const refreshAfter = await refresh(session.refreshCookie);
+      const oldLogin = await login({
+        email: session.user.email,
+        password: payload.currentPassword,
+      });
+
+      // Assert
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({
+        success: true,
+        statusCode: 200,
+        message: "Mot de passe modifié avec succès. Veuillez vous reconnecter.",
+        data: null,
+      });
+
+      const clearedCookie = res.headers["set-cookie"].find((cookie) =>
+        cookie.startsWith(`${config.jwt.refreshCookieName}=`),
+      );
+      expect(clearedCookie).toContain(`${config.jwt.refreshCookieName}=;`);
+      expect(clearedCookie).toContain("Path=/api/v1/auth");
+      expect(clearedCookie).toContain("HttpOnly");
+
+      const user = await prisma.user.findUnique({
+        where: { email: session.user.email },
+      });
+      expect(user.tokenVersion).toBe(1);
+      expect(await argon2.verify(user.passwordHash, payload.newPassword)).toBe(
+        true,
+      );
+      expect(
+        await argon2.verify(user.passwordHash, payload.currentPassword),
+      ).toBe(false);
+
+      const sessions = await prisma.userSession.findMany({
+        where: { userId: session.user.id },
+      });
+      expect(sessions).toHaveLength(2);
+      expect(sessions.every((item) => item.revokedAt !== null)).toBe(true);
+
+      for (const rejected of [meAfter, refreshAfter]) {
+        expect(rejected.status).toBe(401);
+        expect(rejected.body).toMatchObject({
+          success: false,
+          statusCode: 401,
+          message: "Session révoquée. Veuillez vous reconnecter.",
+        });
+      }
+
+      expect(oldLogin.status).toBe(401);
+      expect(oldLogin.body).toMatchObject({
+        message: "Email ou mot de passe incorrect.",
+      });
+
+      const newLogin = await login({
+        email: session.user.email,
+        password: payload.newPassword,
+      });
+      expect(newLogin.status).toBe(200);
+    });
+
+    it("refuse un mot de passe actuel incorrect sans modifier le compte (400)", async () => {
+      // Arrange
+      const session = await establishSession({
+        email: uniqueEmail("change-password"),
+      });
+
+      // Act
+      const res = await changePassword(
+        {
+          currentPassword: "Mauvais123!",
+          newPassword: "Nouveau123!",
+        },
+        session.accessToken,
+      );
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(res.body).toMatchObject({
+        success: false,
+        statusCode: 400,
+        message: "Mot de passe actuel incorrect.",
+        data: null,
+      });
+
+      const user = await prisma.user.findUnique({
+        where: { email: session.user.email },
+      });
+      expect(user.tokenVersion).toBe(0);
+      expect(await argon2.verify(user.passwordHash, "Secret123!")).toBe(true);
+    });
+
+    it("refuse un nouveau mot de passe identique à l’actuel (400)", async () => {
+      // Arrange
+      const session = await establishSession({
+        email: uniqueEmail("change-password"),
+      });
+
+      // Act
+      const res = await changePassword(
+        {
+          currentPassword: "Secret123!",
+          newPassword: "Secret123!",
+        },
+        session.accessToken,
+      );
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(res.body).toMatchObject({
+        success: false,
+        statusCode: 400,
+        message:
+          "Le nouveau mot de passe doit être différent du mot de passe actuel.",
+        data: null,
+      });
+
+      const user = await prisma.user.findUnique({
+        where: { email: session.user.email },
+      });
+      expect(user.tokenVersion).toBe(0);
+    });
+
+    it("refuse un corps invalide (400)", async () => {
+      // Arrange
+      const session = await establishSession({
+        email: uniqueEmail("change-password"),
+      });
+
+      // Act
+      const res = await changePassword(
+        { currentPassword: "Secret123!", newPassword: "faible" },
+        session.accessToken,
+      );
+
+      // Assert
+      expect(res.status).toBe(400);
+      expect(res.body).toMatchObject({
+        success: false,
+        statusCode: 400,
+        data: null,
+      });
+    });
+
+    it("refuse une requête non authentifiée (401)", async () => {
+      // Act
+      const res = await changePassword(payload);
+
+      // Assert
+      expect(res.status).toBe(401);
+      expect(res.body).toMatchObject({ success: false, statusCode: 401 });
     });
   });
 

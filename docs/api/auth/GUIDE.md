@@ -189,6 +189,34 @@ l'utilisateur restent valides. Sans jeton valide ou session active : `401 UNAUTH
 
 ---
 
+## Changer le mot de passe
+
+L'access token de la session courante est requis :
+
+```bash
+curl -i -X POST http://localhost:3000/api/v1/auth/change-password \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "currentPassword": "Motdepasse-solide1!",
+    "newPassword": "Nouveau-mot-de-passe1!"
+  }'
+```
+
+**Réponse attendue (`200`)** : `data: null` et le cookie refresh est effacé. Le mot de
+passe actuel est vérifié avec argon2, le nouveau doit respecter la même complexité que
+l'inscription et être différent de l'actuel. Toutes les sessions actives de l'utilisateur
+sont révoquées (`User.tokenVersion` incrémentée et `UserSession.revokedAt` renseignée) :
+les anciens access et refresh tokens sont refusés (`401 TOKEN_VERSION_MISMATCH`) et
+l'utilisateur doit se reconnecter avec son nouveau mot de passe.
+
+Erreurs : `400 INVALID_CURRENT_PASSWORD` si le mot de passe actuel est incorrect,
+`400 PASSWORD_UNCHANGED` si le nouveau est identique, `400 VALIDATION_ERROR` pour un corps
+invalide, et les erreurs d'authentification de la chaîne `authenticate` →
+`verifyUserExists` → `verifySession`.
+
+---
+
 ## Seed du premier administrateur
 
 ---
@@ -211,8 +239,8 @@ Les valeurs par défaut correspondent à celles de la librairie `argon2`.
 
 ## Rate limiting
 
-Les routes publiques d'authentification (`register`, `verify-email`, `resend-otp`, `login`,
-`refresh`) partagent un limiteur par IP :
+Les routes d'authentification (`register`, `verify-email`, `resend-otp`, `login`,
+`refresh`, `change-password`) partagent un limiteur par IP :
 
 - `RATE_LIMIT_WINDOW_MINUTES` (défaut `15`) : fenêtre de comptage ;
 - `RATE_LIMIT_AUTH_MAX` (défaut `10`) : nombre maximal de requêtes par fenêtre et par IP.
@@ -233,6 +261,8 @@ dépassement produit `429 TOO_MANY_REQUESTS`. En test, `.env.test.example` posit
 | Code OTP expiré                         | `400 OTP_EXPIRED`              |
 | Tentatives maximales atteintes          | `429 OTP_MAX_ATTEMPTS_REACHED` |
 | Email inconnu ou mot de passe incorrect | `401 INVALID_CREDENTIALS`      |
+| Mot de passe actuel incorrect           | `400 INVALID_CURRENT_PASSWORD` |
+| Nouveau mot de passe identique          | `400 PASSWORD_UNCHANGED`       |
 | Email non vérifié à la connexion        | `403 EMAIL_NOT_VERIFIED`       |
 | Jeton absent, invalide ou incomplet     | `401 TOKEN_INVALID_OR_EXPIRED` |
 | Jeton expiré                            | `401 TOKEN_INVALID_OR_EXPIRED` |
@@ -280,4 +310,4 @@ request(app)
 
 ---
 
-**Dernière mise à jour** : 22 décembre 2026
+**Dernière mise à jour** : 24 décembre 2026

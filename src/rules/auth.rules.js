@@ -37,6 +37,27 @@ exports.ensureCredentialsValid = async (user, password) => {
 };
 
 /**
+ * Lève une erreur si le mot de passe actuel ne correspond pas au hash stocké.
+ */
+exports.ensureCurrentPasswordMatches = async (user, currentPassword) => {
+  const isPasswordValid = user
+    ? await utils.verifyPassword(user.passwordHash, currentPassword)
+    : false;
+  if (!isPasswordValid) {
+    throw errors.invalidCurrentPasswordError();
+  }
+};
+
+/**
+ * Lève une erreur si le nouveau mot de passe est identique à l'actuel.
+ */
+exports.ensurePasswordChanged = (currentPassword, newPassword) => {
+  if (currentPassword === newPassword) {
+    throw errors.passwordUnchangedError();
+  }
+};
+
+/**
  * Lève une erreur si le jeton n'a pas pu être décodé et validé.
  */
 exports.ensureTokenValid = (tokenPayload) => {

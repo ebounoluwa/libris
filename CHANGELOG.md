@@ -13,6 +13,13 @@ les évolutions antérieures correspondent à l'initialisation du projet.
 
 ## [Non publié]
 
+### Ajouté
+
+- **[API]** Changement de mot de passe authentifié : `POST /api/v1/auth/change-password`
+  vérifie le mot de passe actuel, remplace le hash argon2 du nouveau mot de passe et
+  révoque toutes les sessions actives de l'utilisateur (`tokenVersion` incrémentée et
+  cookie refresh effacé).
+
 ## [0.6.0] - 2026-12-24
 
 ### Ajouté

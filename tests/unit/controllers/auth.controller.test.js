@@ -163,6 +163,60 @@ describe("controllers/auth.controller", () => {
     expect(res.cookie).not.toHaveBeenCalled();
   });
 
+  it("change le mot de passe, efface le cookie refresh et répond 200 avec data null", async () => {
+    // Arrange
+    const changePassword = jest
+      .spyOn(services, "changePassword")
+      .mockResolvedValue(undefined);
+    const req = {
+      user: { userId: "user-1" },
+      body: {
+        currentPassword: "Secret123!",
+        newPassword: "Nouveau123!",
+      },
+    };
+    const res = buildRes();
+
+    // Act
+    await controllers.changePassword(req, res);
+
+    // Assert
+    expect(changePassword).toHaveBeenCalledWith({
+      userId: "user-1",
+      currentPassword: "Secret123!",
+      newPassword: "Nouveau123!",
+    });
+    expect(res.clearCookie).toHaveBeenCalledWith(
+      config.jwt.refreshCookieName,
+      expect.objectContaining({ httpOnly: true, path: "/api/v1/auth" }),
+    );
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith({
+      success: true,
+      statusCode: 200,
+      message: "Mot de passe modifié avec succès. Veuillez vous reconnecter.",
+      data: null,
+    });
+  });
+
+  it("propage le rejet du changement de mot de passe sans effacer le cookie (Express 5)", async () => {
+    // Arrange
+    const error = new Error("boom");
+    jest.spyOn(services, "changePassword").mockRejectedValue(error);
+    const req = {
+      user: { userId: "user-1" },
+      body: { currentPassword: "bad", newPassword: "Nouveau123!" },
+    };
+    const res = buildRes();
+
+    // Act
+    const promise = controllers.changePassword(req, res);
+
+    // Assert
+    await expect(promise).rejects.toBe(error);
+    expect(res.clearCookie).not.toHaveBeenCalled();
+  });
+
   it("répond 200 avec le profil courant chargé par les middlewares", async () => {
     // Arrange
     const user = buildUser();

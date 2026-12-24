@@ -33,4 +33,26 @@ describe("builders/user.builder", () => {
     // Assert
     expect(payload).toEqual(input);
   });
+
+  it("assemble le payload de changement de mot de passe", () => {
+    // Arrange
+    const revokedAt = new Date("2026-12-24T12:00:00.000Z");
+    const input = {
+      userId: "user-1",
+      passwordHash: "new-hash",
+      revokedAt,
+      extra: "ignoré",
+    };
+
+    // Act
+    const payload = builders.buildPasswordChangePayload(input);
+
+    // Assert
+    expect(payload).toEqual({
+      userId: "user-1",
+      passwordHash: "new-hash",
+      revokedAt,
+    });
+    expect(payload).not.toHaveProperty("extra");
+  });
 });
