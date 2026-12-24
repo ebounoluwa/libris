@@ -5,6 +5,19 @@ const config = require("../config");
 const PASSWORD_COMPLEXITY_PATTERN =
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,}$/;
 
+const buildPasswordSchema = (label) =>
+  Joi.string()
+    .min(8)
+    .pattern(PASSWORD_COMPLEXITY_PATTERN)
+    .required()
+    .messages({
+      "any.required": `${label} est requis.`,
+      "string.base": `${label} doit être une chaîne de caractères.`,
+      "string.empty": `${label} est requis.`,
+      "string.min": `${label} doit contenir au moins 8 caractères.`,
+      "string.pattern.base": `${label} doit contenir au moins une majuscule, une minuscule, un chiffre et un caractère spécial.`,
+    });
+
 /** Schéma Joi du corps d'inscription (name, email, password). */
 exports.authRegisterSchema = Joi.object({
   name: Joi.string().trim().min(2).max(100).required().messages({
@@ -22,18 +35,7 @@ exports.authRegisterSchema = Joi.object({
     "string.email": "L'email doit être une adresse email valide.",
   }),
 
-  password: Joi.string()
-    .min(8)
-    .pattern(PASSWORD_COMPLEXITY_PATTERN)
-    .required()
-    .messages({
-      "any.required": "Le mot de passe est requis.",
-      "string.base": "Le mot de passe doit être une chaîne de caractères.",
-      "string.empty": "Le mot de passe est requis.",
-      "string.min": "Le mot de passe doit contenir au moins 8 caractères.",
-      "string.pattern.base":
-        "Le mot de passe doit contenir au moins une majuscule, une minuscule, un chiffre et un caractère spécial.",
-    }),
+  password: buildPasswordSchema("Le mot de passe"),
 });
 
 /** Schéma Joi du corps de renvoi du code de vérification (email). */
@@ -69,6 +71,17 @@ exports.authVerifyEmailSchema = Joi.object({
       "string.length": `Le code de vérification doit contenir ${config.otp.codeLength} chiffres.`,
       "string.pattern.base": `Le code de vérification doit contenir ${config.otp.codeLength} chiffres.`,
     }),
+});
+
+/** Schéma Joi du changement de mot de passe (mot de passe actuel + nouveau). */
+exports.authChangePasswordSchema = Joi.object({
+  currentPassword: Joi.string().required().messages({
+    "any.required": "Le mot de passe actuel est requis.",
+    "string.base": "Le mot de passe actuel doit être une chaîne de caractères.",
+    "string.empty": "Le mot de passe actuel est requis.",
+  }),
+
+  newPassword: buildPasswordSchema("Le nouveau mot de passe"),
 });
 
 /** Schéma Joi du corps de connexion (email, password). */

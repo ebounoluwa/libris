@@ -3,6 +3,7 @@ const {
   authVerifyEmailSchema,
   authResendOtpSchema,
   authLoginSchema,
+  authChangePasswordSchema,
 } = require("../../../src/validators");
 
 describe("validators/auth.validator", () => {
@@ -138,6 +139,71 @@ describe("validators/auth.validator — renvoi du code", () => {
 
     // Assert
     expect(error).toBeDefined();
+  });
+});
+
+describe("validators/auth.validator — changement de mot de passe", () => {
+  const validBody = {
+    currentPassword: " Secret123! ",
+    newPassword: "Nouveau123!",
+  };
+
+  it("accepte un corps valide sans nettoyer les mots de passe", () => {
+    // Act
+    const { error, value } = authChangePasswordSchema.validate(validBody);
+
+    // Assert
+    expect(error).toBeUndefined();
+    expect(value).toEqual(validBody);
+  });
+
+  it.each(["currentPassword", "newPassword"])(
+    "refuse un corps sans %s",
+    (field) => {
+      // Arrange
+      const body = { ...validBody };
+      delete body[field];
+
+      // Act
+      const { error } = authChangePasswordSchema.validate(body);
+
+      // Assert
+      expect(error).toBeDefined();
+    },
+  );
+
+  it.each([
+    ["un mot de passe actuel vide", { currentPassword: "" }],
+    ["un nouveau mot de passe trop court", { newPassword: "short" }],
+    ["un nouveau mot de passe sans majuscule", { newPassword: "secret123!" }],
+    ["un nouveau mot de passe sans minuscule", { newPassword: "SECRET123!" }],
+    ["un nouveau mot de passe sans chiffre", { newPassword: "Secret!!!" }],
+    [
+      "un nouveau mot de passe sans caractère spécial",
+      { newPassword: "Secret123" },
+    ],
+  ])("refuse %s", (_label, overrides) => {
+    // Act
+    const { error } = authChangePasswordSchema.validate({
+      ...validBody,
+      ...overrides,
+    });
+
+    // Assert
+    expect(error).toBeDefined();
+  });
+
+  it("renvoie un message explicite pour un nouveau mot de passe trop faible", () => {
+    // Act
+    const { error } = authChangePasswordSchema.validate({
+      ...validBody,
+      newPassword: "secret123!",
+    });
+
+    // Assert
+    expect(error.details[0].message).toBe(
+      "Le nouveau mot de passe doit contenir au moins une majuscule, une minuscule, un chiffre et un caractère spécial.",
+    );
   });
 });
 
