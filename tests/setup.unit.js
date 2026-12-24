@@ -17,6 +17,7 @@ const unitEnv = {
   OTP_CODE_LENGTH: "6",
   OTP_MAX_ATTEMPTS: "5",
   OTP_TTL_MINUTES: "10",
+  PASSWORD_RESET_TOKEN_TTL_MINUTES: "10",
   EMAIL_PROVIDER: "fake",
   EMAIL_FROM: "test@example.com",
   EMAIL_SENDER_NAME: "API Bibliothèque",
