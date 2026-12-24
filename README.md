@@ -44,10 +44,13 @@ Pour le détail des couches, des dépendances et des conventions :
 - 👥 **Membres** : liste paginée, recherchable et filtrable par statut, détail, création,
   mise à jour partielle, suspension/réactivation et suppression refusée si un prêt
   référence le membre, avec email unique normalisé.
+- 🔄 **Prêts, retours et amendes** : emprunt avec décrément atomique du stock, retour
+  avec réincrément et calcul d'amende au jour de retard entamé, liste filtrable, détail
+  et historique par membre, avec contrôles de quota, doublon, suspension et
+  disponibilité.
 - 🧱 **Socle transverse** : validation Joi, erreurs typées centralisées, mailer
   interchangeable (SMTP, Brevo, fake en test), sécurité HTTP (Helmet, CORS, rate limiting)
   et formatage Prettier avant commit.
-- 🚧 **À venir** : le domaine `loans` dispose de son schéma Prisma et de sa spécification.
 
 Le contrat détaillé des domaines est dans [docs/api/](./docs/api/README.md).
 
@@ -95,6 +98,7 @@ Lancer le serveur avec `npm run dev` (développement) ou `npm start` (production
 | `npm run build`                            | Génère le client Prisma puis applique les migrations     |
 | `npm run db:migrate` / `npm run db:deploy` | Crée une migration ou applique les migrations en attente |
 | `npm run db:studio`                        | Ouvre Prisma Studio                                      |
+| `npm run loans:mark-overdue`               | Bascule les prêts échus en `OVERDUE`                     |
 | `npm test`                                 | Suite complète Jest (`unit` + `integration`)             |
 | `npm run test:unit`                        | Tests unitaires seuls, sans base ni réseau               |
 | `npm run test:integration`                 | Tests d'intégration HTTP et PostgreSQL                   |
@@ -122,9 +126,10 @@ et [docs/tooling/](./docs/tooling/implementation-prettier-layered-backend.md).
 
 ## 🗺 État actuel
 
-Les domaines **auth** (7 endpoints), **books** (5 endpoints) et **members** (6 endpoints)
-sont implémentés, testés et documentés. Le domaine **loans** est en cours
-d'implémentation : son schéma Prisma et sa spécification sont disponibles.
+Les quatre domaines du MVP sont implémentés, testés et documentés : **auth**
+(7 endpoints), **books** (5 endpoints), **members** (6 endpoints) et **loans**
+(5 endpoints), soit **23 endpoints**, avec le script `npm run loans:mark-overdue` pour
+basculer les prêts échus en `OVERDUE`. La version courante est `v0.6.0`.
 
 ## 🤝 Contribution
 
