@@ -48,6 +48,19 @@ const envSchema = Joi.object({
   OTP_MAX_ATTEMPTS: Joi.number().integer().min(1).default(5),
   OTP_TTL_MINUTES: Joi.number().integer().min(1).default(10),
 
+  // Prêts
+  LOAN_DURATION_DAYS: Joi.number().integer().min(1).max(90).default(14),
+  LOAN_MAX_ACTIVE_PER_MEMBER: Joi.number().integer().min(1).max(20).default(3),
+  FINE_PER_DAY: Joi.number()
+    .min(0)
+    .custom((value, helpers) => {
+      if (Math.abs(value * 100 - Math.round(value * 100)) > 1e-8) {
+        return helpers.message('"FINE_PER_DAY" doit avoir au plus 2 décimales');
+      }
+      return value;
+    }, "validation à 2 décimales")
+    .default(0.5),
+
   // Email
   EMAIL_PROVIDER: Joi.when("NODE_ENV", {
     is: "test",
@@ -154,6 +167,12 @@ module.exports = {
     codeLength: envVars.OTP_CODE_LENGTH,
     maxAttempts: envVars.OTP_MAX_ATTEMPTS,
     ttlMinutes: envVars.OTP_TTL_MINUTES,
+  },
+
+  loans: {
+    durationDays: envVars.LOAN_DURATION_DAYS,
+    maxActivePerMember: envVars.LOAN_MAX_ACTIVE_PER_MEMBER,
+    finePerDay: envVars.FINE_PER_DAY,
   },
 
   email: {

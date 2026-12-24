@@ -1,5 +1,7 @@
 const ms = require("ms");
 
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
 /**
  * Formate une date en français (jour mois année).
  */
@@ -48,4 +50,18 @@ exports.addMinutes = (date, minutes) => {
  */
 exports.addDuration = (date, duration) => {
   return new Date(date.getTime() + exports.getDurationInMs(duration));
+};
+
+/**
+ * Ajoute un nombre de jours à une date et renvoie une nouvelle date.
+ */
+exports.addDays = (date, days) => {
+  return new Date(date.getTime() + days * MS_PER_DAY);
+};
+
+/**
+ * Calcule l'écart entre deux dates en jours, arrondi au jour supérieur.
+ */
+exports.diffInDaysCeil = (laterDate, earlierDate) => {
+  return Math.ceil((laterDate.getTime() - earlierDate.getTime()) / MS_PER_DAY);
 };

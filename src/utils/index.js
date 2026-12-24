@@ -8,6 +8,7 @@ const otpUtil = require("./otp.util");
 const dateUtil = require("./date.util");
 const cookieUtil = require("./cookie.util");
 const cryptoUtil = require("./crypto.util");
+const moneyUtil = require("./money.util");
 
 module.exports = {
   ...jwtUtil,
@@ -16,4 +17,5 @@ module.exports = {
   ...dateUtil,
   ...cookieUtil,
   ...cryptoUtil,
+  ...moneyUtil,
 };
