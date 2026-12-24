@@ -7,6 +7,7 @@ const otpCodeRepository = require("./otpCode.repository");
 const userSessionRepository = require("./userSession.repository");
 const bookRepository = require("./book.repository");
 const memberRepository = require("./member.repository");
+const loanRepository = require("./loan.repository");
 
 module.exports = {
   ...userRepository,
@@ -14,4 +15,5 @@ module.exports = {
   ...userSessionRepository,
   ...bookRepository,
   ...memberRepository,
+  ...loanRepository,
 };
