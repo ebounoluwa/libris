@@ -26,20 +26,6 @@ exports.listLoans = async (req, res) => {
   });
 };
 
-/** Adaptation HTTP de l'historique des prêts d'un membre. */
-exports.listMemberLoans = async (req, res) => {
-  const data = formatLoanPage(
-    await services.listMemberLoans(req.params.id, req.query),
-  );
-
-  return res.status(HTTP_STATUS.OK).json({
-    success: true,
-    statusCode: HTTP_STATUS.OK,
-    message: "Historique des prêts du membre récupéré avec succès.",
-    data,
-  });
-};
-
 /** Adaptation HTTP du détail d'un prêt. */
 exports.getLoan = async (req, res) => {
   const loan = formatLoan(await services.getLoan(req.params.id));
