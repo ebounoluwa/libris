@@ -13,6 +13,17 @@ les évolutions antérieures correspondent à l'initialisation du projet.
 
 ## [Non publié]
 
+### Ajouté
+
+- **[API]** Gestion des prêts : `POST /api/v1/loans`, `POST /api/v1/loans/:id/return`,
+  `GET /api/v1/loans` (filtres `status`, `memberId`, `bookId`, pagination),
+  `GET /api/v1/loans/:id` et `GET /api/v1/members/:id/loans`, protégés par
+  authentification et rôle `ADMIN` ou `LIBRARIAN` ; décrément atomique du stock à
+  l'emprunt, retour avec réincrément du stock et calcul d'amende au jour de retard
+  entamé, refus des doublons, quotas, membres suspendus et livres indisponibles.
+- **[Outil]** Script `npm run loans:mark-overdue` pour basculer les prêts `ACTIVE` échus
+  en `OVERDUE`.
+
 ## [0.5.0] - 2026-12-23
 
 ### Ajouté

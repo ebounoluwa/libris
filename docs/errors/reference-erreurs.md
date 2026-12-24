@@ -69,16 +69,33 @@ sont définies dans `src/errors/domains/book.errors.js` et exportées par le bar
 
 ## Codes du domaine members
 
-| Code                          | HTTP  | Fabrique                          | Description                                                           |
-| ----------------------------- | ----- | --------------------------------- | --------------------------------------------------------------------- |
-| `MEMBER_NOT_FOUND`            | `404` | `memberNotFoundError()`           | Aucun membre pour cet identifiant.                                    |
-| `MEMBER_EMAIL_ALREADY_EXISTS` | `409` | `memberEmailAlreadyExistsError()` | Un membre avec cet email existe déjà.                                 |
-| `MEMBER_SUSPENDED`            | `409` | `memberSuspendedError()`          | Opération refusée car le membre est suspendu (utilisé par les prêts). |
-| `MEMBER_HAS_LOANS`            | `409` | `memberHasLoansError()`           | Suppression refusée : des prêts référencent le membre.                |
+| Code                          | HTTP  | Fabrique                          | Description                                                                  |
+| ----------------------------- | ----- | --------------------------------- | ---------------------------------------------------------------------------- |
+| `MEMBER_NOT_FOUND`            | `404` | `memberNotFoundError()`           | Aucun membre pour cet identifiant.                                           |
+| `MEMBER_EMAIL_ALREADY_EXISTS` | `409` | `memberEmailAlreadyExistsError()` | Un membre avec cet email existe déjà.                                        |
+| `MEMBER_SUSPENDED`            | `409` | `memberSuspendedError()`          | Opération refusée car le membre est suspendu (renvoyé par le domaine Loans). |
+| `MEMBER_HAS_LOANS`            | `409` | `memberHasLoansError()`           | Suppression refusée : des prêts référencent le membre.                       |
 
 Détail et messages exacts : [annexes Members](../api/members/99-annexes.md). Les fabriques
 sont définies dans `src/errors/domains/member.errors.js` et exportées par le barrel
 `src/errors/index.js`.
+
+---
+
+## Codes du domaine loans
+
+| Code                    | HTTP  | Fabrique                     | Description                                                                |
+| ----------------------- | ----- | ---------------------------- | -------------------------------------------------------------------------- |
+| `LOAN_NOT_FOUND`        | `404` | `loanNotFoundError()`        | Aucun prêt pour cet identifiant.                                           |
+| `LOAN_ALREADY_RETURNED` | `409` | `loanAlreadyReturnedError()` | Retour sur un prêt déjà rendu (ou retour concurrent non abouti).           |
+| `LOAN_ALREADY_ACTIVE`   | `409` | `loanAlreadyActiveError()`   | Ce membre a déjà un prêt `ACTIVE` ou `OVERDUE` pour ce livre.              |
+| `LOAN_QUOTA_EXCEEDED`   | `409` | `loanQuotaExceededError()`   | Quota maximal de prêts `ACTIVE`/`OVERDUE` atteint pour ce membre.          |
+| `BOOK_UNAVAILABLE`      | `409` | `bookUnavailableError()`     | Aucun exemplaire disponible (ou réservation transactionnelle concurrente). |
+
+Détail et messages exacts : [annexes Loans](../api/loans/99-annexes.md). Les fabriques
+sont définies dans `src/errors/domains/loan.errors.js` et exportées par le barrel
+`src/errors/index.js`. Le domaine réutilise aussi `BOOK_NOT_FOUND`, `MEMBER_NOT_FOUND`
+et `MEMBER_SUSPENDED`.
 
 ---
 
@@ -113,4 +130,4 @@ réponse HTTP :
 
 ---
 
-**Dernière mise à jour** : 23 décembre 2026
+**Dernière mise à jour** : 24 décembre 2026
