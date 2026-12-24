@@ -3,23 +3,25 @@ const express = require("express");
 const middlewares = require("../middlewares");
 const validators = require("../validators");
 const controllers = require("../controllers");
-const { ROLE } = require("../constants");
 
 const router = express.Router();
 
 // Toutes les routes Members exigent un personnel authentifié avec une session active.
-router.use(
-  middlewares.authenticate,
-  middlewares.verifyUserExists,
-  middlewares.verifySession,
-  middlewares.authorize(ROLE.ADMIN, ROLE.LIBRARIAN),
-);
+router.use(middlewares.staffAccess);
 
 /** Déclare GET /members pour la liste paginée des membres. */
 router.get(
   "/",
   middlewares.validate(validators.memberListQuerySchema, "query"),
   controllers.listMembers,
+);
+
+/** Déclare GET /members/:id/loans pour l'historique des prêts d'un membre. */
+router.get(
+  "/:id/loans",
+  middlewares.validate(validators.memberIdSchema, "params"),
+  middlewares.validate(validators.loanHistoryQuerySchema, "query"),
+  controllers.listMemberLoans,
 );
 
 /** Déclare GET /members/:id pour le détail d'un membre. */

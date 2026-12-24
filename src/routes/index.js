@@ -17,4 +17,7 @@ router.use("/books", require("./book.routes"));
 // Routes du domaine members, montées sous /api/v1/members par app.js.
 router.use("/members", require("./member.routes"));
 
+// Routes du domaine loans, montées sous /api/v1/loans par app.js.
+router.use("/loans", require("./loan.routes"));
+
 module.exports = router;
