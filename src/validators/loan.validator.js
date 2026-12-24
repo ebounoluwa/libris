@@ -1,22 +1,12 @@
 const Joi = require("joi");
-const { LOAN_STATUS } = require("../constants");
+const {
+  LOAN_STATUS,
+  PAGE_MESSAGES,
+  LIMIT_MESSAGES,
+  LOAN_STATUS_ONLY_MESSAGE,
+} = require("../constants");
 
 const LOAN_STATUS_VALUES = Object.values(LOAN_STATUS);
-const LOAN_STATUS_ONLY_MESSAGE = `Le statut doit être ${LOAN_STATUS.ACTIVE}, ${LOAN_STATUS.RETURNED} ou ${LOAN_STATUS.OVERDUE}.`;
-
-/** Messages Joi de pagination. */
-const PAGE_MESSAGES = {
-  "number.base": "La page doit être un nombre.",
-  "number.integer": "La page doit être un entier.",
-  "number.min": "La page doit être supérieure ou égale à 1.",
-};
-
-const LIMIT_MESSAGES = {
-  "number.base": "La limite doit être un nombre.",
-  "number.integer": "La limite doit être un entier.",
-  "number.min": "La limite doit être supérieure ou égale à 1.",
-  "number.max": "La limite ne peut pas dépasser 100.",
-};
 
 /** Construit un schéma Joi d'identifiant UUID v4 avec des messages adaptés. */
 const buildUuidSchema = (label) =>
