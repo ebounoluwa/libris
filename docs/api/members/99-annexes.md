@@ -6,12 +6,12 @@
 
 ## Codes d'erreur du domaine
 
-| Code                          | HTTP  | Message                                                     | Cas                                                                   |
-| ----------------------------- | ----- | ----------------------------------------------------------- | --------------------------------------------------------------------- |
-| `MEMBER_NOT_FOUND`            | `404` | `Membre introuvable.`                                       | Aucun membre pour cet identifiant.                                    |
-| `MEMBER_EMAIL_ALREADY_EXISTS` | `409` | `Un membre avec cet email existe déjà.`                     | Email déjà utilisé par un autre membre.                               |
-| `MEMBER_SUSPENDED`            | `409` | `Ce membre est suspendu.`                                   | Opération refusée car le membre est suspendu (utilisé par les prêts). |
-| `MEMBER_HAS_LOANS`            | `409` | `Suppression impossible : des prêts référencent ce membre.` | Suppression refusée : des prêts référencent le membre.                |
+| Code                          | HTTP  | Message                                                     | Cas                                                                          |
+| ----------------------------- | ----- | ----------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `MEMBER_NOT_FOUND`            | `404` | `Membre introuvable.`                                       | Aucun membre pour cet identifiant.                                           |
+| `MEMBER_EMAIL_ALREADY_EXISTS` | `409` | `Un membre avec cet email existe déjà.`                     | Email déjà utilisé par un autre membre.                                      |
+| `MEMBER_SUSPENDED`            | `409` | `Ce membre est suspendu.`                                   | Opération refusée car le membre est suspendu (renvoyé par le domaine Loans). |
+| `MEMBER_HAS_LOANS`            | `409` | `Suppression impossible : des prêts référencent ce membre.` | Suppression refusée : des prêts référencent le membre.                       |
 
 ### Fabriques associées
 
@@ -22,8 +22,8 @@
 | `MEMBER_SUSPENDED`            | `memberSuspendedError()`          | `src/errors/domains/member.errors.js` |
 | `MEMBER_HAS_LOANS`            | `memberHasLoansError()`           | `src/errors/domains/member.errors.js` |
 
-> `MEMBER_SUSPENDED` est prévu pour le contrôle d'éligibilité des prêts du domaine Loans ;
-> les routes Members actuelles ne le renvoient pas.
+> `MEMBER_SUSPENDED` est renvoyé par le domaine Loans lorsqu'un emprunt est tenté pour un
+> membre suspendu ; les routes Members actuelles ne le renvoient pas.
 
 ---
 
@@ -63,4 +63,4 @@ Voir les [conventions de l'API](../../api/conventions.md).
 
 ---
 
-**Dernière mise à jour** : 23 décembre 2026
+**Dernière mise à jour** : 24 décembre 2026

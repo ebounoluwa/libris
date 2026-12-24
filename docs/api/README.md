@@ -13,11 +13,12 @@ un fichier par section d'API.
 | [auth](./auth/README.md)       | Inscription, vérification d'email et sessions JWT | 7 (`POST /api/v1/auth/register`, `POST /api/v1/auth/verify-email`, `POST /api/v1/auth/resend-otp`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`) |
 | [books](./books/README.md)     | Catalogue des livres                              | 5 (`GET /api/v1/books`, `GET /api/v1/books/:id`, `POST /api/v1/books`, `PATCH /api/v1/books/:id`, `DELETE /api/v1/books/:id`)                                                                                 |
 | [members](./members/README.md) | Gestion des membres emprunteurs                   | 6 (`GET /api/v1/members`, `GET /api/v1/members/:id`, `POST /api/v1/members`, `PATCH /api/v1/members/:id`, `PATCH /api/v1/members/:id/status`, `DELETE /api/v1/members/:id`)                                   |
+| [loans](./loans/README.md)     | Prêts, retours, amendes et historique             | 5 (`POST /api/v1/loans`, `POST /api/v1/loans/:id/return`, `GET /api/v1/loans`, `GET /api/v1/loans/:id`, `GET /api/v1/members/:id/loans`)                                                                      |
 
 ## 📊 Statistiques
 
-- **Total endpoints :** 18
-- **Domaines :** 3 (`auth`, `books`, `members`)
+- **Total endpoints :** 23
+- **Domaines :** 4 (`auth`, `books`, `members`, `loans`)
 
 ## Organisation d'un domaine
 

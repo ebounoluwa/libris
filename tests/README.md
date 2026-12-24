@@ -26,8 +26,7 @@ tests/
 ├── setup.integration.js          # chargement .env.test + contrôle DATABASE_URL
 ├── fakes/
 │   └── fake.provider.js          # provider email de test qui capture les envois
-├── fixtures/
-│   └── users.fixture.js          # fabriques de données (email unique, payloads)
+├── fixtures/                     # fabriques de données (users, books, members, loans)
 ├── helpers/
 │   ├── authToken.helper.js       # génération de tokens d'accès pour les tests
 │   ├── db.helper.js              # nettoyage ciblé de la base
@@ -55,9 +54,17 @@ tests/
 └── integration/                  # tests HTTP et/ou base réelle
     ├── app.routes.test.js        # GET / et 404, sans base
     ├── auth.routes.test.js       # inscription, OTP, connexion, session et logout avec Prisma
+    ├── book.routes.test.js       # catalogue Books : accès, CRUD, erreurs et stock
+    ├── member.routes.test.js     # membres : accès, CRUD, statut, suppression et erreurs
+    ├── loan.routes.test.js       # prêts : emprunt, retour, amendes, listes et historique
+    ├── markOverdueLoans.script.test.js  # bascule des prêts échus via le script npm
     ├── seed.test.js              # seed idempotent du compte ADMIN avec Prisma
     └── repositories/
-        └── user.repository.test.js
+        ├── book.repository.test.js
+        ├── loan.repository.test.js
+        ├── member.repository.test.js
+        ├── user.repository.test.js
+        └── userSession.repository.test.js
 ```
 
 ## Rôle des dossiers et fichiers
@@ -180,6 +187,8 @@ eux-mêmes les variables concernées.
 - `prisma.$disconnect()` est appelé en `afterAll` pour libérer les handles.
 - `npm test`, `test:integration`, `test:coverage` et `test:ci` s'exécutent avec
   `--runInBand` pour éviter les collisions sur la base partagée.
+- Les tests d'intégration Books, Members et Loans nettoient les prêts, livres, membres et
+  utilisateurs créés par chaque test.
 
 ## Couverture
 
@@ -205,8 +214,9 @@ eux-mêmes les variables concernées.
 ## Limites actuelles
 
 Les routes d'inscription, de vérification d'email, de renvoi OTP, de connexion, de profil
-courant, de refresh et de logout, le seed admin ainsi que le rate limiting des routes
-publiques sont couverts dans `tests/integration/` (et leurs unités sous `tests/unit/`).
+courant, de refresh et de logout, le seed admin, le rate limiting des routes publiques,
+les domaines Books, Members et Loans ainsi que le script `loans:mark-overdue` sont
+couverts dans `tests/integration/` (et leurs unités sous `tests/unit/`).
 
 Ces tests ne sont pas présents car les fonctionnalités correspondantes n'existent
 pas encore dans le projet (ne pas inventer de routes) :

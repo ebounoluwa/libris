@@ -26,7 +26,7 @@ Toutes les réponses suivent l'enveloppe commune décrite dans les
 d'autorisation sont décrites dans la [référence des erreurs](../../errors/reference-erreurs.md).
 
 > La route `GET /api/v1/members/:id/loans` (historique des prêts d'un membre) appartient
-> au domaine Loans et n'est pas documentée ici.
+> au domaine Loans : voir [la documentation des prêts](../loans/01-prets.md#15-historique-des-prêts-dun-membre).
 
 ---
 
@@ -423,4 +423,4 @@ route → authenticate → verifyUserExists → verifySession → authorize
 
 ---
 
-**Dernière mise à jour** : 23 décembre 2026
+**Dernière mise à jour** : 24 décembre 2026

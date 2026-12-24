@@ -44,7 +44,7 @@ suppression.
   membre (`MEMBER_HAS_LOANS`).
 
 > La route `GET /api/v1/members/:id/loans` (historique des prêts d'un membre) appartient
-> au domaine Loans et n'est pas documentée ici.
+> au domaine Loans : voir [la documentation des prêts](../loans/01-prets.md#15-historique-des-prêts-dun-membre).
 
 ---
 
@@ -66,4 +66,4 @@ suppression.
 
 ---
 
-**Dernière mise à jour** : 23 décembre 2026
+**Dernière mise à jour** : 24 décembre 2026
