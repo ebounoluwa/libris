@@ -81,6 +81,29 @@ exports.createPasswordResetCode = ({ user }) =>
   createOtpCode({ user, purpose: OTP_PURPOSE.PASSWORD_RESET });
 
 /**
+ * Vérifie le dernier code OTP actif de l'utilisateur pour l'objectif donné et consomme
+ * une tentative en cas de code incorrect.
+ */
+const verifyOtpCodeForUser = async ({ user, purpose, code, now }) => {
+  const otpCode = await repositories.findLatestActiveOtpCode(user.id, purpose);
+
+  rules.ensureOtpUsable(otpCode, config.otp.maxAttempts);
+  rules.ensureOtpNotExpired(otpCode, now);
+
+  const isCodeValid = await utils.verifyOtpCode(code, otpCode.codeHash);
+
+  if (!isCodeValid) {
+    // Chaque code erroné consomme une tentative avant de contrôler le quota.
+    const attempts = await repositories.incrementOtpAttempts(otpCode.id);
+
+    rules.ensureOtpAttemptsRemaining(attempts, config.otp.maxAttempts);
+    rules.ensureOtpCodeMatches(isCodeValid);
+  }
+
+  return otpCode;
+};
+
+/**
  * Prépare une demande de mot de passe oublié : invalide les anciens codes et jetons,
  * puis génère un nouveau code OTP si l'utilisateur existe. Renvoie null sinon.
  */
@@ -118,21 +141,12 @@ exports.preparePasswordResetVerification = async ({ email, code }) => {
   );
   rules.ensurePasswordResetUserExists(user);
 
-  const otpCode = await repositories.findLatestActiveOtpCode(
-    user.id,
-    OTP_PURPOSE.PASSWORD_RESET,
-  );
-
-  rules.ensureOtpUsable(otpCode, config.otp.maxAttempts);
-  rules.ensureOtpNotExpired(otpCode, now);
-
-  const isCodeValid = await utils.verifyOtpCode(code, otpCode.codeHash);
-
-  if (!isCodeValid) {
-    const attempts = await repositories.incrementOtpAttempts(otpCode.id);
-    rules.ensureOtpAttemptsRemaining(attempts, config.otp.maxAttempts);
-    rules.ensureOtpCodeMatches(isCodeValid);
-  }
+  const otpCode = await verifyOtpCodeForUser({
+    user,
+    purpose: OTP_PURPOSE.PASSWORD_RESET,
+    code,
+    now,
+  });
 
   const resetToken = utils.generateResetToken();
   const tokenHash = utils.hashInSha(resetToken);
@@ -184,23 +198,12 @@ exports.prepareEmailVerification = async ({ email, code }) => {
   );
   rules.ensureUserExists(user, "Utilisateur introuvable.");
 
-  const otpCode = await repositories.findLatestActiveOtpCode(
-    user.id,
-    OTP_PURPOSE.EMAIL_VERIFICATION,
-  );
-
-  rules.ensureOtpUsable(otpCode, config.otp.maxAttempts);
-  rules.ensureOtpNotExpired(otpCode, now);
-
-  const isCodeValid = await utils.verifyOtpCode(code, otpCode.codeHash);
-
-  if (!isCodeValid) {
-    // Chaque code erroné consomme une tentative avant de contrôler le quota.
-    const attempts = await repositories.incrementOtpAttempts(otpCode.id);
-
-    rules.ensureOtpAttemptsRemaining(attempts, config.otp.maxAttempts);
-    rules.ensureOtpCodeMatches(isCodeValid);
-  }
+  const otpCode = await verifyOtpCodeForUser({
+    user,
+    purpose: OTP_PURPOSE.EMAIL_VERIFICATION,
+    code,
+    now,
+  });
 
   return builders.buildEmailVerificationPayload({
     otpCodeId: otpCode.id,
