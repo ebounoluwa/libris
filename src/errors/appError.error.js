@@ -6,11 +6,12 @@
  * par le middleware de gestion des erreurs.
  */
 class AppError extends Error {
-  constructor(message, statusCode, errorCode) {
+  constructor(message, statusCode, errorCode, data = null) {
     super(message);
 
     this.statusCode = statusCode;
     this.errorCode = errorCode;
+    this.data = data;
     this.isOperational = true;
 
     Error.captureStackTrace(this, this.constructor);

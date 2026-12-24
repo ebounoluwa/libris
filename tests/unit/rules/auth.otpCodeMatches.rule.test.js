@@ -20,5 +20,6 @@ describe("rules/auth.otpCodeMatches.rule", () => {
     expect(thrown).toBeInstanceOf(errors.AppError);
     expect(thrown.statusCode).toBe(400);
     expect(thrown.errorCode).toBe(errors.ERROR_CODES.INVALID_OTP);
+    expect(thrown.data).toEqual({ requiresNewCode: false });
   });
 });

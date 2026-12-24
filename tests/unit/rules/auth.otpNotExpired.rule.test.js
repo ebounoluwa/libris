@@ -28,6 +28,7 @@ describe("rules/auth.otpNotExpired.rule", () => {
     expect(thrown).toBeInstanceOf(errors.AppError);
     expect(thrown.statusCode).toBe(400);
     expect(thrown.errorCode).toBe(errors.ERROR_CODES.OTP_EXPIRED);
+    expect(thrown.data).toEqual({ requiresNewCode: true });
   });
 
   it("lève OTP_EXPIRED si la date d’expiration est passée", () => {
