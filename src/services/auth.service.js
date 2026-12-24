@@ -42,6 +42,20 @@ exports.resendOtp = async (data) => {
   await notifications.notifyEmailVerificationCode(verification);
 };
 
+/** Vérifie le mot de passe actuel puis remplace le hash et révoque les sessions. */
+exports.changePassword = async ({ userId, currentPassword, newPassword }) => {
+  const payload = await helpers.preparePasswordChange({
+    userId,
+    currentPassword,
+    newPassword,
+  });
+
+  await repositories.updateUserPasswordAndRevokeSessions(
+    payload,
+    views.USER_PUBLIC_VIEW,
+  );
+};
+
 /** Vérifie les identifiants, crée une session puis émet les jetons associés. */
 exports.loginUser = async ({ email, password }) => {
   const user = await repositories.findUserByEmail(email, views.USER_AUTH_VIEW);

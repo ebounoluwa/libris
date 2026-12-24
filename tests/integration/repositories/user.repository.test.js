@@ -80,6 +80,60 @@ describe("repositories/user.repository (intégration)", () => {
     });
   });
 
+  it("met à jour le mot de passe, incrémente la version des jetons et révoque les sessions actives", async () => {
+    // Arrange
+    const email = uniqueEmail();
+    const created = await repositories.createUser(
+      { name: "Test User", email, passwordHash: "old-hash" },
+      views.USER_PUBLIC_VIEW,
+    );
+    createdIds.push(created.id);
+
+    const activeHash = `active-${created.id}`;
+    const revokedHash = `revoked-${created.id}`;
+    const previousRevokedAt = new Date("2026-12-20T12:00:00.000Z");
+    const revokedAt = new Date("2026-12-24T12:00:00.000Z");
+    await repositories.createUserSession({
+      sessionIdHash: activeHash,
+      userId: created.id,
+      expiresAt: new Date("2026-12-25T12:00:00.000Z"),
+    });
+    await repositories.createUserSession({
+      sessionIdHash: revokedHash,
+      userId: created.id,
+      expiresAt: new Date("2026-12-25T12:00:00.000Z"),
+      revokedAt: previousRevokedAt,
+    });
+
+    // Act
+    const updated = await repositories.updateUserPasswordAndRevokeSessions(
+      {
+        userId: created.id,
+        passwordHash: "new-hash",
+        revokedAt,
+      },
+      views.USER_PUBLIC_VIEW,
+    );
+
+    // Assert
+    expect(updated).toMatchObject({ id: created.id, email });
+    expect(updated).not.toHaveProperty("passwordHash");
+    expect(updated).not.toHaveProperty("tokenVersion");
+
+    const user = await repositories.findUserById(
+      created.id,
+      views.USER_AUTH_VIEW,
+    );
+    expect(user.passwordHash).toBe("new-hash");
+    expect(user.tokenVersion).toBe(1);
+
+    const activeSession = await repositories.findSessionBySessionId(activeHash);
+    const revokedSession =
+      await repositories.findSessionBySessionId(revokedHash);
+    expect(activeSession.revokedAt).toEqual(revokedAt);
+    expect(revokedSession.revokedAt).toEqual(previousRevokedAt);
+  });
+
   it("incrémente la version des jetons et renvoie la nouvelle valeur", async () => {
     // Arrange
     const email = uniqueEmail();

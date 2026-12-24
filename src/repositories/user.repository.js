@@ -19,6 +19,34 @@ exports.findUserById = (id, views) =>
   });
 
 /**
+ * Met à jour le mot de passe, incrémente la version des jetons et révoque toutes les
+ * sessions actives de l'utilisateur dans une transaction.
+ */
+exports.updateUserPasswordAndRevokeSessions = (
+  { userId, passwordHash, revokedAt },
+  views,
+) =>
+  prisma.$transaction(async (transaction) => {
+    const user = await transaction.user.update({
+      where: { id: userId },
+      data: {
+        passwordHash,
+        tokenVersion: {
+          increment: 1,
+        },
+      },
+      select: views,
+    });
+
+    await transaction.userSession.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt },
+    });
+
+    return user;
+  });
+
+/**
  * Incrémente la version des jetons d'un utilisateur pour révoquer ses sessions.
  */
 exports.incrementTokenVersion = async (id) => {

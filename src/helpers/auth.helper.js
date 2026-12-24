@@ -21,6 +21,30 @@ exports.prepareRegistration = async ({ name, email, password }) => {
 };
 
 /**
+ * Vérifie le mot de passe actuel, hache le nouveau puis assemble le payload de mise à jour
+ * et de révocation des sessions.
+ */
+exports.preparePasswordChange = async ({
+  userId,
+  currentPassword,
+  newPassword,
+}) => {
+  const user = await repositories.findUserById(userId, views.USER_AUTH_VIEW);
+  rules.ensureUserExists(user);
+
+  await rules.ensureCurrentPasswordMatches(user, currentPassword);
+  rules.ensurePasswordChanged(currentPassword, newPassword);
+
+  const passwordHash = await utils.hashPassword(newPassword);
+
+  return builders.buildPasswordChangePayload({
+    userId: user.id,
+    passwordHash,
+    revokedAt: new Date(),
+  });
+};
+
+/**
  * Génère, hache et persiste un code de vérification email pour l'utilisateur.
  */
 exports.createEmailVerificationCode = async ({ user }) => {
