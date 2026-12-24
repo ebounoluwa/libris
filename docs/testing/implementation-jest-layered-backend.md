@@ -129,6 +129,9 @@ tests/
 ├── fakes/
 │   └── fake.provider.js
 ├── fixtures/
+│   ├── books.fixture.js
+│   ├── loans.fixture.js
+│   ├── members.fixture.js
 │   └── users.fixture.js
 ├── helpers/
 │   ├── authToken.helper.js
@@ -137,6 +140,7 @@ tests/
 ├── unit/
 │   ├── builders/
 │   ├── config/
+│   ├── constants/
 │   ├── controllers/
 │   ├── errors/
 │   ├── helpers/
@@ -149,16 +153,24 @@ tests/
 └── integration/
     ├── app.routes.test.js
     ├── auth.routes.test.js
+    ├── book.routes.test.js
+    ├── loan.routes.test.js
+    ├── markOverdueLoans.script.test.js
+    ├── member.routes.test.js
     ├── seed.test.js
     └── repositories/
-        └── user.repository.test.js
+        ├── book.repository.test.js
+        ├── loan.repository.test.js
+        ├── member.repository.test.js
+        ├── user.repository.test.js
+        └── userSession.repository.test.js
 ```
 
-Inventaire à la dernière vérification (21 décembre 2026) :
+Inventaire à la dernière vérification (24 décembre 2026) :
 
-- **39 suites unitaires**, 220 tests ;
-- **4 suites d'intégration**, 43 tests ;
-- **43 suites et 263 tests au total**.
+- **71 suites unitaires**, 568 tests ;
+- **11 suites d'intégration** (routes HTTP, repositories et script `loans:mark-overdue`) ;
+- **82 suites au total**.
 
 ## 6. Environnement des tests
 
@@ -219,6 +231,11 @@ son hash argon2 sans contacter de serveur SMTP ou Brevo.
 - Les tests suivent le pattern **AAA** (`// Arrange`, `// Act`, `// Assert`) avec des
   descriptions en français.
 - Les tests d'intégration HTTP importent `src/app` (jamais `server.js`).
+- Les jeux de tests HTTP des domaines Books, Members et Loans nettoient de manière ciblée
+  les prêts, livres, membres et utilisateurs créés (`deleteUsers` pour les utilisateurs).
+- Le script `loans:mark-overdue` est testé en exécutant `scripts/markOverdueLoans.js`
+  dans un processus enfant contre la base d'intégration, puis en vérifiant les statuts
+  des prêts créés.
 - Un test d'erreur `500` peut espionner un repository pour simuler une panne sans écriture
   réelle.
 - Les tests de routes sans base (`GET /`, `404`) sont isolés dans
@@ -243,6 +260,7 @@ son hash argon2 sans contacter de serveur SMTP ou Brevo.
 | Tests unitaires                 | Exécutables sans `.env.test`, mais initialisent la config via Joi |
 | Vérification email / renvoi OTP | Implémentés et couverts (unitaires + intégration)                 |
 | Connexion / sessions persistées | Implémentées et couvertes (unitaires + intégration)               |
+| Prêts, retours et amendes       | Implémentés et couverts (unitaires + intégration + script)        |
 
 ## 11. Checklist de maintenance
 
