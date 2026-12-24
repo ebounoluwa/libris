@@ -191,4 +191,48 @@ describe("rules/loan.rules", () => {
       expect(error.errorCode).toBe(errors.ERROR_CODES.LOAN_ALREADY_RETURNED);
     });
   });
+
+  describe("ensureBookReserved", () => {
+    it("ne lève rien lorsque le prêt est créé", () => {
+      // Act
+      const error = captureError(() =>
+        rules.ensureBookReserved({ id: "loan-1" }),
+      );
+
+      // Assert
+      expect(error).toBeNull();
+    });
+
+    it("lève BOOK_UNAVAILABLE lorsque le stock n'a pas pu être décrémenté", () => {
+      // Act
+      const error = captureError(() => rules.ensureBookReserved(null));
+
+      // Assert
+      expect(error).toBeInstanceOf(errors.AppError);
+      expect(error.statusCode).toBe(409);
+      expect(error.errorCode).toBe(errors.ERROR_CODES.BOOK_UNAVAILABLE);
+    });
+  });
+
+  describe("ensureLoanReturnCompleted", () => {
+    it("ne lève rien lorsque le retour est enregistré", () => {
+      // Act
+      const error = captureError(() =>
+        rules.ensureLoanReturnCompleted({ id: "loan-1" }),
+      );
+
+      // Assert
+      expect(error).toBeNull();
+    });
+
+    it("lève LOAN_ALREADY_RETURNED lorsque le retour n'a pas pu être enregistré", () => {
+      // Act
+      const error = captureError(() => rules.ensureLoanReturnCompleted(null));
+
+      // Assert
+      expect(error).toBeInstanceOf(errors.AppError);
+      expect(error.statusCode).toBe(409);
+      expect(error.errorCode).toBe(errors.ERROR_CODES.LOAN_ALREADY_RETURNED);
+    });
+  });
 });
