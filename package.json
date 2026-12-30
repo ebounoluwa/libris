@@ -1,6 +1,6 @@
 {
   "name": "layered-backend-architecture",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "private": true,
   "description": "API Node.js/Express démontrant une architecture en couches à responsabilité unique, avec persistance isolée via repositories.",
   "engines": {
