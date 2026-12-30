@@ -13,6 +13,8 @@ les évolutions antérieures correspondent à l'initialisation du projet.
 
 ## [Non publié]
 
+## [0.7.2] - 2026-12-30
+
 ### Corrigé
 
 - **[Sécurité]** Mise à jour de `minimatch` (11.0.31) et de `@isaacs/nonrecursive-glob-match` (1.1.14) pour corriger une vulnérabilité de déni de service CPU (GHSA-p9q2-3w37-w9wr).
@@ -102,7 +104,8 @@ les évolutions antérieures correspondent à l'initialisation du projet.
   `npm run test:integration`).
 - **[Docs]** Spécifications fonctionnelles du MVP et protocole de contribution.
 
-[non publié]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.7.1...HEAD
+[non publié]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.5.0...v0.6.0
