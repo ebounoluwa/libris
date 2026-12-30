@@ -13,6 +13,12 @@ les évolutions antérieures correspondent à l'initialisation du projet.
 
 ## [Non publié]
 
+## [0.7.1] - 2026-12-30
+
+### Corrigé
+
+- **[Outil]** Version de `package-lock.json` synchronisée avec `package.json` afin d'éviter une modification locale après `npm install`.
+
 ## [0.7.0] - 2026-12-24
 
 ### Ajouté
@@ -92,7 +98,8 @@ les évolutions antérieures correspondent à l'initialisation du projet.
   `npm run test:integration`).
 - **[Docs]** Spécifications fonctionnelles du MVP et protocole de contribution.
 
-[non publié]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.7.0...HEAD
+[non publié]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.4.0...v0.5.0
