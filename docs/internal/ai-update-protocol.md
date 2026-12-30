@@ -2,6 +2,12 @@
 
 À lire avant de documenter une nouvelle route ou de modifier l'API existante.
 
+> [!IMPORTANT]
+> **Fichiers locaux complémentaires** : des fichiers locaux ignorés par Git et préfixés
+> `AI_` peuvent être présents dans `docs/internal/`. Avant toute action, vérifier leur
+> présence ; s'ils existent, les lire après ce protocole et appliquer leurs règles en
+> priorité en cas de divergence avec ce document.
+
 ---
 
 ## 🌿 Workflow Git (agent IA)
@@ -16,7 +22,7 @@
 3. Effectuer la tâche sur cette branche.
 4. Créer **des commits atomiques** : un commit par changement distinct et cohérent (messages conventionnels de type `type(scope): description`), sans mélanger plusieurs tâches ou changements de nature différente dans un même commit.
 5. **Référencer l'issue** dans chaque commit en ajoutant `Refs #<numéro>` dans le corps du commit (ex. : `Refs #42`).
-6. **Ne jamais ajouter** de ligne `Co-authored-by` dans le corps d'un commit : aucun commit du projet ne doit contenir cette mention.
+6. **Ne jamais ajouter** de ligne `Co-authored-by` dans le corps d'un commit : aucun commit du projet ne doit contenir cette mention. _(Sauf règle locale dérogatoire définie dans un fichier local ignoré prioritaire.)_
 7. Vérifier le formatage et relancer les tests avant de committer.
 8. **Pousser** la branche sur le remote (avec `-u` à la première publication) une fois les commits de la tâche effectués.
 9. Proposer l'intégration de la branche et **attendre la confirmation explicite** de l'utilisateur avant tout merge (voir la section suivante).
@@ -32,6 +38,11 @@
 L'intégration se fait **en local, puis est poussée** : aucun merge dans l'interface GitHub
 et aucun outil `gh` ne sont nécessaires. Les branches distantes sont mises à jour par
 `git push`.
+
+> [!NOTE]
+> Sauf workflow local dérogatoire défini dans un fichier local ignoré prioritaire, qui
+> peut prévoir une intégration par pull request GitHub. Ce document reste la référence
+> par défaut.
 
 ### Étape 1 — Demander la confirmation d'intégration
 
@@ -139,7 +150,7 @@ Les messages suivent [Conventional Commits](https://www.conventionalcommits.org/
 Exemples : `feat(auth): ajouter la connexion par OTP`,
 `fix(sales): corriger le calcul du total`, `chore(release): v2.1.0`.
 
-Les messages de commit ne contiennent jamais de ligne `Co-authored-by`.
+Les messages de commit ne contiennent jamais de ligne `Co-authored-by`, sauf dérogation locale définie dans un fichier local ignoré prioritaire.
 
 ---
 
@@ -254,4 +265,4 @@ Pour chaque nouvel endpoint ou modification de contrat :
 
 ---
 
-**Dernière mise à jour** : 21 décembre 2026
+**Dernière mise à jour** : 30 décembre 2026
