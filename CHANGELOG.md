@@ -13,6 +13,12 @@ les évolutions antérieures correspondent à l'initialisation du projet.
 
 ## [Non publié]
 
+## [0.7.3] - 2026-12-30
+
+### Modifié
+
+- **[Docs]** Protocole IA complété pour vérifier et lire d'éventuels fichiers locaux ignorés préfixés `AI_` dans `docs/internal/`, avec priorité de leurs règles en cas de divergence.
+
 ## [0.7.2] - 2026-12-30
 
 ### Corrigé
@@ -104,7 +110,8 @@ les évolutions antérieures correspondent à l'initialisation du projet.
   `npm run test:integration`).
 - **[Docs]** Spécifications fonctionnelles du MVP et protocole de contribution.
 
-[non publié]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.7.2...HEAD
+[non publié]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.7.3...HEAD
+[0.7.3]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/ebounoluwa/layered-backend-architecture/compare/v0.6.0...v0.7.0
