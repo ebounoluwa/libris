@@ -13,6 +13,10 @@ les évolutions antérieures correspondent à l'initialisation du projet.
 
 ## [Non publié]
 
+### Corrigé
+
+- **[Sécurité]** Mise à jour de `minimatch` (11.0.31) et de `@isaacs/nonrecursive-glob-match` (1.1.14) pour corriger une vulnérabilité de déni de service CPU (GHSA-p9q2-3w37-w9wr).
+
 ## [0.7.1] - 2026-12-30
 
 ### Corrigé
